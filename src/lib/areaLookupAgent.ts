@@ -1,0 +1,309 @@
+import {
+  BedrockAgentCoreClient,
+  InvokeWebSearchCommand,
+} from "@aws-sdk/client-bedrock-agentcore";
+import {
+  BedrockRuntimeClient,
+  ConverseCommand,
+  type Message,
+  type Tool,
+} from "@aws-sdk/client-bedrock-runtime";
+import { getHeatLossRisk, resolvePresetArea } from "./areaPresets";
+import { sanitizeAreaInput } from "./piiGuard";
+import type { AreaLookupResult, CitationLink } from "./types";
+
+const MAX_CONVERSE_ITERATIONS = 3;
+const MAX_SEARCH_CALLS = 4;
+const MAX_OUTPUT_TOKENS = 1024;
+const MAX_QUERY_LEN = 200;
+
+function hasExplicitAwsCredentials(): boolean {
+  if (process.env.SURVIVE72_OFFLINE_PRESETS_ONLY === "true") {
+    return false;
+  }
+  return Boolean(
+    process.env.AWS_ACCESS_KEY_ID ||
+      process.env.AWS_WEB_IDENTITY_TOKEN_FILE ||
+      process.env.AWS_CONTAINER_CREDENTIALS_FULL_URI ||
+      process.env.AWS_CONTAINER_CREDENTIALS_RELATIVE_URI ||
+      process.env.AWS_PROFILE,
+  );
+}
+
+function getRegion(): string {
+  return process.env.BEDROCK_REGION || process.env.AWS_REGION || "ap-northeast-1";
+}
+
+function getModelId(region: string): string {
+  if (process.env.BEDROCK_MODEL_ID) return process.env.BEDROCK_MODEL_ID;
+  if (process.env.AI_MODEL_ID) return process.env.AI_MODEL_ID;
+  return region.startsWith("us-")
+    ? "us.amazon.nova-lite-v1:0"
+    : "apac.amazon.nova-lite-v1:0";
+}
+
+const WEB_SEARCH_TOOL: Tool = {
+  toolSpec: {
+    name: "web_search",
+    description:
+      "Search official public disaster prevention pages, designated evacuation shelters, emergency water stations, and January average low temperatures for a coarse area or postal code.",
+    inputSchema: {
+      json: {
+        type: "object",
+        properties: {
+          searchQuery: {
+            type: "string",
+            description: "Coarse public search query with NO street addresses or PII.",
+          },
+          country: {
+            type: "string",
+            description: "Optional ISO 3166-1 alpha-2 country code such as JP or US.",
+          },
+        },
+        required: ["searchQuery"],
+      },
+    },
+  },
+};
+
+interface StructuredAreaResponse {
+  areaLabelEn?: string;
+  areaLabelJa?: string;
+  meetingShelterEn?: string;
+  meetingShelterJa?: string;
+  waterStationEn?: string;
+  waterStationJa?: string;
+  winterLowC?: number;
+  walkMinutes?: number;
+  citationUrls?: string[];
+}
+
+function extractJsonObject(text: string): StructuredAreaResponse | null {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    return JSON.parse(text.slice(start, end + 1)) as StructuredAreaResponse;
+  } catch {
+    return null;
+  }
+}
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+function sanitizeShortText(value: unknown, fallback: string, maxLen = 80): string {
+  if (typeof value !== "string") return fallback;
+  const cleaned = value.trim().slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+/**
+ * Runs a lightweight in-app Bedrock Converse tool-use loop (Nova Lite, maxTokens 1024,
+ * max 3 iterations / max 4 InvokeWebSearch calls) without AgentCore Runtime overhead.
+ * Falls back cleanly to deterministic offline presets when AWS credentials are unavailable.
+ */
+export async function lookupAreaWithAgent(
+  sanitizedArea: string,
+  countryHint: "JP" | "US" | "GLOBAL",
+): Promise<AreaLookupResult> {
+  if (!hasExplicitAwsCredentials()) {
+    return resolvePresetArea(sanitizedArea);
+  }
+
+  const region = getRegion();
+  const modelId = getModelId(region);
+
+  const bedrock = new BedrockRuntimeClient({
+    region,
+    maxAttempts: 3,
+    retryMode: "adaptive",
+  });
+  const agentCore = new BedrockAgentCoreClient({
+    region,
+    maxAttempts: 3,
+    retryMode: "adaptive",
+  });
+
+  const citationMap = new Map<string, CitationLink>();
+  let searchCallCount = 0;
+
+  const messages: Message[] = [
+    {
+      role: "user",
+      content: [
+        {
+          text:
+            `Find official disaster-preparedness information for coarse area "${sanitizedArea}" ` +
+            `(country hint: ${countryHint}). Use web_search to identify: ` +
+            `1) municipality name, 2) one designated public evacuation shelter, ` +
+            `3) one emergency water station, and 4) typical January nighttime low temperature (°C). ` +
+            `Never include street addresses or personal info. ` +
+            `When ready, respond ONLY with a JSON object having keys: ` +
+            `areaLabelEn, areaLabelJa, meetingShelterEn, meetingShelterJa, ` +
+            `waterStationEn, waterStationJa, winterLowC (number), walkMinutes (integer 5-35), citationUrls (string[]).`,
+        },
+      ],
+    },
+  ];
+
+  try {
+    let finalText = "";
+
+    for (let iter = 0; iter < MAX_CONVERSE_ITERATIONS; iter++) {
+      const response = await bedrock.send(
+        new ConverseCommand({
+          modelId,
+          system: [
+            {
+              text: "You are a concise disaster-shelter lookup assistant. Always call web_search for real municipal sources and reply with clean JSON only once grounded.",
+            },
+          ],
+          messages,
+          inferenceConfig: {
+            maxTokens: MAX_OUTPUT_TOKENS,
+            temperature: 0.1,
+          },
+          toolConfig: {
+            tools: [WEB_SEARCH_TOOL],
+          },
+        }),
+      );
+
+      const assistantMessage = response.output?.message;
+      if (!assistantMessage) break;
+
+      messages.push(assistantMessage);
+
+      if (response.stopReason !== "tool_use") {
+        finalText =
+          assistantMessage.content
+            ?.map((block) => block.text ?? "")
+            .join("\n") ?? "";
+        break;
+      }
+
+      const toolUses =
+        assistantMessage.content?.filter((block) => block.toolUse) ?? [];
+      if (toolUses.length === 0) break;
+
+      const toolResultBlocks = [];
+      for (const block of toolUses) {
+        const toolUse = block.toolUse;
+        if (!toolUse?.toolUseId || toolUse.name !== "web_search") continue;
+
+        if (searchCallCount >= MAX_SEARCH_CALLS) {
+          toolResultBlocks.push({
+            toolResult: {
+              toolUseId: toolUse.toolUseId,
+              content: [
+                {
+                  text: "Search budget exhausted. Synthesize final JSON from gathered results now.",
+                },
+              ],
+            },
+          });
+          continue;
+        }
+
+        const rawInput = (toolUse.input ?? {}) as Record<string, unknown>;
+        const rawQuery =
+          typeof rawInput.searchQuery === "string"
+            ? rawInput.searchQuery.slice(0, MAX_QUERY_LEN)
+            : "";
+        const queryCheck = sanitizeAreaInput(rawQuery);
+        const safeQuery = queryCheck.sanitized || sanitizedArea;
+        const country =
+          typeof rawInput.country === "string" &&
+          /^[A-Z]{2}$/i.test(rawInput.country.trim())
+            ? rawInput.country.trim().toUpperCase()
+            : countryHint === "JP" || countryHint === "US"
+              ? countryHint
+              : undefined;
+
+        searchCallCount++;
+        const searchResp = await agentCore.send(
+          new InvokeWebSearchCommand({
+            webSearchId: "web-search.v1",
+            searchQuery: safeQuery,
+            maxResults: 5,
+            ...(country ? { userLocation: { country } } : {}),
+          }),
+        );
+
+        const compactResults = (searchResp.results ?? []).map((item) => {
+          const url = typeof item.url === "string" ? item.url : "";
+          const title = sanitizeShortText(item.title, url || "Official Source", 120);
+          if (url && /^https?:\/\//i.test(url) && !citationMap.has(url)) {
+            citationMap.set(url, { title, url });
+          }
+          // Pass only a short transient snippet to Nova Lite; raw extracts are never stored or returned.
+          const snippet =
+            typeof item.text === "string" ? item.text.slice(0, 380) : "";
+          return { title, url, snippet };
+        });
+
+        toolResultBlocks.push({
+          toolResult: {
+            toolUseId: toolUse.toolUseId,
+            content: [{ text: JSON.stringify({ results: compactResults }) }],
+          },
+        });
+      }
+
+      if (toolResultBlocks.length === 0) break;
+      messages.push({
+        role: "user",
+        content: toolResultBlocks,
+      });
+    }
+
+    const parsed = extractJsonObject(finalText);
+    if (!parsed || citationMap.size === 0) {
+      return resolvePresetArea(sanitizedArea);
+    }
+
+    // Keep only citation URLs actually returned by InvokeWebSearch (Acceptable Use compliant)
+    const validatedCitations: CitationLink[] = [];
+    for (const url of parsed.citationUrls ?? []) {
+      const hit = citationMap.get(url);
+      if (hit && !validatedCitations.some((c) => c.url === hit.url)) {
+        validatedCitations.push(hit);
+      }
+    }
+    if (validatedCitations.length === 0) {
+      validatedCitations.push(...Array.from(citationMap.values()).slice(0, 3));
+    }
+
+    const fallback = resolvePresetArea(sanitizedArea);
+    const winterLowC = clampNumber(parsed.winterLowC, -25, 20, fallback.winterLowC);
+    const walkMinutes = clampNumber(parsed.walkMinutes, 3, 60, fallback.walkMinutes);
+
+    return {
+      queryKey: sanitizedArea,
+      postalArea: sanitizedArea,
+      areaLabel: {
+        en: sanitizeShortText(parsed.areaLabelEn, fallback.areaLabel.en),
+        ja: sanitizeShortText(parsed.areaLabelJa, fallback.areaLabel.ja),
+      },
+      meetingShelter: {
+        en: sanitizeShortText(parsed.meetingShelterEn, fallback.meetingShelter.en),
+        ja: sanitizeShortText(parsed.meetingShelterJa, fallback.meetingShelter.ja),
+      },
+      waterStation: {
+        en: sanitizeShortText(parsed.waterStationEn, fallback.waterStation.en),
+        ja: sanitizeShortText(parsed.waterStationJa, fallback.waterStation.ja),
+      },
+      winterLowC,
+      walkMinutes,
+      heatLossRisk: getHeatLossRisk(winterLowC),
+      sourceMode: "agentcore",
+      citations: validatedCitations.slice(0, 4),
+    };
+  } catch {
+    return resolvePresetArea(sanitizedArea);
+  }
+}

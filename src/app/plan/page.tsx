@@ -1,0 +1,609 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Award,
+  Check,
+  Copy,
+  ExternalLink,
+  Link2,
+  Lock,
+  Printer,
+  Save,
+  ShieldCheck,
+  ShieldOff,
+} from "lucide-react";
+import { useSurvive72 } from "@/components/Survive72Provider";
+import { getBackendClient } from "@/lib/backendClient";
+import {
+  DECK_CARD_MAP,
+  RECOMMENDED_DECK_IDS,
+  computeShoppingGap,
+} from "@/lib/simulation";
+import type { HouseholdPlanRecord } from "@/lib/types";
+
+export default function PlanPage() {
+  const {
+    lang,
+    t,
+    area,
+    starterDeckIds,
+    winningRun,
+    user,
+    openAuthModal,
+  } = useSurvive72();
+
+  const effectiveWinningDeck = useMemo(
+    () => winningRun?.deckIds ?? RECOMMENDED_DECK_IDS,
+    [winningRun],
+  );
+  const rank = winningRun?.rank ?? "S";
+
+  const shoppingGap = useMemo(
+    () => computeShoppingGap(starterDeckIds, effectiveWinningDeck),
+    [starterDeckIds, effectiveWinningDeck],
+  );
+
+  const sharedChecklist = useMemo(
+    () => effectiveWinningDeck.map((id) => DECK_CARD_MAP[id].shoppingNote[lang]),
+    [effectiveWinningDeck, lang],
+  );
+
+  // Cloud-persisted household plan fields (RLS protected)
+  const [savedPlan, setSavedPlan] = useState<HouseholdPlanRecord | null>(null);
+  const [buddyRole, setBuddyRole] = useState(t.plan.buddyRoleDefault);
+  const [privateNotes, setPrivateNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  // Zero-Server printable refrigerator card fields (browser React state ONLY — 0 bytes sent to server)
+  const [localStreetMemo, setLocalStreetMemo] = useState("");
+  const [localPhone, setLocalPhone] = useState("");
+  const [localAllergies, setLocalAllergies] = useState("");
+
+  // Load owner's latest saved plan when signed in
+  useEffect(() => {
+    let active = true;
+    async function loadPlan() {
+      if (!user) {
+        setSavedPlan(null);
+        return;
+      }
+      const client = getBackendClient();
+      if (!client) return;
+      const { data } = await client
+        .from("household_plans")
+        .select("*")
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!active || !data) return;
+      const record = data as HouseholdPlanRecord;
+      setSavedPlan(record);
+      if (record.buddy_role) setBuddyRole(record.buddy_role);
+      if (typeof record.private_notes === "string") {
+        setPrivateNotes(record.private_notes);
+      }
+    }
+    void loadPlan();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  async function savePlan(enableShare?: boolean): Promise<HouseholdPlanRecord | null> {
+    if (!user) {
+      openAuthModal();
+      return null;
+    }
+    const client = getBackendClient();
+    if (!client) return null;
+
+    setSaving(true);
+    setSaveMessage(null);
+    const primaryCitation = area.citations[0];
+    const nextShareEnabled =
+      typeof enableShare === "boolean"
+        ? enableShare
+        : savedPlan?.is_share_enabled ?? false;
+
+    const payload = {
+      area_label: area.areaLabel[lang],
+      postal_area: area.postalArea,
+      meeting_shelter: area.meetingShelter[lang],
+      shelter_source_url: primaryCitation?.url ?? "",
+      shelter_source_title: primaryCitation?.title ?? "",
+      water_station: area.waterStation[lang],
+      winter_low_c: area.winterLowC,
+      walk_minutes: area.walkMinutes,
+      starter_deck_ids: starterDeckIds,
+      winning_deck_ids: effectiveWinningDeck,
+      shared_checklist: sharedChecklist,
+      best_rank: rank,
+      private_notes: privateNotes,
+      buddy_role: buddyRole.trim() || t.plan.buddyRoleDefault,
+      is_share_enabled: nextShareEnabled,
+      updated_at: new Date().toISOString(),
+    };
+
+    try {
+      const res = savedPlan
+        ? await client
+            .from("household_plans")
+            .update(payload)
+            .eq("id", savedPlan.id)
+            .select()
+            .single()
+        : await client
+            .from("household_plans")
+            .insert(payload)
+            .select()
+            .single();
+
+      if (res.error || !res.data) {
+        setSaveMessage(res.error?.message ?? "Save failed");
+        return null;
+      }
+      const updated = res.data as HouseholdPlanRecord;
+      setSavedPlan(updated);
+      setSaveMessage(t.plan.savedBadge);
+      return updated;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleGenerateShare() {
+    const record = await savePlan(true);
+    if (!record?.share_token || typeof window === "undefined") return;
+    const url = `${window.location.origin}/share/${record.share_token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2500);
+    } catch {
+      // clipboard permission optional
+    }
+  }
+
+  async function handleCopyExistingShare() {
+    if (!savedPlan?.share_token || typeof window === "undefined") return;
+    const url = `${window.location.origin}/share/${savedPlan.share_token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2500);
+    } catch {
+      // clipboard permission optional
+    }
+  }
+
+  async function handleRevokeShare() {
+    await savePlan(false);
+  }
+
+  const sharePath =
+    savedPlan?.is_share_enabled && savedPlan?.share_token
+      ? `/share/${savedPlan.share_token}`
+      : null;
+
+  return (
+    <div className="space-y-5">
+      {/* Header Strip */}
+      <section className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-line)] bg-white p-5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-lg font-bold text-[#111827] sm:text-xl">
+            {t.plan.title}
+          </h1>
+          <span className="inline-flex items-center gap-1 rounded-lg bg-[#111827] px-2.5 py-1 font-mono text-xs font-bold text-white">
+            <Award className="h-3.5 w-3.5" aria-hidden="true" />
+            {winningRun ? `RANK ${rank}` : t.plan.noWinBadge}
+          </span>
+          {saveMessage && (
+            <span className="rounded-md bg-teal-50 px-2 py-0.5 font-mono text-xs font-semibold text-teal-800">
+              {saveMessage}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          id="save-plan-btn"
+          disabled={saving}
+          onClick={() => void savePlan()}
+          className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#111827] px-4 text-sm font-semibold text-white hover:bg-[#1f2937] disabled:opacity-60"
+        >
+          <Save className="h-4 w-4" aria-hidden="true" />
+          <span>
+            {saving
+              ? t.plan.savingBtn
+              : user
+                ? t.plan.savePlanBtn
+                : t.plan.signInToSave}
+          </span>
+        </button>
+      </section>
+
+      {/* 1. Shopping Gap List */}
+      <section className="no-print rounded-2xl border border-[var(--color-line)] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-[#111827]">
+            {t.plan.shoppingHeading}
+          </h2>
+          <span className="font-mono text-[11px] text-[#52525b]">
+            {t.plan.shoppingSub}
+          </span>
+        </div>
+
+        {shoppingGap.length === 0 ? (
+          <p className="mt-3 text-sm text-[#52525b]">{t.plan.shoppingEmpty}</p>
+        ) : (
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {shoppingGap.map((card) => (
+              <li
+                key={card.id}
+                className="flex items-center gap-2.5 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 py-2.5 text-sm font-medium text-[#111827]"
+              >
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#111827] font-mono text-xs font-bold text-white">
+                  +
+                </span>
+                <span className="flex-1">{card.shoppingNote[lang]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* 2. Neighbor Buddy Share Link (RLS Protected) */}
+      <section className="no-print rounded-2xl border border-[var(--color-line)] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-[#111827]">
+            <Link2 className="h-4 w-4 text-[#52525b]" aria-hidden="true" />
+            <span>{t.plan.shareHeading}</span>
+          </h2>
+          <span
+            id="share-status-badge"
+            className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+              sharePath
+                ? "border-teal-200 bg-teal-50 text-teal-800"
+                : "border-[var(--color-line)] bg-[#f4f4f1] text-[#52525b]"
+            }`}
+          >
+            {sharePath ? t.plan.shareActiveBadge : t.plan.shareDisabledBadge}
+          </span>
+        </div>
+
+        {/* RLS visibility matrix */}
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="rounded-xl border border-teal-200/70 bg-teal-50/40 p-3">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-teal-900">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.plan.sharedLabel}</span>
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {t.plan.sharedItems.map((item) => (
+                <span
+                  key={item}
+                  className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-teal-900"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#3f3f46]">
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.plan.neverSharedLabel}</span>
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {t.plan.neverSharedItems.map((item) => (
+                <span
+                  key={item}
+                  className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-[#52525b]"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="buddy-role-input"
+              className="mb-1 block text-xs font-semibold text-[#3f3f46]"
+            >
+              {t.plan.buddyRoleLabel}
+            </label>
+            <input
+              id="buddy-role-input"
+              type="text"
+              value={buddyRole}
+              onChange={(e) => setBuddyRole(e.target.value)}
+              className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="private-notes-input"
+              className="mb-1 block text-xs font-semibold text-[#3f3f46]"
+            >
+              {t.plan.privateNotesLabel}
+            </label>
+            <input
+              id="private-notes-input"
+              type="text"
+              value={privateNotes}
+              onChange={(e) => setPrivateNotes(e.target.value)}
+              placeholder={t.plan.privateNotesPlaceholder}
+              className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {!user ? (
+            <button
+              type="button"
+              id="signin-for-share-btn"
+              onClick={openAuthModal}
+              className="flex min-h-11 items-center gap-2 rounded-xl border border-[#111827] bg-white px-4 text-sm font-semibold text-[#111827] hover:bg-[#111827] hover:text-white"
+            >
+              <Lock className="h-4 w-4" aria-hidden="true" />
+              <span>{t.plan.signInToSave}</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                id="generate-share-btn"
+                disabled={saving}
+                onClick={() => void handleGenerateShare()}
+                className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#111827] px-4 text-sm font-semibold text-white hover:bg-[#1f2937] disabled:opacity-60"
+              >
+                <Link2 className="h-4 w-4" aria-hidden="true" />
+                <span>{t.plan.generateShareBtn}</span>
+              </button>
+
+              {sharePath && (
+                <>
+                  <button
+                    type="button"
+                    id="copy-share-btn"
+                    onClick={() => void handleCopyExistingShare()}
+                    className="flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3.5 text-sm font-semibold text-[#111827] hover:bg-[#efeee9]"
+                  >
+                    {shareCopied ? (
+                      <Check className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>
+                      {shareCopied ? t.plan.copiedBadge : t.plan.copyShareBtn}
+                    </span>
+                  </button>
+
+                  <Link
+                    href={sharePath}
+                    id="open-share-link"
+                    className="flex min-h-11 items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3.5 text-sm font-semibold text-teal-900 hover:bg-teal-100"
+                  >
+                    <span>{t.plan.openShareBtn}</span>
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+
+                  <button
+                    type="button"
+                    id="revoke-share-btn"
+                    disabled={saving}
+                    onClick={() => void handleRevokeShare()}
+                    className="flex min-h-11 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 text-sm font-semibold text-red-700 hover:bg-red-100"
+                  >
+                    <ShieldOff className="h-4 w-4" aria-hidden="true" />
+                    <span>{t.plan.revokeShareBtn}</span>
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </div>
+
+        {sharePath && (
+          <div className="mt-2.5 truncate rounded-lg bg-[#f4f4f1] px-3 py-2 font-mono text-xs text-[#3f3f46]">
+            {sharePath}
+          </div>
+        )}
+      </section>
+
+      {/* 3. Zero-Server Printable Refrigerator Card */}
+      <section className="space-y-4">
+        <div className="no-print rounded-2xl border border-[var(--color-line)] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#111827]">
+              {t.plan.printHeading}
+            </h2>
+            <span
+              id="zero-server-badge"
+              className="inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-teal-800"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {t.plan.zeroServerBadge}
+            </span>
+          </div>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div>
+              <label
+                htmlFor="local-street-input"
+                className="mb-1 block text-xs font-semibold text-[#3f3f46]"
+              >
+                {t.plan.localStreetLabel}
+              </label>
+              <input
+                id="local-street-input"
+                type="text"
+                value={localStreetMemo}
+                onChange={(e) => setLocalStreetMemo(e.target.value)}
+                placeholder={t.plan.localStreetPlaceholder}
+                className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="local-phone-input"
+                className="mb-1 block text-xs font-semibold text-[#3f3f46]"
+              >
+                {t.plan.localPhoneLabel}
+              </label>
+              <input
+                id="local-phone-input"
+                type="text"
+                value={localPhone}
+                onChange={(e) => setLocalPhone(e.target.value)}
+                placeholder={t.plan.localPhonePlaceholder}
+                className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="local-allergies-input"
+                className="mb-1 block text-xs font-semibold text-[#3f3f46]"
+              >
+                {t.plan.localAllergiesLabel}
+              </label>
+              <input
+                id="local-allergies-input"
+                type="text"
+                value={localAllergies}
+                onChange={(e) => setLocalAllergies(e.target.value)}
+                placeholder={t.plan.localAllergiesPlaceholder}
+                className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              id="print-card-btn"
+              onClick={() => window.print()}
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1f2937]"
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              <span>{t.plan.printBtn}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Printable 1-Page Refrigerator Card Preview */}
+        <article
+          id="printable-fridge-card"
+          className="print-card rounded-2xl border-2 border-[#111827] bg-white p-5 sm:p-6"
+        >
+          <header className="flex flex-wrap items-start justify-between gap-2 border-b-2 border-[#111827] pb-3">
+            <div>
+              <h3 className="text-base font-extrabold tracking-tight text-[#111827] sm:text-lg">
+                {t.plan.cardTitle}
+              </h3>
+              <p className="text-xs font-medium text-[#52525b]">
+                {t.plan.cardSubtitle}
+              </p>
+            </div>
+            <span className="rounded border border-[#111827] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#111827]">
+              {t.plan.cardLocalOnlyTag}
+            </span>
+          </header>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border border-[#d4d4cd] p-3">
+              <div className="font-mono text-[10px] font-bold uppercase text-[#52525b]">
+                {t.plan.cardShelter}
+              </div>
+              <div className="mt-0.5 text-sm font-bold text-[#111827]">
+                {area.meetingShelter[lang]}
+              </div>
+              <div className="text-xs text-[#52525b]">
+                {area.areaLabel[lang]} · ~{area.walkMinutes} min · {area.winterLowC}°C
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-[#d4d4cd] p-3">
+              <div className="font-mono text-[10px] font-bold uppercase text-[#52525b]">
+                {t.plan.cardWater}
+              </div>
+              <div className="mt-0.5 text-sm font-bold text-[#111827]">
+                {area.waterStation[lang]}
+              </div>
+              <div className="mt-1 text-xs font-semibold text-[#3f3f46]">
+                {t.plan.cardBuddyRole}: {buddyRole}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border border-[#d4d4cd] p-3">
+              <div className="mb-1.5 font-mono text-[10px] font-bold uppercase text-[#52525b]">
+                {t.plan.cardChecklist}
+              </div>
+              <ul className="space-y-1 text-xs font-medium text-[#111827]">
+                {sharedChecklist.map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <span className="inline-block h-3 w-3 shrink-0 border border-[#111827]" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-lg border border-[#d4d4cd] p-3">
+              <div className="mb-1.5 font-mono text-[10px] font-bold uppercase text-[#52525b]">
+                {t.plan.cardContacts}
+              </div>
+              <dl className="space-y-2 text-xs">
+                <div>
+                  <dt className="font-semibold text-[#52525b]">
+                    {t.plan.localStreetLabel}
+                  </dt>
+                  <dd className="min-h-[18px] border-b border-dashed border-zinc-400 font-medium text-[#111827]">
+                    {localStreetMemo || " "}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-[#52525b]">
+                    {t.plan.localPhoneLabel}
+                  </dt>
+                  <dd className="min-h-[18px] border-b border-dashed border-zinc-400 font-mono font-medium text-[#111827]">
+                    {localPhone || " "}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-[#52525b]">
+                    {t.plan.localAllergiesLabel}
+                  </dt>
+                  <dd className="min-h-[18px] border-b border-dashed border-zinc-400 font-medium text-[#111827]">
+                    {localAllergies || " "}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+
+          <footer className="mt-4 flex items-center justify-between border-t border-[#e4e4df] pt-2 text-[10px] text-[#52525b]">
+            <span>{t.plan.cardFooter}</span>
+            {area.citations[0] && (
+              <span className="truncate font-mono">{area.citations[0].url}</span>
+            )}
+          </footer>
+        </article>
+      </section>
+    </div>
+  );
+}

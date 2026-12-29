@@ -1,0 +1,182 @@
+export type Locale = "en" | "ja";
+
+export type GaugeKey = "warmth" | "water" | "sanitation" | "power" | "calm";
+
+export type Gauges = Record<GaugeKey, number>;
+
+export type DeckCardId =
+  | "water_12l"
+  | "diapers_starter"
+  | "powerbank_10k"
+  | "portable_toilets"
+  | "cassette_stove"
+  | "thermal_kit"
+  | "kids_comfort"
+  | "neighbor_buddy";
+
+export type DeckCardCategory =
+  | "water"
+  | "sanitation"
+  | "power"
+  | "warmth"
+  | "calm"
+  | "community";
+
+export interface DeckCard {
+  id: DeckCardId;
+  category: DeckCardCategory;
+  starterDefault: boolean;
+  recommended: boolean;
+  quantityBadge: {
+    en: string;
+    ja: string;
+  };
+  title: {
+    en: string;
+    ja: string;
+  };
+  shortEffect: {
+    en: string;
+    ja: string;
+  };
+  shoppingNote: {
+    en: string;
+    ja: string;
+  };
+}
+
+export interface CitationLink {
+  title: string;
+  url: string;
+}
+
+export interface AreaLookupResult {
+  queryKey: string;
+  postalArea: string;
+  areaLabel: {
+    en: string;
+    ja: string;
+  };
+  meetingShelter: {
+    en: string;
+    ja: string;
+  };
+  waterStation: {
+    en: string;
+    ja: string;
+  };
+  winterLowC: number;
+  walkMinutes: number;
+  heatLossRisk: "HIGH" | "EXTREME" | "MODERATE";
+  sourceMode: "preset" | "agentcore";
+  citations: CitationLink[];
+}
+
+export type ChoiceId = "A" | "B" | "C";
+
+export interface TurnChoiceDefinition {
+  id: ChoiceId;
+  requiredCard?: DeckCardId;
+  labelKey: string;
+  delta: Partial<Gauges>;
+  /** Extra delta applied when walkMinutes >= 15 (e.g. walking to shelter/water station). */
+  longWalkPenalty?: Partial<Gauges>;
+  /** Extra delta applied when player lacks an optional booster card. */
+  fallbackWithoutCard?: {
+    card: DeckCardId;
+    extraDelta: Partial<Gauges>;
+  };
+  summaryTagKey: string;
+}
+
+export interface TurnScenario {
+  index: number;
+  startHour: number;
+  endHour: number;
+  isNight: boolean;
+  titleKey: string;
+  phaseKey: string;
+  promptKey: string;
+  choices: TurnChoiceDefinition[];
+}
+
+export interface SimulationStepLog {
+  turnIndex: number;
+  hourReached: number;
+  choiceId: ChoiceId;
+  choiceLabelKey: string;
+  baseDrain: Partial<Gauges>;
+  choiceDelta: Partial<Gauges>;
+  gaugesAfter: Gauges;
+}
+
+export interface FailureDiagnosis {
+  failedHour: number;
+  failedGauge: GaugeKey;
+  rootCauseKey: string;
+  recommendedCards: DeckCardId[];
+}
+
+export type SurvivalRank = "S" | "A" | "B";
+
+export interface SimulationState {
+  deckIds: DeckCardId[];
+  area: AreaLookupResult;
+  turnIndex: number;
+  hour: number;
+  gauges: Gauges;
+  steps: SimulationStepLog[];
+  finished: boolean;
+  survived: boolean;
+  rank: SurvivalRank | null;
+  failure: FailureDiagnosis | null;
+}
+
+export interface SimulationResult {
+  deckIds: DeckCardId[];
+  areaLabel: string;
+  survived: boolean;
+  rank: SurvivalRank | null;
+  failedHour: number | null;
+  failedGauge: GaugeKey | null;
+  finalGauges: Gauges;
+  failure: FailureDiagnosis | null;
+  steps: SimulationStepLog[];
+  completedAt: string;
+}
+
+export interface HouseholdPlanRecord {
+  id: number;
+  owner_id: string;
+  area_label: string;
+  postal_area: string;
+  meeting_shelter: string;
+  shelter_source_url: string;
+  shelter_source_title: string;
+  water_station: string;
+  winter_low_c: number;
+  walk_minutes: number;
+  starter_deck_ids: DeckCardId[];
+  winning_deck_ids: DeckCardId[];
+  shared_checklist: string[];
+  best_rank: SurvivalRank;
+  private_notes: string;
+  buddy_role: string;
+  share_token: string;
+  is_share_enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BuddyPlanPublic {
+  area_label: string;
+  meeting_shelter: string;
+  shelter_source_url: string;
+  shelter_source_title: string;
+  water_station: string;
+  winter_low_c: number;
+  walk_minutes: number;
+  buddy_role: string;
+  shared_checklist: string[];
+  updated_at: string;
+}
