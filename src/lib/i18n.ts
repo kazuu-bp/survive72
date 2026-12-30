@@ -19,6 +19,7 @@ export const GAUGE_LABELS: Record<Locale, Record<GaugeKey, string>> = {
 
 export interface Dictionary {
   appName: string;
+  openInMaps: string;
   nav: {
     setup: string;
     play: string;
@@ -199,6 +200,7 @@ export interface Dictionary {
 export const DICT: Record<Locale, Dictionary> = {
   en: {
     appName: "Survive72",
+    openInMaps: "Google Maps",
     nav: {
       setup: "Setup",
       play: "Play",
@@ -440,6 +442,7 @@ export const DICT: Record<Locale, Dictionary> = {
   },
   ja: {
     appName: "Survive72",
+    openInMaps: "Google マップ",
     nav: {
       setup: "編成",
       play: "プレイ",

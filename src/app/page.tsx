@@ -20,6 +20,7 @@ import {
 import { CARD_ICONS } from "@/components/DeckIcon";
 import { useSurvive72 } from "@/components/Survive72Provider";
 import { PRESET_QUICK_LIST } from "@/lib/areaPresets";
+import { buildGoogleMapsSearchUrl } from "@/lib/mapsLink";
 import { sanitizeAreaInput } from "@/lib/piiGuard";
 import {
   DECK_CARDS,
@@ -277,43 +278,81 @@ function SetupContent() {
         )}
 
         {/* Compact Area Summary Grid */}
-        <div
-          id="area-summary"
-          className="mt-3.5 grid gap-2 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 sm:grid-cols-3"
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-[#52525b]">
-              {t.setup.shelterLabel}
-            </div>
+        {(() => {
+          const shelterMapUrl = buildGoogleMapsSearchUrl(
+            area.meetingShelter[lang],
+            area.areaLabel[lang],
+          );
+          const waterMapUrl = buildGoogleMapsSearchUrl(
+            area.waterStation[lang],
+            area.areaLabel[lang],
+          );
+          return (
             <div
-              title={area.meetingShelter[lang]}
-              className="truncate text-sm font-semibold text-[#111827]"
+              id="area-summary"
+              className="mt-3.5 grid gap-2 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 sm:grid-cols-3"
             >
-              {area.meetingShelter[lang]}
-            </div>
-            <div className="font-mono text-[11px] text-[#52525b] tabular-nums">
-              ~{area.walkMinutes} {t.setup.walkMinLabel}
-            </div>
-          </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-[#52525b]">
+                  {t.setup.shelterLabel}
+                </div>
+                <div
+                  title={area.meetingShelter[lang]}
+                  className="truncate text-sm font-semibold text-[#111827]"
+                >
+                  {area.meetingShelter[lang]}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="font-mono text-[11px] text-[#52525b] tabular-nums">
+                    ~{area.walkMinutes} {t.setup.walkMinLabel}
+                  </span>
+                  {shelterMapUrl && (
+                    <a
+                      id="shelter-map-link"
+                      href={shelterMapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
+                    >
+                      <span>{t.openInMaps}</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              </div>
 
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-[#52525b]">
-              {t.setup.waterLabel}
-            </div>
-            <div
-              title={area.waterStation[lang]}
-              className="flex items-center gap-1 truncate text-sm font-semibold text-[#111827]"
-            >
-              <Droplets className="h-3.5 w-3.5 shrink-0 text-[#52525b]" aria-hidden="true" />
-              <span className="truncate">{area.waterStation[lang]}</span>
-            </div>
-            <div
-              title={area.areaLabel[lang]}
-              className="truncate text-[11px] text-[#52525b]"
-            >
-              {area.areaLabel[lang]}
-            </div>
-          </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-[#52525b]">
+                  {t.setup.waterLabel}
+                </div>
+                <div
+                  title={area.waterStation[lang]}
+                  className="flex items-center gap-1 truncate text-sm font-semibold text-[#111827]"
+                >
+                  <Droplets className="h-3.5 w-3.5 shrink-0 text-[#52525b]" aria-hidden="true" />
+                  <span className="truncate">{area.waterStation[lang]}</span>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span
+                    title={area.areaLabel[lang]}
+                    className="min-w-0 truncate text-[11px] text-[#52525b]"
+                  >
+                    {area.areaLabel[lang]}
+                  </span>
+                  {waterMapUrl && (
+                    <a
+                      id="water-map-link"
+                      href={waterMapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
+                    >
+                      <span>{t.openInMaps}</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              </div>
 
           <div className="flex flex-col justify-between gap-1">
             <div className="flex items-center justify-between text-[11px] font-medium text-[#52525b]">
@@ -332,7 +371,9 @@ function SetupContent() {
               </span>
             </div>
           </div>
-        </div>
+            </div>
+          );
+        })()}
 
         {/* Official Citations (Collapsed by default) */}
         <details className="mt-2.5 group">

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useSurvive72 } from "@/components/Survive72Provider";
 import { getBackendClient } from "@/lib/backendClient";
+import { buildGoogleMapsSearchUrl } from "@/lib/mapsLink";
 import type { BuddyPlanPublic } from "@/lib/types";
 
 const UUID_RE =
@@ -99,6 +100,14 @@ export default function ShareBuddyPage() {
   const checklist = Array.isArray(plan.shared_checklist)
     ? plan.shared_checklist
     : [];
+  const shelterMapUrl = buildGoogleMapsSearchUrl(
+    plan.meeting_shelter,
+    plan.area_label,
+  );
+  const waterMapUrl = buildGoogleMapsSearchUrl(
+    plan.water_station,
+    plan.area_label,
+  );
 
   return (
     <article
@@ -135,16 +144,32 @@ export default function ShareBuddyPage() {
               {plan.winter_low_c}°C
             </span>
           </div>
-          {plan.shelter_source_url && (
-            <a
-              href={plan.shelter_source_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#0f766e] underline underline-offset-2"
-            >
-              <span>{plan.shelter_source_title || plan.shelter_source_url}</span>
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
+          {(plan.shelter_source_url || shelterMapUrl) && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              {shelterMapUrl && (
+                <a
+                  id="share-shelter-map-link"
+                  href={shelterMapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
+                >
+                  <span>{t.openInMaps}</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              )}
+              {plan.shelter_source_url && (
+                <a
+                  href={plan.shelter_source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
+                >
+                  <span>{plan.shelter_source_title || plan.shelter_source_url}</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              )}
+            </div>
           )}
         </div>
 
@@ -157,6 +182,18 @@ export default function ShareBuddyPage() {
             <div className="mt-1 text-sm font-bold text-[#111827]">
               {plan.water_station}
             </div>
+            {waterMapUrl && (
+              <a
+                id="share-water-map-link"
+                href={waterMapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
+              >
+                <span>{t.openInMaps}</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
           </div>
 
           <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-3.5">
