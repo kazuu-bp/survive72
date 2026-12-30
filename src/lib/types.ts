@@ -117,6 +117,19 @@ export interface FailureDiagnosis {
   recommendedCards: DeckCardId[];
 }
 
+export interface TurnChoicePreview {
+  choiceId: ChoiceId;
+  available: boolean;
+  baseDrain: Record<GaugeKey, number>;
+  choiceDelta: Partial<Gauges>;
+  rawDelta: Record<GaugeKey, number>;
+  netDelta: Record<GaugeKey, number>;
+  gaugesAfter: Gauges;
+  willFail: boolean;
+  failedGauges: GaugeKey[];
+  primaryFailedGauge: GaugeKey | null;
+}
+
 export type SurvivalRank = "S" | "A" | "B";
 
 export interface SimulationState {

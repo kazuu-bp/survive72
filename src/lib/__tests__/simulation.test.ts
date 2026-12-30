@@ -8,6 +8,7 @@ import {
   computeShoppingGap,
   createInitialState,
   isChoiceAvailable,
+  previewTurnChoice,
   runFullSimulation,
 } from "../simulation";
 import type { ChoiceId } from "../types";
@@ -99,5 +100,57 @@ describe("Survive72 simulation engine", () => {
     expect(a.finalGauges).toEqual(b.finalGauges);
     expect(a.rank).toBe(b.rank);
     expect(a.survived).toBe(b.survived);
+  });
+
+  it("matches applyTurnChoice exactly across Starter Deck turns 1-3 and predicts failure", () => {
+    let state = createInitialState(STARTER_DECK_IDS, chofu);
+    for (let turn = 0; turn < 3; turn++) {
+      const preview = previewTurnChoice(state, "B");
+      expect(preview).not.toBeNull();
+      const next = applyTurnChoice(state, "B");
+      expect(preview!.available).toBe(true);
+      expect(preview!.gaugesAfter).toEqual(next.gauges);
+      for (const key of Object.keys(next.gauges) as Array<keyof typeof next.gauges>) {
+        expect(preview!.netDelta[key]).toBe(next.gauges[key] - state.gauges[key]);
+      }
+      if (turn === 2) {
+        expect(preview!.willFail).toBe(true);
+        expect(preview!.primaryFailedGauge).toBe("sanitation");
+        expect(preview!.failedGauges).toContain("sanitation");
+      } else {
+        expect(preview!.willFail).toBe(false);
+      }
+      state = next;
+    }
+  });
+
+  it("matches applyTurnChoice exactly across all 6 turns with Recommended Deck", () => {
+    let state = createInitialState(RECOMMENDED_DECK_IDS, chofu);
+    for (let turn = 0; turn < 6; turn++) {
+      const preview = previewTurnChoice(state, "A");
+      expect(preview).not.toBeNull();
+      const next = applyTurnChoice(state, "A");
+      expect(preview!.available).toBe(true);
+      expect(preview!.willFail).toBe(false);
+      expect(preview!.gaugesAfter).toEqual(next.gauges);
+      for (const key of Object.keys(next.gauges) as Array<keyof typeof next.gauges>) {
+        expect(preview!.netDelta[key]).toBe(next.gauges[key] - state.gauges[key]);
+      }
+      state = next;
+    }
+  });
+
+  it("previews locked choices without throwing by simulating requiredCard equipped", () => {
+    const starterState = createInitialState(STARTER_DECK_IDS, chofu);
+    const preview = previewTurnChoice(starterState, "A");
+    expect(preview).not.toBeNull();
+    expect(preview!.available).toBe(false);
+
+    const equippedState = createInitialState(
+      [...STARTER_DECK_IDS, "cassette_stove"],
+      chofu,
+    );
+    const equippedNext = applyTurnChoice(equippedState, "A");
+    expect(preview!.gaugesAfter).toEqual(equippedNext.gauges);
   });
 });

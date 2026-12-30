@@ -25,14 +25,18 @@ import {
   GAUGE_KEYS,
   TURN_SCENARIOS,
   applyTurnChoice,
-  computeChoiceDelta,
   createInitialState,
-  formatDeltaSummary,
   getTurnScenario,
   isChoiceAvailable,
+  previewTurnChoice,
   stateToResult,
 } from "@/lib/simulation";
-import type { ChoiceId, GaugeKey, SimulationState } from "@/lib/types";
+import type {
+  ChoiceId,
+  GaugeKey,
+  SimulationState,
+  TurnChoicePreview,
+} from "@/lib/types";
 
 function getGaugeVisual(value: number): {
   bar: string;
@@ -64,6 +68,33 @@ function getGaugeVisual(value: number): {
   };
 }
 
+function getForecastTileClass(
+  afterVal: number,
+  netDelta: number,
+  rawDelta: number,
+  failed: boolean,
+): string {
+  if (failed || afterVal === 0) {
+    return "border-red-300 bg-red-50 text-red-800";
+  }
+  if (afterVal < 25) {
+    return "border-red-200 bg-red-50/70 text-red-700";
+  }
+  if (afterVal < 50) {
+    return "border-amber-200 bg-amber-50/70 text-amber-900";
+  }
+  if (netDelta >= 0 && rawDelta >= 0) {
+    return "border-teal-200 bg-teal-50/70 text-teal-900";
+  }
+  return "border-[var(--color-line)] bg-[#fafaf8] text-[#111827]";
+}
+
+function formatSignedDelta(value: number): string {
+  if (value > 0) return `+${value}`;
+  if (value < 0) return `${value}`;
+  return "±0";
+}
+
 export default function PlayPage() {
   const router = useRouter();
   const {
@@ -79,6 +110,7 @@ export default function PlayPage() {
   const [sim, setSim] = useState<SimulationState>(() =>
     createInitialState(currentDeckIds, area),
   );
+  const [hoveredChoiceId, setHoveredChoiceId] = useState<ChoiceId | null>(null);
   const [runSaved, setRunSaved] = useState(false);
   const persistedRef = useRef(false);
 
@@ -136,11 +168,13 @@ export default function PlayPage() {
   function handleReset() {
     persistedRef.current = false;
     setRunSaved(false);
+    setHoveredChoiceId(null);
     setSim(createInitialState(currentDeckIds, area));
   }
 
   function handleChoose(choiceId: ChoiceId) {
     if (activeSim.finished) return;
+    setHoveredChoiceId(null);
     const next = applyTurnChoice(activeSim, choiceId);
     setSim(next);
     if (next.finished) {
@@ -157,6 +191,22 @@ export default function PlayPage() {
     temp: area.winterLowC,
     walk: area.walkMinutes,
   };
+
+  const choicePreviews: Partial<Record<ChoiceId, TurnChoicePreview | null>> =
+    !activeSim.finished && scenario
+      ? Object.fromEntries(
+          scenario.choices.map((c) => [
+            c.id,
+            previewTurnChoice(activeSim, c.id),
+          ]),
+        )
+      : {};
+  const hoveredPreview =
+    !activeSim.finished && hoveredChoiceId && scenario
+      ? choicePreviews[hoveredChoiceId]?.available
+        ? (choicePreviews[hoveredChoiceId] ?? null)
+        : null
+      : null;
 
   // Pure derived display state (no setState in useEffect)
   const isGameStart = activeSim.steps.length === 0 && !activeSim.finished;
@@ -318,13 +368,29 @@ export default function PlayPage() {
 
       {/* 5 Survival Gauges (compact) */}
       <section className="rounded-2xl border border-[var(--color-line)] bg-white p-3.5 sm:p-4">
-        <div className="mb-2.5 flex items-center justify-between">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-bold uppercase tracking-wide text-[#52525b]">
             {t.play.gaugesHeading}
           </h2>
-          <span className="font-mono text-[11px] text-[#52525b]">
-            {area.areaLabel[lang]}
-          </span>
+          {hoveredPreview ? (
+            <span
+              id="gauge-preview-badge"
+              className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+                hoveredPreview.willFail
+                  ? "bg-red-600 text-white"
+                  : "bg-[#0f766e] text-white"
+              }`}
+            >
+              {interpolate(t.play.previewBadge, {
+                choice: hoveredPreview.choiceId,
+              })}
+              {hoveredPreview.willFail ? ` · ${t.play.previewFailSuffix}` : ""}
+            </span>
+          ) : (
+            <span className="font-mono text-[11px] text-[#52525b]">
+              {area.areaLabel[lang]}
+            </span>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -333,6 +399,22 @@ export default function PlayPage() {
             const delta = prevGauges ? val - prevGauges[key] : null;
             const Icon = GAUGE_ICONS[key];
             const visual = getGaugeVisual(val);
+            const afterVal = hoveredPreview
+              ? hoveredPreview.gaugesAfter[key]
+              : null;
+            const previewDelta = hoveredPreview
+              ? hoveredPreview.netDelta[key]
+              : null;
+            const previewVisual =
+              afterVal !== null ? getGaugeVisual(afterVal) : visual;
+            const activeContainer =
+              afterVal !== null
+                ? `${previewVisual.container} ${
+                    afterVal === 0
+                      ? "ring-1 ring-red-400"
+                      : "ring-1 ring-[#0f766e]/35"
+                  }`
+                : visual.container;
             const deltaClass =
               delta === null
                 ? ""
@@ -341,40 +423,93 @@ export default function PlayPage() {
                   : delta <= -20
                     ? "text-red-700"
                     : "text-amber-700";
+            const previewDeltaClass =
+              previewDelta === null
+                ? ""
+                : afterVal === 0
+                  ? "text-red-700"
+                  : previewDelta > 0
+                    ? "text-teal-700"
+                    : previewDelta <= -20
+                      ? "text-red-700"
+                      : "text-amber-700";
 
             return (
               <div
                 key={key}
                 data-testid={`gauge-${key}`}
-                className={`rounded-xl border p-2 ${visual.container}`}
+                className={`rounded-xl border p-2 transition-colors ${activeContainer}`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${visual.iconBg}`}
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
+                      afterVal !== null ? previewVisual.iconBg : visual.iconBg
+                    }`}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
-                  <div className="flex items-baseline gap-1 font-mono tabular-nums">
-                    {delta !== null && delta !== 0 && (
+                  {afterVal !== null && previewDelta !== null ? (
+                    <div className="flex flex-wrap items-baseline justify-end gap-x-1 font-mono tabular-nums">
                       <span
-                        className={`text-[10px] font-bold ${deltaClass}`}
+                        className={`text-xs font-bold sm:text-[13px] ${previewVisual.text}`}
                       >
-                        {delta > 0 ? `+${delta}` : delta}
+                        {val}→{afterVal}%
                       </span>
-                    )}
-                    <span className={`text-sm font-bold ${visual.text}`}>
-                      {val}%
-                    </span>
-                  </div>
+                      <span
+                        className={`text-[10px] font-bold ${previewDeltaClass}`}
+                      >
+                        {formatSignedDelta(previewDelta)}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-baseline gap-1 font-mono tabular-nums">
+                      {delta !== null && delta !== 0 && (
+                        <span
+                          className={`text-[10px] font-bold ${deltaClass}`}
+                        >
+                          {delta > 0 ? `+${delta}` : delta}
+                        </span>
+                      )}
+                      <span className={`text-sm font-bold ${visual.text}`}>
+                        {val}%
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <div className="mt-1 truncate text-[11px] font-semibold text-[#3f3f46]">
                   {labels[key]}
                 </div>
-                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/80">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${visual.bar}`}
-                    style={{ width: `${val}%` }}
-                  />
+                <div className="relative mt-1 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/80">
+                  {afterVal !== null && afterVal < val ? (
+                    <>
+                      <div
+                        className={`absolute inset-y-0 left-0 rounded-full transition-all duration-200 ${
+                          afterVal === 0 ? "bg-red-300" : "bg-amber-300"
+                        }`}
+                        style={{ width: `${val}%` }}
+                      />
+                      <div
+                        className={`relative h-full rounded-full transition-all duration-200 ${previewVisual.bar}`}
+                        style={{ width: `${afterVal}%` }}
+                      />
+                    </>
+                  ) : afterVal !== null && afterVal > val ? (
+                    <>
+                      <div
+                        className="absolute inset-y-0 left-0 rounded-full bg-teal-300 transition-all duration-200"
+                        style={{ width: `${afterVal}%` }}
+                      />
+                      <div
+                        className={`relative h-full rounded-full ${visual.bar}`}
+                        style={{ width: `${val}%` }}
+                      />
+                    </>
+                  ) : (
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${visual.bar}`}
+                      style={{ width: `${val}%` }}
+                    />
+                  )}
                 </div>
               </div>
             );
@@ -406,9 +541,14 @@ export default function PlayPage() {
             {interpolate(turnCopy.prompt, interpVars)}
           </p>
 
-          <div className="mt-4 flex items-center gap-1.5 border-t border-[var(--color-line)] pt-3 text-xs font-bold text-[#0f766e]">
-            <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-            <span>{t.play.choosePrompt}</span>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--color-line)] pt-3">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0f766e]">
+              <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              <span>{t.play.choosePrompt}</span>
+            </span>
+            <span className="text-[11px] font-medium text-[#52525b]">
+              {t.play.forecastNote}
+            </span>
           </div>
 
           <div className="mt-2.5 space-y-2.5">
@@ -426,11 +566,11 @@ export default function PlayPage() {
                   : choice.id === "B"
                     ? turnCopy.tagB
                     : turnCopy.tagC;
-              const delta = computeChoiceDelta(choice, area);
-              const chips = formatDeltaSummary(delta, labels);
+              const preview = choicePreviews[choice.id] ?? null;
               const reqCard = choice.requiredCard
                 ? DECK_CARD_MAP[choice.requiredCard]
                 : null;
+              const willFail = Boolean(available && preview?.willFail);
 
               return (
                 <button
@@ -439,62 +579,124 @@ export default function PlayPage() {
                   id={`choice-${choice.id}`}
                   disabled={!available}
                   onClick={() => handleChoose(choice.id)}
-                  className={`flex min-h-[60px] w-full flex-col gap-2 rounded-xl border p-3.5 text-left transition-all sm:flex-row sm:items-center sm:justify-between ${
+                  onMouseEnter={() =>
+                    available && setHoveredChoiceId(choice.id)
+                  }
+                  onMouseLeave={() =>
+                    setHoveredChoiceId((prev) =>
+                      prev === choice.id ? null : prev,
+                    )
+                  }
+                  onFocus={() => available && setHoveredChoiceId(choice.id)}
+                  onBlur={() =>
+                    setHoveredChoiceId((prev) =>
+                      prev === choice.id ? null : prev,
+                    )
+                  }
+                  className={`flex min-h-[60px] w-full flex-col gap-2.5 rounded-xl border p-3.5 text-left transition-all ${
                     available
-                      ? "border-[#d4d4cd] bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)] hover:border-[#0f766e] hover:bg-teal-50/40 active:scale-[0.99]"
+                      ? willFail
+                        ? "border-red-200 bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)] hover:border-red-500 hover:bg-red-50/40 active:scale-[0.99]"
+                        : "border-[#d4d4cd] bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)] hover:border-[#0f766e] hover:bg-teal-50/40 active:scale-[0.99]"
                       : "cursor-not-allowed border-dashed border-zinc-300 bg-zinc-50/70 opacity-65"
                   }`}
                 >
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
-                        available
-                          ? "bg-[#0f766e] text-white"
-                          : "bg-zinc-200 text-zinc-500"
-                      }`}
-                    >
-                      {available ? choice.id : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-                    </span>
-                    <div>
-                      <div className="text-sm font-semibold text-[#111827]">
-                        {interpolate(labelKey, interpVars)}
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#52525b]">
-                        <span>{tagText}</span>
-                        {!available && reqCard && (
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">
-                            {t.play.requiresCard}: {reqCard.title[lang]}
-                          </span>
+                  <span className="flex w-full items-start justify-between gap-3">
+                    <span className="flex items-start gap-3">
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
+                          available
+                            ? willFail
+                              ? "bg-red-600 text-white"
+                              : "bg-[#0f766e] text-white"
+                            : "bg-zinc-200 text-zinc-500"
+                        }`}
+                      >
+                        {available ? (
+                          choice.id
+                        ) : (
+                          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 sm:justify-end">
-                    <div className="flex flex-wrap gap-1 sm:justify-end">
-                      {chips.map((chip) => {
-                        const isPos = chip.includes("+");
-                        return (
-                          <span
-                            key={chip}
-                            className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
-                              isPos
-                                ? "bg-teal-50 text-teal-800"
-                                : "bg-zinc-200/80 text-zinc-800"
-                            }`}
-                          >
-                            {chip}
-                          </span>
-                        );
-                      })}
-                    </div>
+                      </span>
+                      <span className="block">
+                        <span className="block text-sm font-semibold text-[#111827]">
+                          {interpolate(labelKey, interpVars)}
+                        </span>
+                        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#52525b]">
+                          <span>{tagText}</span>
+                          {!available && reqCard && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">
+                              {t.play.requiresCard}: {reqCard.title[lang]}
+                            </span>
+                          )}
+                          {willFail && preview?.primaryFailedGauge && (
+                            <span className="inline-flex items-center gap-1 rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                              <AlertTriangle
+                                className="h-3 w-3"
+                                aria-hidden="true"
+                              />
+                              {interpolate(t.play.willFailBadge, {
+                                gauge: labels[preview.primaryFailedGauge],
+                              })}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </span>
                     {available && (
                       <ChevronRight
-                        className="hidden h-4 w-4 shrink-0 text-[#0f766e] sm:block"
+                        className={`mt-1 hidden h-4 w-4 shrink-0 sm:block ${
+                          willFail ? "text-red-600" : "text-[#0f766e]"
+                        }`}
                         aria-hidden="true"
                       />
                     )}
-                  </div>
+                  </span>
+
+                  {preview && (
+                    <span
+                      data-testid={`choice-${choice.id}-forecast`}
+                      className="grid w-full grid-cols-2 gap-1.5 border-t border-[var(--color-line)]/80 pt-2.5 sm:grid-cols-5"
+                    >
+                      {GAUGE_KEYS.map((key: GaugeKey) => {
+                        const Icon = GAUGE_ICONS[key];
+                        const curVal = activeSim.gauges[key];
+                        const afterVal = preview.gaugesAfter[key];
+                        const netDelta = preview.netDelta[key];
+                        const rawDelta = preview.rawDelta[key];
+                        const isFailed = preview.failedGauges.includes(key);
+                        const tileClass = getForecastTileClass(
+                          afterVal,
+                          netDelta,
+                          rawDelta,
+                          isFailed,
+                        );
+
+                        return (
+                          <span
+                            key={key}
+                            className={`block rounded-lg border px-2 py-1.5 ${tileClass}`}
+                          >
+                            <span className="flex items-center gap-1 text-[10px] font-semibold opacity-85">
+                              <Icon
+                                className="h-3 w-3 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">{labels[key]}</span>
+                            </span>
+                            <span className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-1 font-mono text-[11px] font-bold tabular-nums">
+                              <span>
+                                {curVal}→{afterVal}%
+                              </span>
+                              <span className="text-[10px] font-semibold opacity-90">
+                                {formatSignedDelta(netDelta)}
+                              </span>
+                            </span>
+                          </span>
+                        );
+                      })}
+                    </span>
+                  )}
                 </button>
               );
             })}

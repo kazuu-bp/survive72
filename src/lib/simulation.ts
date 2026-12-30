@@ -11,6 +11,7 @@ import type {
   SimulationStepLog,
   SurvivalRank,
   TurnChoiceDefinition,
+  TurnChoicePreview,
   TurnScenario,
 } from "./types";
 
@@ -460,6 +461,60 @@ export function isChoiceAvailable(
 ): boolean {
   if (!choice.requiredCard) return true;
   return deckIds.includes(choice.requiredCard);
+}
+
+export function previewTurnChoice(
+  state: SimulationState,
+  choiceId: ChoiceId,
+): TurnChoicePreview | null {
+  if (state.finished) return null;
+  const scenario = TURN_SCENARIOS[state.turnIndex];
+  if (!scenario) return null;
+
+  const choice = scenario.choices.find((c) => c.id === choiceId);
+  if (!choice) return null;
+
+  const available = isChoiceAvailable(choice, state.deckIds);
+  const effectiveDeckIds =
+    available || !choice.requiredCard
+      ? state.deckIds
+      : normalizeDeckIds([...state.deckIds, choice.requiredCard]);
+
+  const baseDrain = computeBaseDrain(
+    state.turnIndex,
+    effectiveDeckIds,
+    state.area,
+  );
+  const choiceDelta = computeChoiceDelta(choice, state.area);
+
+  const rawDelta = {} as Record<GaugeKey, number>;
+  const rawAfter = {} as Record<GaugeKey, number>;
+  const gaugesAfter = {} as Gauges;
+  const netDelta = {} as Record<GaugeKey, number>;
+
+  for (const key of GAUGE_KEYS) {
+    rawDelta[key] = baseDrain[key] + (choiceDelta[key] ?? 0);
+    rawAfter[key] = state.gauges[key] + rawDelta[key];
+    gaugesAfter[key] = clampGauge(rawAfter[key]);
+    netDelta[key] = gaugesAfter[key] - state.gauges[key];
+  }
+
+  const failedGauges = GAUGE_KEYS.filter((k) => rawAfter[k] <= 0);
+  const willFail = failedGauges.length > 0;
+  const primaryFailedGauge = willFail ? pickFailedGauge(rawAfter) : null;
+
+  return {
+    choiceId,
+    available,
+    baseDrain,
+    choiceDelta,
+    rawDelta,
+    netDelta,
+    gaugesAfter,
+    willFail,
+    failedGauges,
+    primaryFailedGauge,
+  };
 }
 
 export function applyTurnChoice(

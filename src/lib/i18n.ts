@@ -89,6 +89,10 @@ export interface Dictionary {
     endedFailedBadge: string;
     endedVictoryBadge: string;
     deckCountLabel: string;
+    forecastNote: string;
+    willFailBadge: string;
+    previewBadge: string;
+    previewFailSuffix: string;
     requiresCard: string;
     lockedTag: string;
     turnHistory: string;
@@ -277,6 +281,10 @@ export const DICT: Record<Locale, Dictionary> = {
       endedFailedBadge: "SIMULATION ENDED",
       endedVictoryBadge: "MISSION COMPLETE",
       deckCountLabel: "Deck",
+      forecastNote: "Includes 12h baseline drain + choice effect",
+      willFailBadge: "Fails: {gauge} → 0%",
+      previewBadge: "Preview: Choice {choice}",
+      previewFailSuffix: "Fails",
       requiresCard: "Needs",
       lockedTag: "Not in deck",
       turnHistory: "Log",
@@ -525,6 +533,10 @@ export const DICT: Record<Locale, Dictionary> = {
       endedFailedBadge: "シミュレーション終了",
       endedVictoryBadge: "72時間サバイバル達成",
       deckCountLabel: "備蓄",
+      forecastNote: "※ 12時間の基本消費＋選択効果の合算予想値",
+      willFailBadge: "失敗警告: {gauge} → 0%",
+      previewBadge: "予想プレビュー：選択肢 {choice}",
+      previewFailSuffix: "失敗",
       requiresCard: "必要",
       lockedTag: "未装備",
       turnHistory: "履歴",
