@@ -285,7 +285,10 @@ function SetupContent() {
             <div className="text-[11px] font-medium text-[#52525b]">
               {t.setup.shelterLabel}
             </div>
-            <div className="truncate text-sm font-semibold text-[#111827]">
+            <div
+              title={area.meetingShelter[lang]}
+              className="truncate text-sm font-semibold text-[#111827]"
+            >
               {area.meetingShelter[lang]}
             </div>
             <div className="font-mono text-[11px] text-[#52525b] tabular-nums">
@@ -297,11 +300,19 @@ function SetupContent() {
             <div className="text-[11px] font-medium text-[#52525b]">
               {t.setup.waterLabel}
             </div>
-            <div className="flex items-center gap-1 truncate text-sm font-semibold text-[#111827]">
+            <div
+              title={area.waterStation[lang]}
+              className="flex items-center gap-1 truncate text-sm font-semibold text-[#111827]"
+            >
               <Droplets className="h-3.5 w-3.5 shrink-0 text-[#52525b]" aria-hidden="true" />
               <span className="truncate">{area.waterStation[lang]}</span>
             </div>
-            <div className="text-[11px] text-[#52525b]">{area.areaLabel[lang]}</div>
+            <div
+              title={area.areaLabel[lang]}
+              className="truncate text-[11px] text-[#52525b]"
+            >
+              {area.areaLabel[lang]}
+            </div>
           </div>
 
           <div className="flex flex-col justify-between gap-1">

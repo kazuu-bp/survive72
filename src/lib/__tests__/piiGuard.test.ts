@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeAreaInput } from "../piiGuard";
+import { sanitizeAreaInput, sanitizeSearchQuery } from "../piiGuard";
 
 describe("sanitizeAreaInput", () => {
   it("preserves clean Japanese postal codes without false positives", () => {
@@ -15,6 +15,21 @@ describe("sanitizeAreaInput", () => {
     expect(res.sanitized).toBe("182-0026");
     expect(res.piiDetected).toBe(false);
     expect(res.countryHint).toBe("JP");
+  });
+
+  it("preserves Katakana prolonged marks ー while normalizing digit-adjacent ー", () => {
+    expect(sanitizeAreaInput("多摩ニュータウン").sanitized).toBe("多摩ニュータウン");
+    expect(sanitizeAreaInput("調布市 給水ステーション").sanitized).toBe(
+      "調布市 給水ステーション",
+    );
+
+    const postal = sanitizeAreaInput("〒182ー0011");
+    expect(postal.sanitized).toBe("182-0011");
+    expect(postal.piiDetected).toBe(false);
+
+    const mixed = sanitizeAreaInput("182-0011 調布市 1ー2ー3");
+    expect(mixed.piiDetected).toBe(true);
+    expect(mixed.sanitized).toBe("182-0011 調布市");
   });
 
   it("strips Japanese chome, block, lot, and room numbers while keeping coarse area", () => {
@@ -67,3 +82,31 @@ describe("sanitizeAreaInput", () => {
     expect(sanitizeAreaInput(long).sanitized.length).toBeLessThanOrEqual(64);
   });
 });
+
+describe("sanitizeSearchQuery", () => {
+  it("preserves Katakana ー, 1月, and queries longer than 64 chars up to 200 chars", () => {
+    const query =
+      "調布市 災害時給水ステーション ハザードマップ 福祉センター 1月 最低気温 一次避難所 深大寺北町 " +
+      "東京都防災マップ 風水害時の避難所一覧";
+    expect(query.length).toBeGreaterThan(64);
+    expect(sanitizeSearchQuery(query)).toBe(query);
+  });
+
+  it("caps query length to 200 chars", () => {
+    const long = "調布市 災害時給水ステーション ".repeat(20);
+    expect(sanitizeSearchQuery(long).length).toBeLessThanOrEqual(200);
+  });
+
+  it("strips emails, phones, JP chome/lot numbers, and US street/apt patterns", () => {
+    expect(
+      sanitizeSearchQuery(
+        "調布市 深大寺北町 2丁目3番4号 1-2-3 user@example.com 090-1234-5678 給水ステーション",
+      ),
+    ).toBe("調布市 深大寺北町 給水ステーション");
+
+    expect(
+      sanitizeSearchQuery("Seattle 123 Main St Apt 4B #501 emergency shelter"),
+    ).toBe("Seattle emergency shelter");
+  });
+});
+
