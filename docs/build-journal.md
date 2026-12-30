@@ -76,3 +76,20 @@ Development log for the **AWS Amplify Your Ideas** competition (`#social-good`).
 - **What happened**:
   1. When running `scripts/verify-rls.mjs` against the deployed `preview` endpoint, the cleanup reminder printed `aws amplifygen3 local backend user delete ...`, which fails when no `amplify.local.json` exists. Updated `scripts/verify-rls.mjs` to inspect `AMPLIFY_BACKEND_URL`'s hostname and print `local backend user delete` for loopback hosts vs `backend user delete --env <AMPLIFY_ENV|preview>` for deployed endpoints.
   2. `scripts/setup-dev-env.sh` exited early on macOS when Node `v22.22.3` was installed without `nvm`. Updated it to warn (with `fnm`/`mise`/`volta` hints) and continue on Node `>= 22.12.0` since `@aws-amplifygen3/backend-client-js` supports Node 22.12+ locally and Amplify Gen 3 cloud builds run Node 24 automatically.
+
+### [problem] Japanese Postal Code Lookups Missed Official Municipal Disaster Pages
+- **What happened**: Real-world postal code searches (e.g., Chofu `182-0011` / `182-0012` / `182-0013` / `182-0017`) frequently failed to surface official municipal shelter lists, emergency water stations, and hazard maps.
+- **Root causes found**:
+  1. Raw postal codes were sent straight to Bedrock/AgentCore, even though Japanese municipal pages list municipality and town names (`調布市`, `深大寺北町`), never postal codes.
+  2. `src/lib/piiGuard.ts` replaced Katakana prolonged mark `ー` globally with `-`, corrupting terms like `給水ステーション` and `ハザードマップ`, and `areaLookupAgent.ts` ran LLM queries through the 64-char `sanitizeAreaInput` guard (stripping `1月` and truncating queries).
+  3. English-only prompts encouraged English queries against Japanese `.lg.jp` sites, 380-char snippet truncation cut off shelter tables before facility entries appeared, and results were neither ranked toward official domains nor rescued when spam directories dominated.
+
+### [architecture] Deterministic Postal Resolution, Focused Snippets & Official-Source Ranking
+- **Changes implemented**:
+  - Updated `src/lib/piiGuard.ts` to normalize `ー` only when adjacent to digits and added `sanitizeSearchQuery` (strips emails/phones/street-lot patterns while preserving Katakana `ー`, `1月`, and up to 200 chars).
+  - Added `src/lib/postalResolver.ts` (zero extra deps, 2s timeout, in-memory TTL cache, disabled in offline/test envs unless injected): resolves JP postal codes via `jp-postal-code-api` -> `zipcloud` fallback (and US ZIPs via Zippopotam), derives town roots (`深大寺北町` -> `深大寺`), supplies a 47-prefecture JMA January low baseline, and maps prefectural disaster portals (`東京都防災マップ`, etc.).
+  - Upgraded `src/lib/areaPresets.ts` with verified official Chofu/Tokyo URLs (`p013113`, `p013116`, `p013107`, `p013022`, `p013021`, `map.bosai.metro.tokyo.lg.jp`), Jindaiji presets (`182-0011`–`182-0017`), and `resolvedPostal`-aware fallback while keeping `182-0026` as `Chofu Daiichi Elem. School` for E2E compatibility.
+  - Upgraded `src/lib/areaLookupAgent.ts` while preserving all cost guardrails (`maxTokens: 1024`, max 3 tool rounds, max 4 `InvokeWebSearch` calls): Japanese prompts excluding postal codes from disaster queries, `maxResults: 8`, concurrent tool execution, official-domain scoring (`isOfficialDomain` / `scoreSearchResult`), multi-window `extractFocusedSnippet` (900 chars capturing text before town matches), JP official-source rescue search within budget, placeholder rejection (`不明` / `N/A`), and up to 6 verbatim official citations.
+  - Added hover `title` attributes to truncated labels in `src/app/page.tsx` and expanded Vitest suites (`piiGuard`, `postalResolver`, `areaLookupAgent`).
+  - Added zero-API-key, Zero-PII Google Maps search links (`src/lib/mapsLink.ts`, `buildGoogleMapsSearchUrl`) for evacuation shelters and emergency water stations on `/`, `/plan` (`no-print` so printed cards stay clean), and `/share/[token]` with unit tests (`mapsLink.test.ts`).
+

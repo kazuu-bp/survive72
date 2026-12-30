@@ -55,7 +55,8 @@ export function sanitizeAreaInput(raw: string): SanitizedAreaInput {
 
   let working = raw
     .normalize("NFKC")
-    .replace(/[−–—―ー]/g, "-")
+    .replace(/[−–—―]/g, "-")
+    .replace(/(?<=\d)ー|ー(?=\d)/g, "-")
     .replace(/〒\s*/g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -173,3 +174,43 @@ export function sanitizeAreaInput(raw: string): SanitizedAreaInput {
     countryHint,
   };
 }
+
+/**
+ * Sanitizes LLM-generated web search queries by removing emails, phone numbers,
+ * and street-level identifiers while preserving Katakana prolonged marks (ー),
+ * standalone numbers such as "1月" or "一次避難所", and up to 200 characters.
+ */
+export function sanitizeSearchQuery(rawQuery: string, maxLen = 200): string {
+  if (typeof rawQuery !== "string") return "";
+
+  let working = rawQuery
+    .normalize("NFKC")
+    .replace(/[−–—―]/g, "-")
+    .replace(/(?<=\d)ー|ー(?=\d)/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!working) return "";
+
+  const patterns = [
+    EMAIL_RE,
+    PHONE_RE,
+    JP_CHOME_BLOCK_RE,
+    JP_ROOM_NUM_RE,
+    JP_HYPHEN_LOT_RE,
+    US_STREET_RE,
+    US_APT_UNIT_RE,
+    HASH_UNIT_RE,
+  ];
+  for (const re of patterns) {
+    re.lastIndex = 0;
+    working = working.replace(re, " ");
+  }
+
+  return working
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen)
+    .trim();
+}
+

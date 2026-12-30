@@ -395,4 +395,440 @@ describe("lookupAreaWithAgent", () => {
     expect(loggedJson).toContain("403");
     expect(loggedJson).not.toContain("98109");
   });
+
+  it("uses resolved JP postal info, preserves Katakana ー, runs concurrent searches, and ranks up to 6 official URLs", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const bedrockPrompts: string[] = [];
+    const searchInputs: Array<{ query?: string; maxResults?: number }> = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let turn = 0;
+
+    const bedrockSend = vi.fn(async (cmd: unknown) => {
+      const c = cmd as ConverseCommand;
+      const userText = c.input.messages?.[0]?.content?.[0]?.text ?? "";
+      bedrockPrompts.push(userText);
+      turn++;
+      if (turn === 1) {
+        return {
+          stopReason: "tool_use",
+          output: {
+            message: {
+              role: "assistant",
+              content: [
+                {
+                  toolUse: {
+                    toolUseId: "jp-1",
+                    name: "web_search",
+                    input: { searchQuery: "調布市 震災 避難所一覧 深大寺北町", country: "JP" },
+                  },
+                },
+                {
+                  toolUse: {
+                    toolUseId: "jp-2",
+                    name: "web_search",
+                    input: {
+                      searchQuery: "調布市 災害時給水ステーション ハザードマップ",
+                      country: "JP",
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        };
+      }
+      return {
+        stopReason: "end_turn",
+        output: {
+          message: {
+            role: "assistant",
+            content: [
+              {
+                text: JSON.stringify({
+                  areaLabelEn: "Jindaiji, Chofu, Tokyo",
+                  areaLabelJa: "東京都調布市深大寺北町",
+                  meetingShelterEn: "Kitanodai Elem. School",
+                  meetingShelterJa: "調布市立北ノ台小学校",
+                  waterStationEn: "Jindaiji Water Station",
+                  waterStationJa: "深大寺給水所",
+                  winterLowC: 1,
+                  walkMinutes: 8,
+                  citationUrls: [
+                    "https://www.city.chofu.lg.jp/020090/p013113.html",
+                    "https://www.city.chofu.lg.jp/020090/p013116.html",
+                  ],
+                }),
+              },
+            ],
+          },
+        },
+      };
+    });
+
+    const agentCoreSend = vi.fn(async (cmd: unknown) => {
+      const c = cmd as InvokeWebSearchCommand;
+      searchInputs.push({
+        query: c.input.searchQuery,
+        maxResults: c.input.maxResults,
+      });
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      inFlight--;
+
+      if (c.input.searchQuery?.includes("避難所一覧")) {
+        return {
+          results: [
+            {
+              title: "調布市郵便番号一覧",
+              url: "https://post.japanpost.jp/cgi-zip/zipcode.php",
+              text: "182-0011 調布市 深大寺北町",
+            },
+            {
+              title: "震災時の避難所一覧 - 調布市",
+              url: "https://www.city.chofu.lg.jp/020090/p013113.html",
+              text: "一次避難所 北ノ台小学校(深大寺北町2-41-1)",
+            },
+            {
+              title: "風水害時の避難所一覧 - 調布市",
+              url: "https://www.city.chofu.lg.jp/020090/p013107.html",
+              text: "一次避難所 北ノ台小学校",
+            },
+            {
+              title: "調布市議会議員ブログ",
+              url: "https://www.komei.or.jp/km/chofu-example/",
+              text: "調布市 防災について",
+            },
+          ],
+        };
+      }
+
+      return {
+        results: [
+          {
+            title: "災害時の飲料水の備蓄・供給(災害時給水ステーション) - 調布市",
+            url: "https://www.city.chofu.lg.jp/020090/p013116.html",
+            text: "深大寺給水所 深大寺南町5-56-1",
+          },
+          {
+            title: "調布市防災マップ - 調布市",
+            url: "https://www.city.chofu.lg.jp/020090/p013022.html",
+            text: "調布市防災マップ",
+          },
+          {
+            title: "調布市洪水・内水ハザードマップ - 調布市",
+            url: "https://www.city.chofu.lg.jp/020090/p013021.html",
+            text: "洪水・内水ハザードマップ",
+          },
+          {
+            title: "東京都防災マップ",
+            url: "https://map.bosai.metro.tokyo.lg.jp/",
+            text: "東京都内の避難所・給水拠点",
+          },
+        ],
+      };
+    });
+
+    const res = await lookupAreaWithAgent("182-0011", "JP", {
+      bedrock: { send: bedrockSend },
+      agentCore: { send: agentCoreSend },
+      resolvePostal: async () => ({
+        postalCode: "182-0011",
+        country: "JP",
+        prefectureCode: "13",
+        prefectureJa: "東京都",
+        municipalityJa: "調布市",
+        townJa: "深大寺北町",
+        townRootJa: "深大寺",
+        prefectureEn: "Tokyo",
+        municipalityEn: "Chofu",
+        townEn: "Jindaijikitamachi",
+        estimatedWinterLowC: 1,
+        prefectureBousai: {
+          title: "東京都防災マップ（東京都総務局総合防災部）",
+          url: "https://map.bosai.metro.tokyo.lg.jp/",
+          queryHint: "東京都防災マップ",
+        },
+      }),
+      forceLive: true,
+    });
+
+    expect(bedrockPrompts[0]).toContain("調布市");
+    expect(bedrockPrompts[0]).toContain("深大寺北町");
+    expect(bedrockPrompts[0]).toContain("深大寺");
+    expect(bedrockPrompts[0]).toContain("Do NOT include the postal code");
+
+    expect(maxInFlight).toBe(2);
+    expect(searchInputs.every((s) => s.maxResults === 8)).toBe(true);
+    expect(searchInputs[1]?.query).toContain("災害時給水ステーション");
+    expect(searchInputs[1]?.query).toContain("ハザードマップ");
+    expect(searchInputs[1]?.query).not.toContain("ステ-ション");
+
+    expect(res.sourceMode).toBe("agentcore");
+    expect(res.postalArea).toBe("182-0011");
+    expect(res.citations).toHaveLength(6);
+    expect(res.citations.some((c) => c.url.includes("japanpost"))).toBe(false);
+    expect(res.citations.some((c) => c.url.includes("komei.or.jp"))).toBe(false);
+    expect(res.citations.some((c) => c.url.includes("p013113.html"))).toBe(true);
+    expect(res.citations.some((c) => c.url.includes("p013116.html"))).toBe(true);
+    expect(res.citations.some((c) => c.url.includes("map.bosai.metro.tokyo.lg.jp"))).toBe(
+      true,
+    );
+  });
+
+  it("extracts focused snippet windows past char offset 1000", async () => {
+    const { extractFocusedSnippet } = await import("../areaLookupAgent");
+    const longText =
+      "前置きメニュー情報。".repeat(120) +
+      " 一次避難所 北ノ台小学校(外部リンク)(深大寺北町2-41-1) " +
+      "中間の補足文章。".repeat(60) +
+      " 深大寺給水所 深大寺南町5-56-1 確保水量注意 ";
+
+    expect(longText.indexOf("北ノ台小学校")).toBeGreaterThan(1000);
+    const snippet = extractFocusedSnippet(longText, [
+      "深大寺北町",
+      "深大寺",
+      "給水所",
+      "一次避難所",
+    ]);
+    expect(snippet.length).toBeLessThanOrEqual(900);
+    expect(snippet).toContain("北ノ台小学校(外部リンク)(深大寺北町2-41-1)");
+    expect(snippet).toContain("深大寺給水所");
+  });
+
+  it("triggers rescue search when initial hits are non-official spam and grounds synthesis in rescued .lg.jp results", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const searchQueries: string[] = [];
+    let converseTurn = 0;
+
+    const bedrockSend = vi.fn(async () => {
+      converseTurn++;
+      if (converseTurn === 1) {
+        return {
+          stopReason: "tool_use",
+          output: {
+            message: {
+              role: "assistant",
+              content: [
+                {
+                  toolUse: {
+                    toolUseId: "spam-1",
+                    name: "web_search",
+                    input: { searchQuery: "182-0011 shelter", country: "JP" },
+                  },
+                },
+              ],
+            },
+          },
+        };
+      }
+      if (converseTurn === 2) {
+        return {
+          stopReason: "end_turn",
+          output: {
+            message: {
+              role: "assistant",
+              content: [
+                {
+                  text: JSON.stringify({
+                    areaLabelEn: "Chofu",
+                    areaLabelJa: "東京都調布市",
+                    meetingShelterEn: "Unknown",
+                    meetingShelterJa: "不明",
+                    waterStationEn: "N/A",
+                    waterStationJa: "不明",
+                    winterLowC: 1,
+                    walkMinutes: 10,
+                    citationUrls: ["https://zipcode.example.com/182-0011"],
+                  }),
+                },
+              ],
+            },
+          },
+        };
+      }
+      // Synthesis turn after rescue search
+      return {
+        stopReason: "end_turn",
+        output: {
+          message: {
+            role: "assistant",
+            content: [
+              {
+                text: JSON.stringify({
+                  areaLabelEn: "Jindaiji, Chofu, Tokyo",
+                  areaLabelJa: "東京都調布市深大寺北町",
+                  meetingShelterEn: "Kitanodai Elem. School",
+                  meetingShelterJa: "調布市立北ノ台小学校",
+                  waterStationEn: "Jindaiji Water Station",
+                  waterStationJa: "深大寺給水所",
+                  winterLowC: 1,
+                  walkMinutes: 9,
+                  citationUrls: [
+                    "https://www.city.chofu.lg.jp/020090/p013113.html",
+                    "https://www.city.chofu.lg.jp/020090/p013116.html",
+                  ],
+                }),
+              },
+            ],
+          },
+        },
+      };
+    });
+
+    const agentCoreSend = vi.fn(async (cmd: unknown) => {
+      const q = (cmd as InvokeWebSearchCommand).input.searchQuery ?? "";
+      searchQueries.push(q);
+      if (searchQueries.length === 1) {
+        return {
+          results: [
+            {
+              title: "Postal directory",
+              url: "https://zipcode.example.com/182-0011",
+              text: "182-0011",
+            },
+          ],
+        };
+      }
+      if (q.includes("避難所一覧")) {
+        return {
+          results: [
+            {
+              title: "震災時の避難所一覧 - 調布市",
+              url: "https://www.city.chofu.lg.jp/020090/p013113.html",
+              text: "北ノ台小学校(深大寺北町2-41-1)",
+            },
+          ],
+        };
+      }
+      return {
+        results: [
+          {
+            title: "災害時給水ステーション - 調布市",
+            url: "https://www.city.chofu.lg.jp/020090/p013116.html",
+            text: "深大寺給水所",
+          },
+        ],
+      };
+    });
+
+    const res = await lookupAreaWithAgent("182-0011", "JP", {
+      bedrock: { send: bedrockSend },
+      agentCore: { send: agentCoreSend },
+      resolvePostal: async () => ({
+        postalCode: "182-0011",
+        country: "JP",
+        prefectureCode: "13",
+        prefectureJa: "東京都",
+        municipalityJa: "調布市",
+        townJa: "深大寺北町",
+        townRootJa: "深大寺",
+        estimatedWinterLowC: 1,
+        prefectureBousai: {
+          title: "東京都防災マップ（東京都総務局総合防災部）",
+          url: "https://map.bosai.metro.tokyo.lg.jp/",
+          queryHint: "東京都防災マップ",
+        },
+      }),
+      forceLive: true,
+    });
+
+    expect(searchQueries.length).toBeLessThanOrEqual(4);
+    expect(searchQueries.length).toBe(3); // 1 spam + 2 rescue
+    expect(converseTurn).toBe(3); // initial tool_use + bad JSON + tool-free synthesis
+    expect(res.sourceMode).toBe("agentcore");
+    expect(res.meetingShelter.ja).toBe("調布市立北ノ台小学校");
+    expect(res.waterStation.ja).toBe("深大寺給水所");
+    expect(res.citations[0]?.url).toContain("city.chofu.lg.jp");
+  });
+
+  it("rejects placeholder model outputs (不明 / N/A) and falls back safely", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    let turn = 0;
+
+    const bedrockSend = vi.fn(async () => {
+      turn++;
+      if (turn === 1) {
+        return {
+          stopReason: "tool_use",
+          output: {
+            message: {
+              role: "assistant",
+              content: [
+                {
+                  toolUse: {
+                    toolUseId: "p-1",
+                    name: "web_search",
+                    input: { searchQuery: "調布市 震災 避難所一覧", country: "JP" },
+                  },
+                },
+              ],
+            },
+          },
+        };
+      }
+      return {
+        stopReason: "end_turn",
+        output: {
+          message: {
+            role: "assistant",
+            content: [
+              {
+                text: JSON.stringify({
+                  areaLabelEn: "Chofu",
+                  areaLabelJa: "東京都調布市",
+                  meetingShelterEn: "N/A",
+                  meetingShelterJa: "不明",
+                  waterStationEn: "Unknown",
+                  waterStationJa: "該当なし",
+                  winterLowC: 1,
+                  walkMinutes: 10,
+                  citationUrls: ["https://www.city.chofu.lg.jp/020090/p013113.html"],
+                }),
+              },
+            ],
+          },
+        },
+      };
+    });
+
+    const agentCoreSend = vi.fn(async () => ({
+      results: [
+        {
+          title: "震災時の避難所一覧 - 調布市",
+          url: "https://www.city.chofu.lg.jp/020090/p013113.html",
+          text: "北ノ台小学校(深大寺北町2-41-1)",
+        },
+      ],
+    }));
+
+    const res = await lookupAreaWithAgent("182-0011", "JP", {
+      bedrock: { send: bedrockSend },
+      agentCore: { send: agentCoreSend },
+      forceLive: true,
+    });
+
+    expect(turn).toBe(3); // triggered synthesis retry due to placeholder fields
+    expect(res.meetingShelter.ja).toBe("調布市立北ノ台小学校");
+    expect(res.meetingShelter.en).toBe("Kitanodai Elem. School");
+    expect(res.waterStation.ja).toBe("深大寺給水所（災害時給水ステーション）");
+    expect(res.waterStation.en).toBe("Jindaiji Emergency Water Station");
+    expect(res.meetingShelter.ja).not.toBe("不明");
+    expect(res.waterStation.en).not.toBe("Unknown");
+  });
+
+  it("returns curated Jindaiji and central Chofu official presets when offline", async () => {
+    const { CHOFU_OFFICIAL_CITATIONS, resolvePresetArea } = await import("../areaPresets");
+    const jindaiji = resolvePresetArea("182-0011");
+    expect(jindaiji.meetingShelter.ja).toBe("調布市立北ノ台小学校");
+    expect(jindaiji.waterStation.ja).toContain("深大寺給水所");
+    expect(jindaiji.citations).toEqual(CHOFU_OFFICIAL_CITATIONS);
+    expect(jindaiji.citations).toHaveLength(6);
+
+    const central = resolvePresetArea("182-0026");
+    expect(central.meetingShelter.en).toBe("Chofu Daiichi Elem. School");
+    expect(central.citations).toEqual(CHOFU_OFFICIAL_CITATIONS);
+    expect(central.citations).toHaveLength(6);
+  });
 });

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useSurvive72 } from "@/components/Survive72Provider";
 import { getBackendClient } from "@/lib/backendClient";
+import { buildGoogleMapsSearchUrl } from "@/lib/mapsLink";
 import {
   DECK_CARD_MAP,
   RECOMMENDED_DECK_IDS,
@@ -530,6 +531,24 @@ export default function PlanPage() {
               <div className="text-xs text-[#52525b]">
                 {area.areaLabel[lang]} · ~{area.walkMinutes} min · {area.winterLowC}°C
               </div>
+              {(() => {
+                const shelterMapUrl = buildGoogleMapsSearchUrl(
+                  area.meetingShelter[lang],
+                  area.areaLabel[lang],
+                );
+                return shelterMapUrl ? (
+                  <a
+                    id="plan-shelter-map-link"
+                    href={shelterMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="no-print mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
+                  >
+                    <span>{t.openInMaps}</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                ) : null;
+              })()}
             </div>
 
             <div className="rounded-lg border border-[#d4d4cd] p-3">
@@ -542,6 +561,24 @@ export default function PlanPage() {
               <div className="mt-1 text-xs font-semibold text-[#3f3f46]">
                 {t.plan.cardBuddyRole}: {buddyRole}
               </div>
+              {(() => {
+                const waterMapUrl = buildGoogleMapsSearchUrl(
+                  area.waterStation[lang],
+                  area.areaLabel[lang],
+                );
+                return waterMapUrl ? (
+                  <a
+                    id="plan-water-map-link"
+                    href={waterMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="no-print mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
+                  >
+                    <span>{t.openInMaps}</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                ) : null;
+              })()}
             </div>
           </div>
 
