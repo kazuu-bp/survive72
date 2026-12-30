@@ -12,10 +12,16 @@ import { getHeatLossRisk, resolvePresetArea } from "./areaPresets";
 import { sanitizeAreaInput } from "./piiGuard";
 import type { AreaLookupResult, CitationLink } from "./types";
 
-const MAX_CONVERSE_ITERATIONS = 3;
+const MAX_TOOL_ROUNDS = 3;
 const MAX_SEARCH_CALLS = 4;
 const MAX_OUTPUT_TOKENS = 1024;
 const MAX_QUERY_LEN = 200;
+
+export interface AreaLookupDeps {
+  bedrock?: Pick<BedrockRuntimeClient, "send">;
+  agentCore?: Pick<BedrockAgentCoreClient, "send">;
+  forceLive?: boolean;
+}
 
 function hasExplicitAwsCredentials(): boolean {
   if (process.env.SURVIVE72_OFFLINE_PRESETS_ONLY === "true") {
@@ -103,30 +109,36 @@ function sanitizeShortText(value: unknown, fallback: string, maxLen = 80): strin
 
 /**
  * Runs a lightweight in-app Bedrock Converse tool-use loop (Nova Lite, maxTokens 1024,
- * max 3 iterations / max 4 InvokeWebSearch calls) without AgentCore Runtime overhead.
- * Falls back cleanly to deterministic offline presets when AWS credentials are unavailable.
+ * max 3 tool rounds / max 4 InvokeWebSearch calls, plus 1 synthesis turn) without
+ * AgentCore Runtime overhead. Falls back cleanly to deterministic offline presets
+ * when AWS credentials are unavailable.
  */
 export async function lookupAreaWithAgent(
   sanitizedArea: string,
   countryHint: "JP" | "US" | "GLOBAL",
+  deps?: AreaLookupDeps,
 ): Promise<AreaLookupResult> {
-  if (!hasExplicitAwsCredentials()) {
+  if (!deps?.forceLive && !hasExplicitAwsCredentials()) {
     return resolvePresetArea(sanitizedArea);
   }
 
   const region = getRegion();
   const modelId = getModelId(region);
 
-  const bedrock = new BedrockRuntimeClient({
-    region,
-    maxAttempts: 3,
-    retryMode: "adaptive",
-  });
-  const agentCore = new BedrockAgentCoreClient({
-    region,
-    maxAttempts: 3,
-    retryMode: "adaptive",
-  });
+  const bedrock =
+    deps?.bedrock ??
+    new BedrockRuntimeClient({
+      region,
+      maxAttempts: 3,
+      retryMode: "adaptive",
+    });
+  const agentCore =
+    deps?.agentCore ??
+    new BedrockAgentCoreClient({
+      region,
+      maxAttempts: 3,
+      retryMode: "adaptive",
+    });
 
   const citationMap = new Map<string, CitationLink>();
   let searchCallCount = 0;
@@ -152,8 +164,9 @@ export async function lookupAreaWithAgent(
 
   try {
     let finalText = "";
+    const maxConverseTurns = MAX_TOOL_ROUNDS + 1;
 
-    for (let iter = 0; iter < MAX_CONVERSE_ITERATIONS; iter++) {
+    for (let iter = 0; iter < maxConverseTurns; iter++) {
       const response = await bedrock.send(
         new ConverseCommand({
           modelId,
@@ -167,6 +180,8 @@ export async function lookupAreaWithAgent(
             maxTokens: MAX_OUTPUT_TOKENS,
             temperature: 0.1,
           },
+          // Keep toolConfig attached on every turn because Bedrock Converse requires it
+          // whenever toolUse / toolResult blocks appear in conversation history.
           toolConfig: {
             tools: [WEB_SEARCH_TOOL],
           },
@@ -186,10 +201,21 @@ export async function lookupAreaWithAgent(
         break;
       }
 
+      const isFinalSynthesisTurn = iter === MAX_TOOL_ROUNDS;
+      if (isFinalSynthesisTurn) {
+        // Hard stop: never invoke web_search on the extra synthesis turn.
+        finalText =
+          assistantMessage.content
+            ?.map((block) => block.text ?? "")
+            .join("\n") ?? "";
+        break;
+      }
+
       const toolUses =
         assistantMessage.content?.filter((block) => block.toolUse) ?? [];
       if (toolUses.length === 0) break;
 
+      const isLastToolRound = iter === MAX_TOOL_ROUNDS - 1;
       const toolResultBlocks = [];
       for (const block of toolUses) {
         const toolUse = block.toolUse;
@@ -201,7 +227,7 @@ export async function lookupAreaWithAgent(
               toolUseId: toolUse.toolUseId,
               content: [
                 {
-                  text: "Search budget exhausted. Synthesize final JSON from gathered results now.",
+                  text: "Search budget exhausted. Output ONLY the final JSON object now without calling web_search again.",
                 },
               ],
             },
@@ -246,10 +272,18 @@ export async function lookupAreaWithAgent(
           return { title, url, snippet };
         });
 
+        const payload = isLastToolRound || searchCallCount >= MAX_SEARCH_CALLS
+          ? {
+              results: compactResults,
+              instruction:
+                "Search phase complete. Output ONLY the final JSON object now without calling web_search again.",
+            }
+          : { results: compactResults };
+
         toolResultBlocks.push({
           toolResult: {
             toolUseId: toolUse.toolUseId,
-            content: [{ text: JSON.stringify({ results: compactResults }) }],
+            content: [{ text: JSON.stringify(payload) }],
           },
         });
       }
@@ -263,6 +297,12 @@ export async function lookupAreaWithAgent(
 
     const parsed = extractJsonObject(finalText);
     if (!parsed || citationMap.size === 0) {
+      console.warn("[area-lookup] preset fallback:", {
+        reason: !parsed ? "missing_json" : "zero_citations",
+        region,
+        modelId,
+        searchCalls: searchCallCount,
+      });
       return resolvePresetArea(sanitizedArea);
     }
 
@@ -281,6 +321,14 @@ export async function lookupAreaWithAgent(
     const fallback = resolvePresetArea(sanitizedArea);
     const winterLowC = clampNumber(parsed.winterLowC, -25, 20, fallback.winterLowC);
     const walkMinutes = clampNumber(parsed.walkMinutes, 3, 60, fallback.walkMinutes);
+
+    const citations = validatedCitations.slice(0, 4);
+    console.info("[area-lookup] agentcore live ok:", {
+      region,
+      modelId,
+      searchCalls: searchCallCount,
+      citations: citations.length,
+    });
 
     return {
       queryKey: sanitizedArea,
@@ -301,9 +349,18 @@ export async function lookupAreaWithAgent(
       walkMinutes,
       heatLossRisk: getHeatLossRisk(winterLowC),
       sourceMode: "agentcore",
-      citations: validatedCitations.slice(0, 4),
+      citations,
     };
-  } catch {
+  } catch (err) {
+    const errorName =
+      err instanceof Error && err.name ? err.name : "UnknownError";
+    console.warn("[area-lookup] preset fallback:", {
+      reason: "aws_error",
+      errorName,
+      region,
+      modelId,
+      searchCalls: searchCallCount,
+    });
     return resolvePresetArea(sanitizedArea);
   }
 }
