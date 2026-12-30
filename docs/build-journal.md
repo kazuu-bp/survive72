@@ -61,4 +61,18 @@ Development log for the **AWS Amplify Your Ideas** competition (`#social-good`).
 - **Playwright E2E (`npm run test:e2e`)**: 2/2 passed (12.8s) — Guest flow (EN/JA toggle → PII strip → Starter Hour 36 failure → Fix → Rank S → **0 network requests** fired while filling local printable card fields) and Auth + RLS Buddy Share/Revoke flow (private notes absent in unauthenticated context; revoked link shows unavailable). Temporary E2E test user and guest rows deleted.
 - **Production Adapter Build**: `npm run build` and `npx @aws-amplifygen3/adapter-nextjs` completed cleanly for Next.js `16.5.3`, generating `.amplify/deployment-manifest.json` (gitignored).
 
+---
 
+## 2026-12-30
+
+### [evidence] First Cloud `preview` Deployment (`ap-northeast-1`), Cloud `db lint`, and Cloud 8/8 RLS Check Passed
+- **What happened**: Deployed `feat/mvp` to AWS Amplify Gen 3 `preview` using short-lived `aws login` credentials in Tokyo (`ap-northeast-1`) with `aws amplifygen3 deploy --logs`.
+- **Output summary**:
+  - App `survive72` and its managed PostgreSQL 17 backend were provisioned (`source-upload` branch), migration `20261229223128_create_survive72_core_tables_and_buddy_rpc` applied cleanly in 23s, Next.js `16.5.3` built via `@aws-amplifygen3/adapter-nextjs` in 19s, and deployment `v6i0c6wnku` succeeded in **56s total** (`https://preview-7mot--survive72.amplify.app`, backend `/health` HTTP 200, site HTTP 200).
+  - `aws amplifygen3 db lint --env preview --level info --fail-on error` exited `0` (only the 2 intentional `public.api_rate_limits` findings: `no_api_grant` warning and `rls_enabled_no_policy` info).
+  - `npm run test:rls` against the deployed `preview` Data API passed **8/8 assertions** (`household_plans` owner isolation & `anon` `42501`, `get_buddy_plan` public-only RPC + revocation, `api_rate_limits` `42501` for clients / allowed for `service_role`, `simulation_runs` guest/owner isolation).
+
+### [aha] Cloud `verify-rls.mjs` Cleanup Hint & macOS Node 22.12+ Setup Ergonomics
+- **What happened**:
+  1. When running `scripts/verify-rls.mjs` against the deployed `preview` endpoint, the cleanup reminder printed `aws amplifygen3 local backend user delete ...`, which fails when no `amplify.local.json` exists. Updated `scripts/verify-rls.mjs` to inspect `AMPLIFY_BACKEND_URL`'s hostname and print `local backend user delete` for loopback hosts vs `backend user delete --env <AMPLIFY_ENV|preview>` for deployed endpoints.
+  2. `scripts/setup-dev-env.sh` exited early on macOS when Node `v22.22.3` was installed without `nvm`. Updated it to warn (with `fnm`/`mise`/`volta` hints) and continue on Node `>= 22.12.0` since `@aws-amplifygen3/backend-client-js` supports Node 22.12+ locally and Amplify Gen 3 cloud builds run Node 24 automatically.

@@ -237,9 +237,20 @@ try {
     .eq("bucket_key", cleanupRows.rateLimitBucket);
 
   if (testEmails.length > 0) {
+    let isLocal = false;
+    try {
+      const host = new URL(backendUrl).hostname;
+      isLocal = host === "localhost" || host === "127.0.0.1" || host === "::1";
+    } catch {
+      isLocal = false;
+    }
+    const envName = process.env.AMPLIFY_ENV || "preview";
     console.log("Cleanup test users with:");
     for (const email of testEmails) {
-      console.log(`  aws amplifygen3 local backend user delete --email "${email}" --yes`);
+      const cmd = isLocal
+        ? `aws amplifygen3 local backend user delete --email "${email}" --yes`
+        : `aws amplifygen3 backend user delete --env ${envName} --email "${email}" --yes`;
+      console.log(`  ${cmd}`);
     }
   }
 }

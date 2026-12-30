@@ -41,10 +41,12 @@ ensure_path_line() {
   printf '\n%s\n' "$line" >> "$rc_file"
 }
 
-echo "==> [1/4] Checking Node.js >= 24..."
+echo "==> [1/4] Checking Node.js >= 24 (minimum 22.12 for Amplify backend SDK)..."
+NODE_VER="0.0.0"
 NODE_MAJOR=0
 if command -v node >/dev/null 2>&1; then
-  NODE_MAJOR="$(node -v | sed -E 's/^v([0-9]+).*/\1/')"
+  NODE_VER="$(node -v | sed -E 's/^v([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
+  NODE_MAJOR="${NODE_VER%%.*}"
 fi
 
 if [ "$NODE_MAJOR" -lt 24 ]; then
@@ -56,23 +58,37 @@ if [ "$NODE_MAJOR" -lt 24 ]; then
     fi
   done
 
-  if [ -z "$NVM_SH" ]; then
-    echo "ERROR: Node.js >= 24 is required, and nvm was not found." >&2
-    echo "Please install Node.js 24 LTS (https://nodejs.org/) or nvm, then re-run this script." >&2
-    exit 1
-  fi
+  if [ -n "$NVM_SH" ]; then
+    export NVM_DIR="$(dirname "$NVM_SH")"
+    # shellcheck disable=SC1090
+    source "$NVM_SH"
+    nvm install 24
+    nvm alias default 24
 
-  export NVM_DIR="$(dirname "$NVM_SH")"
-  # shellcheck disable=SC1090
-  source "$NVM_SH"
-  nvm install 24
-  nvm alias default 24
-
-  if [ -d "$NVM_DIR/versions/node" ] && [ -w "$NVM_DIR" ]; then
-    NODE24_DIR="$(find "$NVM_DIR/versions/node" -maxdepth 1 -type d -name 'v24.*' | sort -V | tail -n 1)"
-    if [ -n "$NODE24_DIR" ]; then
-      ln -sfn "$NODE24_DIR" "$NVM_DIR/current"
+    if [ -d "$NVM_DIR/versions/node" ] && [ -w "$NVM_DIR" ]; then
+      NODE24_DIR="$(find "$NVM_DIR/versions/node" -maxdepth 1 -type d -name 'v24.*' | sort -V | tail -n 1)"
+      if [ -n "$NODE24_DIR" ]; then
+        ln -sfn "$NODE24_DIR" "$NVM_DIR/current"
+      fi
     fi
+  elif version_ge "$NODE_VER" "22.12.0"; then
+    echo "    WARN: node v${NODE_VER} detected (Node 24 LTS recommended; Amplify Gen 3 cloud builds run Node 24)."
+    for mgr in fnm mise volta; do
+      if command -v "$mgr" >/dev/null 2>&1; then
+        echo "    TIP: Switch to Node 24 with $mgr (e.g. $mgr install 24) when convenient."
+        break
+      fi
+    done
+  else
+    echo "ERROR: Node.js >= 22.12.0 is required (Node 24 LTS recommended), and nvm was not found." >&2
+    for mgr in fnm mise volta; do
+      if command -v "$mgr" >/dev/null 2>&1; then
+        echo "Detected $mgr — install Node 24 LTS with it, then re-run this script." >&2
+        break
+      fi
+    done
+    echo "Please install Node.js 24 LTS (https://nodejs.org/), then re-run this script." >&2
+    exit 1
   fi
 fi
 echo "    OK: node $(node -v) / npm $(npm -v)"
