@@ -89,10 +89,89 @@ function getForecastTileClass(
   return "border-[var(--color-line)] bg-[#fafaf8] text-[#111827]";
 }
 
-function formatSignedDelta(value: number): string {
-  if (value > 0) return `+${value}`;
-  if (value < 0) return `${value}`;
-  return "±0";
+function SurvivalGaugeBar({
+  current,
+  after = null,
+  rawDelta,
+  size = "md",
+}: {
+  current: number;
+  after?: number | null;
+  rawDelta?: number;
+  size?: "sm" | "md";
+}) {
+  const heightClass = size === "md" ? "h-3" : "h-2";
+  const hasPreview = typeof after === "number";
+  const isDrop = hasPreview && after < current;
+  const isGain = hasPreview && after > current;
+  const isMaintainedFull =
+    hasPreview &&
+    after === current &&
+    typeof rawDelta === "number" &&
+    rawDelta >= 0 &&
+    current === 100;
+
+  const lostBarClass =
+    hasPreview && (after === 0 || after < 25)
+      ? "bg-red-400"
+      : hasPreview && (after < 50 || current - after >= 20)
+        ? "bg-amber-400"
+        : "bg-amber-300";
+
+  const remainingBarClass = hasPreview
+    ? getGaugeVisual(after).bar
+    : getGaugeVisual(current).bar;
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`relative block ${heightClass} w-full overflow-hidden rounded-full bg-zinc-200/90`}
+    >
+      {isDrop ? (
+        <>
+          <span
+            className={`absolute inset-y-0 left-0 block rounded-full transition-all duration-200 ${lostBarClass}`}
+            style={{ width: `${current}%` }}
+          />
+          <span
+            className={`relative block h-full rounded-full transition-all duration-200 ${remainingBarClass} ${
+              after > 0 ? "border-r border-white/80" : ""
+            }`}
+            style={{ width: `${after}%` }}
+          />
+        </>
+      ) : isGain ? (
+        <>
+          <span
+            className="absolute inset-y-0 left-0 block rounded-full bg-teal-400 transition-all duration-200"
+            style={{ width: `${after}%` }}
+          />
+          <span
+            className={`relative block h-full rounded-full ${getGaugeVisual(current).bar} ${
+              current > 0 ? "border-r border-white/80" : ""
+            }`}
+            style={{ width: `${current}%` }}
+          />
+        </>
+      ) : (
+        <span
+          className={`block h-full rounded-full transition-all duration-300 ${
+            isMaintainedFull ? "bg-[#0f766e]" : getGaugeVisual(current).bar
+          }`}
+          style={{ width: `${current}%` }}
+        />
+      )}
+      {size === "md" ? (
+        <>
+          <span className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-white/55" />
+          <span className="pointer-events-none absolute inset-y-0 left-2/4 w-px bg-white/55" />
+          <span className="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-white/55" />
+        </>
+      ) : (
+        <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-white/55" />
+      )}
+    </span>
+  );
 }
 
 export default function PlayPage() {
@@ -210,12 +289,6 @@ export default function PlayPage() {
 
   // Pure derived display state (no setState in useEffect)
   const isGameStart = activeSim.steps.length === 0 && !activeSim.finished;
-  const prevGauges =
-    activeSim.steps.length === 0
-      ? null
-      : activeSim.steps.length === 1
-        ? { warmth: 100, water: 100, sanitation: 100, power: 100, calm: 100 }
-        : activeSim.steps[activeSim.steps.length - 2].gaugesAfter;
 
   const failedBannerText = activeSim.failure
     ? lang === "en"
@@ -396,15 +469,12 @@ export default function PlayPage() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {GAUGE_KEYS.map((key: GaugeKey) => {
             const val = activeSim.gauges[key];
-            const delta = prevGauges ? val - prevGauges[key] : null;
             const Icon = GAUGE_ICONS[key];
             const visual = getGaugeVisual(val);
             const afterVal = hoveredPreview
               ? hoveredPreview.gaugesAfter[key]
               : null;
-            const previewDelta = hoveredPreview
-              ? hoveredPreview.netDelta[key]
-              : null;
+            const displayVal = afterVal ?? val;
             const previewVisual =
               afterVal !== null ? getGaugeVisual(afterVal) : visual;
             const activeContainer =
@@ -415,101 +485,54 @@ export default function PlayPage() {
                       : "ring-1 ring-[#0f766e]/35"
                   }`
                 : visual.container;
-            const deltaClass =
-              delta === null
-                ? ""
-                : delta > 0
-                  ? "text-teal-700"
-                  : delta <= -20
-                    ? "text-red-700"
-                    : "text-amber-700";
-            const previewDeltaClass =
-              previewDelta === null
-                ? ""
-                : afterVal === 0
-                  ? "text-red-700"
-                  : previewDelta > 0
-                    ? "text-teal-700"
-                    : previewDelta <= -20
-                      ? "text-red-700"
-                      : "text-amber-700";
 
             return (
               <div
                 key={key}
                 data-testid={`gauge-${key}`}
-                className={`rounded-xl border p-2 transition-colors ${activeContainer}`}
+                data-value={val}
+                data-preview-value={afterVal ?? ""}
+                className={`rounded-xl border p-2.5 transition-colors ${activeContainer}`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
-                      afterVal !== null ? previewVisual.iconBg : visual.iconBg
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  </span>
-                  {afterVal !== null && previewDelta !== null ? (
-                    <div className="flex flex-wrap items-baseline justify-end gap-x-1 font-mono tabular-nums">
-                      <span
-                        className={`text-xs font-bold sm:text-[13px] ${previewVisual.text}`}
-                      >
-                        {val}→{afterVal}%
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold ${previewDeltaClass}`}
-                      >
-                        {formatSignedDelta(previewDelta)}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex items-baseline gap-1 font-mono tabular-nums">
-                      {delta !== null && delta !== 0 && (
-                        <span
-                          className={`text-[10px] font-bold ${deltaClass}`}
-                        >
-                          {delta > 0 ? `+${delta}` : delta}
-                        </span>
-                      )}
-                      <span className={`text-sm font-bold ${visual.text}`}>
-                        {val}%
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <div className="mt-1 truncate text-[11px] font-semibold text-[#3f3f46]">
-                  {labels[key]}
-                </div>
-                <div className="relative mt-1 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/80">
-                  {afterVal !== null && afterVal < val ? (
-                    <>
-                      <div
-                        className={`absolute inset-y-0 left-0 rounded-full transition-all duration-200 ${
-                          afterVal === 0 ? "bg-red-300" : "bg-amber-300"
-                        }`}
-                        style={{ width: `${val}%` }}
-                      />
-                      <div
-                        className={`relative h-full rounded-full transition-all duration-200 ${previewVisual.bar}`}
-                        style={{ width: `${afterVal}%` }}
-                      />
-                    </>
-                  ) : afterVal !== null && afterVal > val ? (
-                    <>
-                      <div
-                        className="absolute inset-y-0 left-0 rounded-full bg-teal-300 transition-all duration-200"
-                        style={{ width: `${afterVal}%` }}
-                      />
-                      <div
-                        className={`relative h-full rounded-full ${visual.bar}`}
-                        style={{ width: `${val}%` }}
-                      />
-                    </>
-                  ) : (
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${visual.bar}`}
-                      style={{ width: `${val}%` }}
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
+                        afterVal !== null ? previewVisual.iconBg : visual.iconBg
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="truncate text-[11px] font-semibold text-[#111827]">
+                      {labels[key]}
+                    </span>
+                  </div>
+                  {displayVal < 25 && (
+                    <AlertTriangle
+                      className="h-3.5 w-3.5 shrink-0 text-red-600"
+                      aria-hidden="true"
                     />
                   )}
+                </div>
+                <div
+                  className="mt-2"
+                  role="progressbar"
+                  aria-label={labels[key]}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={displayVal}
+                >
+                  <SurvivalGaugeBar
+                    current={val}
+                    after={afterVal}
+                    rawDelta={hoveredPreview?.rawDelta[key]}
+                    size="md"
+                  />
+                  <span className="sr-only">
+                    {afterVal !== null
+                      ? `${labels[key]} ${val}% → ${afterVal}%`
+                      : `${labels[key]} ${val}%`}
+                  </span>
                 </div>
               </div>
             );
@@ -675,22 +698,36 @@ export default function PlayPage() {
                         return (
                           <span
                             key={key}
+                            data-testid={`choice-${choice.id}-gauge-${key}`}
+                            data-current={curVal}
+                            data-after={afterVal}
                             className={`block rounded-lg border px-2 py-1.5 ${tileClass}`}
                           >
-                            <span className="flex items-center gap-1 text-[10px] font-semibold opacity-85">
-                              <Icon
-                                className="h-3 w-3 shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span className="truncate">{labels[key]}</span>
+                            <span className="flex items-center justify-between gap-1 text-[10px] font-semibold opacity-90">
+                              <span className="flex min-w-0 items-center gap-1">
+                                <Icon
+                                  className="h-3 w-3 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">{labels[key]}</span>
+                              </span>
+                              {isFailed && (
+                                <AlertTriangle
+                                  className="h-3 w-3 shrink-0 text-red-600"
+                                  aria-hidden="true"
+                                />
+                              )}
                             </span>
-                            <span className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-1 font-mono text-[11px] font-bold tabular-nums">
-                              <span>
-                                {curVal}→{afterVal}%
-                              </span>
-                              <span className="text-[10px] font-semibold opacity-90">
-                                {formatSignedDelta(netDelta)}
-                              </span>
+                            <span className="mt-1.5 block">
+                              <SurvivalGaugeBar
+                                current={curVal}
+                                after={afterVal}
+                                rawDelta={rawDelta}
+                                size="sm"
+                              />
+                            </span>
+                            <span className="sr-only">
+                              {labels[key]} {curVal}% → {afterVal}%
                             </span>
                           </span>
                         );
