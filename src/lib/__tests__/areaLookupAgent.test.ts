@@ -5,6 +5,10 @@ import { lookupAreaWithAgent } from "../areaLookupAgent";
 
 const ENV_KEYS = [
   "SURVIVE72_OFFLINE_PRESETS_ONLY",
+  "AMPLIFY_ENVIRONMENT_NAME",
+  "AMPLIFY_DEPLOYMENT_ID",
+  "AWS_EXECUTION_ENV",
+  "AWS_LAMBDA_FUNCTION_NAME",
   "AWS_ACCESS_KEY_ID",
   "AWS_WEB_IDENTITY_TOKEN_FILE",
   "AWS_CONTAINER_CREDENTIALS_FULL_URI",
@@ -29,6 +33,7 @@ afterEach(() => {
 describe("lookupAreaWithAgent", () => {
   it("returns preset immediately without calling AWS when credentials are absent", async () => {
     for (const key of ENV_KEYS) delete process.env[key];
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
     const bedrockSend = vi.fn();
     const agentCoreSend = vi.fn();
 
@@ -40,6 +45,8 @@ describe("lookupAreaWithAgent", () => {
     expect(result.sourceMode).toBe("preset");
     expect(bedrockSend).not.toHaveBeenCalled();
     expect(agentCoreSend).not.toHaveBeenCalled();
+    expect(infoSpy).toHaveBeenCalledTimes(1);
+    expect(String(infoSpy.mock.calls[0]?.[0])).toContain("skipped live");
   });
 
   it("synthesizes JSON after 3 tool rounds, enforces maxTokens=1024, and strips hallucinated citation URLs", async () => {
@@ -209,10 +216,84 @@ describe("lookupAreaWithAgent", () => {
     expect(res.sourceMode).toBe("agentcore");
   });
 
+  it("attempts live lookup when AMPLIFY_ENVIRONMENT_NAME is set even without AWS_ACCESS_KEY_ID", async () => {
+    for (const key of ENV_KEYS) delete process.env[key];
+    process.env.AMPLIFY_ENVIRONMENT_NAME = "preview";
+    vi.spyOn(console, "info").mockImplementation(() => {});
+
+    let turn = 0;
+    const bedrockSend = vi.fn(async () => {
+      turn++;
+      if (turn === 1) {
+        return {
+          stopReason: "tool_use",
+          output: {
+            message: {
+              role: "assistant",
+              content: [
+                {
+                  toolUse: {
+                    toolUseId: "amp-1",
+                    name: "web_search",
+                    input: { searchQuery: "154-0001 shelter", country: "JP" },
+                  },
+                },
+              ],
+            },
+          },
+        };
+      }
+      return {
+        stopReason: "end_turn",
+        output: {
+          message: {
+            role: "assistant",
+            content: [
+              {
+                text: JSON.stringify({
+                  areaLabelEn: "Setagaya, Tokyo",
+                  areaLabelJa: "東京都世田谷区",
+                  meetingShelterEn: "Setagaya Elem. School",
+                  meetingShelterJa: "世田谷小学校",
+                  waterStationEn: "Setagaya Water Point",
+                  waterStationJa: "世田谷給水拠点",
+                  winterLowC: 2,
+                  walkMinutes: 10,
+                  citationUrls: ["https://www.city.setagaya.lg.jp/bousai"],
+                }),
+              },
+            ],
+          },
+        },
+      };
+    });
+
+    const agentCoreSend = vi.fn(async () => ({
+      results: [
+        {
+          title: "Setagaya Bousai",
+          url: "https://www.city.setagaya.lg.jp/bousai",
+          text: "Official shelter data.",
+        },
+      ],
+    }));
+
+    const res = await lookupAreaWithAgent("154-0001", "JP", {
+      bedrock: { send: bedrockSend },
+      agentCore: { send: agentCoreSend },
+    });
+
+    expect(bedrockSend).toHaveBeenCalled();
+    expect(agentCoreSend).toHaveBeenCalledTimes(1);
+    expect(res.sourceMode).toBe("agentcore");
+  });
+
   it("falls back cleanly to preset when Bedrock throws AccessDeniedException", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const err = new Error("not authorized");
-    err.name = "AccessDeniedException";
+    const err = Object.assign(new Error("not authorized"), {
+      name: "AccessDeniedException",
+      $metadata: { httpStatusCode: 403 },
+    });
 
     const res = await lookupAreaWithAgent("98109", "US", {
       bedrock: {
@@ -228,7 +309,9 @@ describe("lookupAreaWithAgent", () => {
     expect(res.postalArea).toBe("98109");
     expect(warnSpy).toHaveBeenCalledTimes(1);
     const loggedJson = JSON.stringify(warnSpy.mock.calls[0]);
+    expect(loggedJson).toContain("converse");
     expect(loggedJson).toContain("AccessDeniedException");
+    expect(loggedJson).toContain("403");
     expect(loggedJson).not.toContain("98109");
   });
 });

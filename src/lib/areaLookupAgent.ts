@@ -8,6 +8,7 @@ import {
   type Message,
   type Tool,
 } from "@aws-sdk/client-bedrock-runtime";
+import { fromNodeProviderChain } from "@aws-sdk/credential-providers";
 import { getHeatLossRisk, resolvePresetArea } from "./areaPresets";
 import { sanitizeAreaInput } from "./piiGuard";
 import type { AreaLookupResult, CitationLink } from "./types";
@@ -23,12 +24,16 @@ export interface AreaLookupDeps {
   forceLive?: boolean;
 }
 
-function hasExplicitAwsCredentials(): boolean {
+function hasAwsRuntimeOrCredentials(): boolean {
   if (process.env.SURVIVE72_OFFLINE_PRESETS_ONLY === "true") {
     return false;
   }
   return Boolean(
-    process.env.AWS_ACCESS_KEY_ID ||
+    process.env.AMPLIFY_ENVIRONMENT_NAME ||
+      process.env.AMPLIFY_DEPLOYMENT_ID ||
+      process.env.AWS_EXECUTION_ENV ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.AWS_ACCESS_KEY_ID ||
       process.env.AWS_WEB_IDENTITY_TOKEN_FILE ||
       process.env.AWS_CONTAINER_CREDENTIALS_FULL_URI ||
       process.env.AWS_CONTAINER_CREDENTIALS_RELATIVE_URI ||
@@ -118,17 +123,22 @@ export async function lookupAreaWithAgent(
   countryHint: "JP" | "US" | "GLOBAL",
   deps?: AreaLookupDeps,
 ): Promise<AreaLookupResult> {
-  if (!deps?.forceLive && !hasExplicitAwsCredentials()) {
+  if (!deps?.forceLive && !hasAwsRuntimeOrCredentials()) {
+    console.info("[area-lookup] skipped live (offline mode)", {
+      offlineFlag: process.env.SURVIVE72_OFFLINE_PRESETS_ONLY === "true",
+    });
     return resolvePresetArea(sanitizedArea);
   }
 
   const region = getRegion();
   const modelId = getModelId(region);
 
+  const credentials = fromNodeProviderChain();
   const bedrock =
     deps?.bedrock ??
     new BedrockRuntimeClient({
       region,
+      credentials,
       maxAttempts: 3,
       retryMode: "adaptive",
     });
@@ -136,6 +146,7 @@ export async function lookupAreaWithAgent(
     deps?.agentCore ??
     new BedrockAgentCoreClient({
       region,
+      credentials,
       maxAttempts: 3,
       retryMode: "adaptive",
     });
@@ -162,11 +173,15 @@ export async function lookupAreaWithAgent(
     },
   ];
 
+  let phase: "converse" | "web_search" = "converse";
+  let lastStopReason = "none";
+
   try {
     let finalText = "";
     const maxConverseTurns = MAX_TOOL_ROUNDS + 1;
 
     for (let iter = 0; iter < maxConverseTurns; iter++) {
+      phase = "converse";
       const response = await bedrock.send(
         new ConverseCommand({
           modelId,
@@ -188,6 +203,7 @@ export async function lookupAreaWithAgent(
         }),
       );
 
+      lastStopReason = response.stopReason ?? "none";
       const assistantMessage = response.output?.message;
       if (!assistantMessage) break;
 
@@ -251,6 +267,7 @@ export async function lookupAreaWithAgent(
               : undefined;
 
         searchCallCount++;
+        phase = "web_search";
         const searchResp = await agentCore.send(
           new InvokeWebSearchCommand({
             webSearchId: "web-search.v1",
@@ -299,6 +316,8 @@ export async function lookupAreaWithAgent(
     if (!parsed || citationMap.size === 0) {
       console.warn("[area-lookup] preset fallback:", {
         reason: !parsed ? "missing_json" : "zero_citations",
+        lastStopReason,
+        textLength: finalText.length,
         region,
         modelId,
         searchCalls: searchCallCount,
@@ -354,9 +373,17 @@ export async function lookupAreaWithAgent(
   } catch (err) {
     const errorName =
       err instanceof Error && err.name ? err.name : "UnknownError";
+    const meta =
+      typeof err === "object" && err !== null && "$metadata" in err
+        ? (err as { $metadata?: { httpStatusCode?: unknown } }).$metadata
+        : undefined;
+    const httpStatusCode =
+      typeof meta?.httpStatusCode === "number" ? meta.httpStatusCode : undefined;
     console.warn("[area-lookup] preset fallback:", {
       reason: "aws_error",
+      phase,
       errorName,
+      httpStatusCode,
       region,
       modelId,
       searchCalls: searchCallCount,
