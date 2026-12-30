@@ -80,6 +80,16 @@ export interface Dictionary {
     willFailBadge: string;
     previewBadge: string;
     previewFailSuffix: string;
+    fastForwardLabel: string;
+    nextBeatBtn: string;
+    toNextTurnBtn: string;
+    toResultBtn: string;
+    skipBlockBtn: string;
+    hourAfterFormat: string;
+    timelineCategories: Record<
+      "tsunami" | "quake" | "infra" | "weather" | "home" | "relief",
+      string
+    >;
     requiresCard: string;
     turnHistory: string;
     phase: Record<number, string>;
@@ -252,6 +262,20 @@ export const DICT: Record<Locale, Dictionary> = {
       willFailBadge: "Depletes {gauge}",
       previewBadge: "Choice {choice}",
       previewFailSuffix: "Depleted",
+      fastForwardLabel: "FF",
+      nextBeatBtn: "Next (+{hours}h)",
+      toNextTurnBtn: "Next Decision",
+      toResultBtn: "See Result",
+      skipBlockBtn: "Skip",
+      hourAfterFormat: "+{hour}h",
+      timelineCategories: {
+        tsunami: "TSUNAMI",
+        quake: "QUAKE",
+        infra: "INFRA",
+        weather: "COLD",
+        home: "HOME",
+        relief: "RELIEF",
+      },
       requiresCard: "Needs",
       turnHistory: "Log",
       phase: {
@@ -469,6 +493,20 @@ export const DICT: Record<Locale, Dictionary> = {
       willFailBadge: "{gauge}枯渇",
       previewBadge: "選択肢 {choice}",
       previewFailSuffix: "枯渇",
+      fastForwardLabel: "早送り",
+      nextBeatBtn: "確認・次へ（+{hours}h）",
+      toNextTurnBtn: "次の判断へ",
+      toResultBtn: "結果を見る",
+      skipBlockBtn: "スキップ",
+      hourAfterFormat: "{hour}時間後",
+      timelineCategories: {
+        tsunami: "津波警報",
+        quake: "余震",
+        infra: "インフラ",
+        weather: "気温",
+        home: "自宅",
+        relief: "支援",
+      },
       requiresCard: "必要",
       turnHistory: "履歴",
       phase: {

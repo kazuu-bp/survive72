@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,8 +9,10 @@ import {
   Award,
   CheckCircle2,
   ChevronRight,
+  FastForward,
   Lock,
   RotateCcw,
+  SkipForward,
   SlidersHorizontal,
   Zap,
 } from "lucide-react";
@@ -30,9 +32,16 @@ import {
   previewTurnChoice,
   stateToResult,
 } from "@/lib/simulation";
+import {
+  getTurnTimelineBeats,
+  interpolateGauges,
+  type TimelineBeat,
+  type TimelineCategory,
+} from "@/lib/timelineEvents";
 import type {
   ChoiceId,
   GaugeKey,
+  Gauges,
   SimulationState,
   TurnChoicePreview,
 } from "@/lib/types";
@@ -173,6 +182,33 @@ function SurvivalGaugeBar({
   );
 }
 
+interface TurnTransitionState {
+  turnIndex: number;
+  choiceId: ChoiceId;
+  startGauges: Gauges;
+  nextState: SimulationState;
+  beats: TimelineBeat[];
+  beatIndex: number;
+}
+
+const CATEGORY_BADGE_CLASSES: Record<TimelineCategory, string> = {
+  tsunami: "bg-red-600 text-white",
+  quake: "bg-amber-600 text-white",
+  infra: "bg-amber-100 text-amber-900",
+  weather: "bg-sky-100 text-sky-900",
+  home: "bg-zinc-200 text-zinc-900",
+  relief: "bg-[#0f766e] text-white",
+};
+
+const CATEGORY_DOT_CLASSES: Record<TimelineCategory, string> = {
+  tsunami: "bg-red-600",
+  quake: "bg-amber-600",
+  infra: "bg-amber-500",
+  weather: "bg-sky-500",
+  home: "bg-zinc-500",
+  relief: "bg-[#0f766e]",
+};
+
 export default function PlayPage() {
   const router = useRouter();
   const {
@@ -189,6 +225,11 @@ export default function PlayPage() {
     createInitialState(currentDeckIds, area),
   );
   const [hoveredChoiceId, setHoveredChoiceId] = useState<ChoiceId | null>(null);
+  const [transition, setTransition] = useState<TurnTransitionState | null>(
+    null,
+  );
+  const [fastForward, setFastForward] = useState(false);
+  const [eventLog, setEventLog] = useState<TimelineBeat[]>([]);
   const [runSaved, setRunSaved] = useState(false);
   const persistedRef = useRef(false);
 
@@ -243,21 +284,77 @@ export default function PlayPage() {
     [area.areaLabel.en, guestSessionId, recordRunResult, user],
   );
 
+  const completeTransition = useCallback(
+    (tr: TurnTransitionState) => {
+      setEventLog((prev) => [...prev, ...tr.beats]);
+      setSim(tr.nextState);
+      setTransition(null);
+      if (tr.nextState.finished) {
+        void persistRun(tr.nextState);
+      }
+    },
+    [persistRun],
+  );
+
+  useEffect(() => {
+    if (!fastForward || !transition) return;
+    const timer = window.setTimeout(() => {
+      if (transition.beatIndex < transition.beats.length - 1) {
+        setTransition((prev) =>
+          prev ? { ...prev, beatIndex: prev.beatIndex + 1 } : null,
+        );
+      } else {
+        completeTransition(transition);
+      }
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [fastForward, transition, completeTransition]);
+
   function handleReset() {
     persistedRef.current = false;
     setRunSaved(false);
     setHoveredChoiceId(null);
+    setTransition(null);
+    setEventLog([]);
     setSim(createInitialState(currentDeckIds, area));
   }
 
   function handleChoose(choiceId: ChoiceId) {
-    if (activeSim.finished) return;
+    if (activeSim.finished || transition) return;
     setHoveredChoiceId(null);
     const next = applyTurnChoice(activeSim, choiceId);
-    setSim(next);
-    if (next.finished) {
-      void persistRun(next);
+    const beats = getTurnTimelineBeats(activeSim.turnIndex);
+    if (beats.length === 0) {
+      setSim(next);
+      if (next.finished) {
+        void persistRun(next);
+      }
+      return;
     }
+    setTransition({
+      turnIndex: activeSim.turnIndex,
+      choiceId,
+      startGauges: activeSim.gauges,
+      nextState: next,
+      beats,
+      beatIndex: 0,
+    });
+  }
+
+  function handleAdvanceBeat() {
+    if (!transition) return;
+    if (transition.beatIndex < transition.beats.length - 1) {
+      setTransition((prev) =>
+        prev ? { ...prev, beatIndex: prev.beatIndex + 1 } : null,
+      );
+    } else {
+      completeTransition(transition);
+    }
+  }
+
+  function handleSkipBlock() {
+    if (!transition) return;
+    completeTransition(transition);
   }
 
   const scenario = getTurnScenario(activeSim.turnIndex);
@@ -270,8 +367,18 @@ export default function PlayPage() {
     walk: area.walkMinutes,
   };
 
+  const currentBeat = transition ? transition.beats[transition.beatIndex] : null;
+  const displayHour = currentBeat ? currentBeat.hour : activeSim.hour;
+  const displayGauges = transition
+    ? interpolateGauges(
+        transition.startGauges,
+        transition.nextState.gauges,
+        (transition.beatIndex + 1) / transition.beats.length,
+      )
+    : activeSim.gauges;
+
   const choicePreviews: Partial<Record<ChoiceId, TurnChoicePreview | null>> =
-    !activeSim.finished && scenario
+    !activeSim.finished && !transition && scenario
       ? Object.fromEntries(
           scenario.choices.map((c) => [
             c.id,
@@ -280,14 +387,15 @@ export default function PlayPage() {
         )
       : {};
   const hoveredPreview =
-    !activeSim.finished && hoveredChoiceId && scenario
+    !activeSim.finished && !transition && hoveredChoiceId && scenario
       ? choicePreviews[hoveredChoiceId]?.available
         ? (choicePreviews[hoveredChoiceId] ?? null)
         : null
       : null;
 
   // Pure derived display state (no setState in useEffect)
-  const isGameStart = activeSim.steps.length === 0 && !activeSim.finished;
+  const isGameStart =
+    activeSim.steps.length === 0 && !activeSim.finished && !transition;
 
   const failedBannerText = activeSim.failure
     ? lang === "en"
@@ -295,15 +403,20 @@ export default function PlayPage() {
       : `${activeSim.failure.failedHour}${t.play.outcome.failedBadge} · ${labels[activeSim.failure.failedGauge]}`
     : "";
 
-  const liveStatusMessage = activeSim.finished
-    ? activeSim.failure
-      ? `${t.play.endedFailedBadge}. ${failedBannerText}`
-      : `${t.play.endedVictoryBadge}. ${t.play.outcome.rankLabel} ${activeSim.rank}`
-    : isGameStart
-      ? `${t.play.startTitle}. ${turnCopy ? turnCopy.title : ""}`
-      : `${t.play.turnLabel} ${activeSim.turnIndex + 1} / ${TURN_SCENARIOS.length}${
-          scenario ? ` · ${t.play.phase[scenario.index]}` : ""
-        }. ${turnCopy ? turnCopy.title : ""}`;
+  const liveStatusMessage =
+    transition && currentBeat
+      ? fastForward
+        ? ""
+        : `${interpolate(t.play.hourAfterFormat, { hour: currentBeat.hour })}. ${interpolate(currentBeat.headline[lang], interpVars)}`
+      : activeSim.finished
+        ? activeSim.failure
+          ? `${t.play.endedFailedBadge}. ${failedBannerText}`
+          : `${t.play.endedVictoryBadge}. ${t.play.outcome.rankLabel} ${activeSim.rank}`
+        : isGameStart
+          ? `${t.play.startTitle}. ${turnCopy ? turnCopy.title : ""}`
+          : `${t.play.turnLabel} ${activeSim.turnIndex + 1} / ${TURN_SCENARIOS.length}${
+              scenario ? ` · ${t.play.phase[scenario.index]}` : ""
+            }. ${turnCopy ? turnCopy.title : ""}`;
 
   return (
     <div className="space-y-3.5">
@@ -355,8 +468,22 @@ export default function PlayPage() {
               id="hour-badge"
               className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-2 font-mono text-xs font-bold text-white tabular-nums"
             >
-              {activeSim.hour} / 72h
+              {displayHour} / 72h
             </span>
+            <button
+              type="button"
+              id="fast-forward-btn"
+              aria-pressed={fastForward}
+              onClick={() => setFastForward((prev) => !prev)}
+              className={`flex min-h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                fastForward
+                  ? "border-amber-300 bg-amber-400 text-[#111827] hover:bg-amber-300"
+                  : "border-white/15 bg-white/10 text-white hover:bg-white/20"
+              }`}
+            >
+              <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.play.fastForwardLabel}</span>
+            </button>
             <button
               type="button"
               id="reset-play-btn"
@@ -385,6 +512,21 @@ export default function PlayPage() {
               );
               const isCompleted = idx < activeSim.steps.length && !isFailed;
               const isCurrent = !activeSim.finished && idx === activeSim.turnIndex;
+              if (transition && idx === transition.turnIndex) {
+                const pct =
+                  ((transition.beatIndex + 1) / transition.beats.length) * 100;
+                return (
+                  <div
+                    key={turn.index}
+                    className="h-1.5 overflow-hidden rounded-full bg-white/15"
+                  >
+                    <div
+                      className="h-full rounded-full bg-amber-400 transition-all duration-200"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                );
+              }
               const segClass = isFailed
                 ? "bg-red-500"
                 : isCompleted
@@ -446,7 +588,7 @@ export default function PlayPage() {
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {GAUGE_KEYS.map((key: GaugeKey) => {
-            const val = activeSim.gauges[key];
+            const val = displayGauges[key];
             const Icon = GAUGE_ICONS[key];
             const visual = getGaugeVisual(val);
             const afterVal = hoveredPreview
@@ -518,8 +660,105 @@ export default function PlayPage() {
         </div>
       </section>
 
-      {/* Active Event Card OR Outcome / Diagnosis */}
-      {!activeSim.finished && scenario && turnCopy ? (
+      {/* Hourly Event Confirmation OR Active Event Card OR Outcome / Diagnosis */}
+      {transition && currentBeat ? (
+        <section
+          id="timeline-event-card"
+          className="rounded-2xl border-2 border-[#111827] bg-white p-4 shadow-sm sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md bg-[#111827] px-2.5 py-0.5 font-mono text-xs font-bold text-white tabular-nums">
+                {interpolate(t.play.hourAfterFormat, {
+                  hour: currentBeat.hour,
+                })}
+              </span>
+              <span
+                className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-bold tracking-wide ${CATEGORY_BADGE_CLASSES[currentBeat.category]}`}
+              >
+                {t.play.timelineCategories[currentBeat.category]}
+              </span>
+            </div>
+            <span className="font-mono text-[11px] font-semibold text-[#52525b] tabular-nums">
+              {transition.beatIndex + 1}/{transition.beats.length}
+            </span>
+          </div>
+
+          <div
+            key={currentBeat.hour}
+            className={`play-turn-enter mt-3 rounded-xl border p-4 ${
+              currentBeat.category === "tsunami"
+                ? "border-red-300 bg-red-50/70"
+                : currentBeat.category === "quake"
+                  ? "border-amber-300 bg-amber-50/60"
+                  : currentBeat.category === "relief"
+                    ? "border-teal-200 bg-teal-50/60"
+                    : "border-[var(--color-line)] bg-[#fafaf8]"
+            }`}
+          >
+            <h2 className="text-base font-bold text-[#111827] sm:text-lg">
+              {interpolate(currentBeat.headline[lang], interpVars)}
+            </h2>
+          </div>
+
+          {transition.beatIndex > 0 && (
+            <ul className="mt-3 space-y-1.5 border-t border-[var(--color-line)] pt-2.5">
+              {transition.beats
+                .slice(0, transition.beatIndex)
+                .reverse()
+                .map((beat) => (
+                  <li
+                    key={beat.hour}
+                    className="flex items-center gap-2 text-xs text-[#52525b]"
+                  >
+                    <span className="w-8 shrink-0 font-mono text-[11px] font-semibold tabular-nums">
+                      {beat.hour}h
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`h-2 w-2 shrink-0 rounded-full ${CATEGORY_DOT_CLASSES[beat.category]}`}
+                    />
+                    <span className="truncate">
+                      {interpolate(beat.headline[lang], interpVars)}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          )}
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              id="timeline-skip-btn"
+              onClick={handleSkipBlock}
+              className="flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-4 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#efeee9]"
+            >
+              <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.play.skipBlockBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              id="timeline-next-btn"
+              onClick={handleAdvanceBeat}
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-[#0f766e] px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#115e59] active:scale-[0.99]"
+            >
+              <span>
+                {transition.beatIndex < transition.beats.length - 1
+                  ? interpolate(t.play.nextBeatBtn, {
+                      hours:
+                        transition.beats[transition.beatIndex + 1].hour -
+                        currentBeat.hour,
+                    })
+                  : transition.nextState.finished
+                    ? t.play.toResultBtn
+                    : t.play.toNextTurnBtn}
+              </span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+      ) : !activeSim.finished && scenario && turnCopy ? (
         <section
           key={activeSim.turnIndex}
           className="play-turn-enter rounded-2xl border-2 border-[#111827] bg-white p-4 shadow-sm sm:p-5"
@@ -805,8 +1044,8 @@ export default function PlayPage() {
         </section>
       )}
 
-      {/* Compact Turn Log */}
-      {activeSim.steps.length > 0 && (
+      {/* Compact Turn Log + Collapsed Hourly Event Log */}
+      {(activeSim.steps.length > 0 || eventLog.length > 0) && (
         <section className="rounded-2xl border border-[var(--color-line)] bg-white px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[11px] font-semibold uppercase text-[#52525b]">
@@ -821,6 +1060,35 @@ export default function PlayPage() {
               </span>
             ))}
           </div>
+          {eventLog.length > 0 && (
+            <details className="mt-2 border-t border-[var(--color-line)] pt-2">
+              <summary className="cursor-pointer font-mono text-[11px] font-semibold text-[#52525b] hover:text-[#111827]">
+                {t.play.turnHistory} ({eventLog.length})
+              </summary>
+              <ul className="mt-2 space-y-1.5">
+                {eventLog
+                  .slice()
+                  .reverse()
+                  .map((beat) => (
+                    <li
+                      key={`${beat.turnIndex}-${beat.hour}`}
+                      className="flex items-center gap-2 text-xs text-[#3f3f46]"
+                    >
+                      <span className="w-8 shrink-0 font-mono text-[11px] font-semibold text-[#52525b] tabular-nums">
+                        {beat.hour}h
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 shrink-0 rounded-full ${CATEGORY_DOT_CLASSES[beat.category]}`}
+                      />
+                      <span className="truncate">
+                        {interpolate(beat.headline[lang], interpVars)}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </details>
+          )}
         </section>
       )}
     </div>
