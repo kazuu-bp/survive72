@@ -71,7 +71,7 @@ export function Header() {
             aria-label="Toggle language between English and Japanese"
             className="flex min-h-11 min-w-[60px] items-center justify-center rounded-lg border border-[var(--color-line)] bg-white px-2.5 font-mono text-xs font-semibold text-[#111827] transition-colors hover:bg-[#efeee9]"
           >
-            {lang === "en" ? "EN / JA" : "JA / EN"}
+            {lang === "en" ? "日本語" : "EN"}
           </button>
 
           {user ? (

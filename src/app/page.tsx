@@ -159,7 +159,6 @@ function SetupContent() {
             <h1 className="text-xl font-bold tracking-tight text-[#111827] sm:text-2xl">
               {t.setup.heroTitle}
             </h1>
-            <p className="text-sm text-[#52525b]">{t.setup.heroSub}</p>
           </div>
           <button
             type="button"
@@ -247,7 +246,7 @@ function SetupContent() {
                     : "border-[var(--color-line)] bg-[#fafaf8] text-[#3f3f46] hover:bg-[#efeee9]"
                 }`}
               >
-                {preset.code} · {preset.label[lang]}
+                {preset.label[lang]}
               </button>
             ))}
           </div>
@@ -357,15 +356,10 @@ function SetupContent() {
 
       {/* 2. Household Profile (Fixed MVP) */}
       <section className="rounded-2xl border border-[var(--color-line)] bg-white px-5 py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-[#111827]">
-            <Users className="h-4 w-4 text-[#52525b]" aria-hidden="true" />
-            <span>{t.setup.profileHeading}</span>
-          </h2>
-          <span className="rounded-md bg-[#f4f4f1] px-2 py-0.5 font-mono text-[11px] font-medium text-[#52525b]">
-            {t.setup.profileFixedBadge}
-          </span>
-        </div>
+        <h2 className="flex items-center gap-2 text-sm font-bold text-[#111827]">
+          <Users className="h-4 w-4 text-[#52525b]" aria-hidden="true" />
+          <span>{t.setup.profileHeading}</span>
+        </h2>
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {[
             { icon: Home, text: t.setup.profileChips.housing },
@@ -395,15 +389,12 @@ function SetupContent() {
       {/* 3. Supply & Strategy Deck */}
       <section className="rounded-2xl border border-[var(--color-line)] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-bold text-[#111827]">
-              {t.setup.deckHeading}
-            </h2>
-            <p className="text-xs text-[#52525b]">{t.setup.deckSub}</p>
-          </div>
+          <h2 className="text-sm font-bold text-[#111827]">
+            {t.setup.deckHeading}
+          </h2>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded-md bg-[#f4f4f1] px-2 py-1 font-mono text-xs font-semibold text-[#111827] tabular-nums">
-              {currentDeckIds.length} / {DECK_CARDS.length} {t.setup.cardsSelected}
+              {currentDeckIds.length}/{DECK_CARDS.length}
             </span>
             <button
               type="button"
@@ -444,7 +435,7 @@ function SetupContent() {
                 id={`deck-card-${card.id}`}
                 aria-pressed={selected}
                 onClick={() => toggleDeckCard(card.id)}
-                className={`flex min-h-[68px] items-center justify-between gap-3 rounded-xl border p-3 text-left transition-all active:scale-[0.99] ${
+                className={`flex min-h-[56px] items-center justify-between gap-3 rounded-xl border p-3 text-left transition-all active:scale-[0.99] ${
                   selected
                     ? "border-[#111827] bg-[#111827] text-white"
                     : isFixTarget
@@ -464,33 +455,24 @@ function SetupContent() {
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-sm font-semibold">
-                        {card.title[lang]}
-                      </span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                          selected
-                            ? "bg-white/20 text-white"
-                            : "bg-white text-[#52525b]"
-                        }`}
-                      >
-                        {card.quantityBadge[lang]}
-                      </span>
-                      {isFixTarget && (
-                        <span className="rounded bg-amber-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                          {t.setup.missingHighlight}
-                        </span>
-                      )}
-                    </div>
-                    <div
-                      className={`mt-0.5 truncate text-[11px] ${
-                        selected ? "text-zinc-300" : "text-[#52525b]"
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <span className="truncate text-sm font-semibold">
+                      {card.title[lang]}
+                    </span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                        selected
+                          ? "bg-white/20 text-white"
+                          : "bg-white text-[#52525b]"
                       }`}
                     >
-                      {card.shortEffect[lang]}
-                    </div>
+                      {card.quantityBadge[lang]}
+                    </span>
+                    {isFixTarget && (
+                      <span className="rounded bg-amber-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                        {t.setup.missingHighlight}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -509,14 +491,8 @@ function SetupContent() {
         </div>
 
         <div className="mt-4 flex flex-col gap-3 rounded-xl border border-teal-200/80 bg-teal-50/40 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 space-y-0.5">
-            <div className="text-xs font-semibold text-[#111827]">
-              {t.setup.readyToPlayHint}
-            </div>
-            <div className="truncate font-mono text-[11px] text-[#52525b] tabular-nums">
-              {area.areaLabel[lang]} · {currentDeckIds.length}/
-              {DECK_CARDS.length} {t.setup.cardsSelected}
-            </div>
+          <div className="min-w-0 truncate font-mono text-xs font-medium text-[#52525b] tabular-nums">
+            {area.areaLabel[lang]} · {currentDeckIds.length}/{DECK_CARDS.length}
           </div>
           <button
             type="button"
