@@ -50,6 +50,20 @@ export interface CitationLink {
   url: string;
 }
 
+export type DisasterScenarioId =
+  | "nankai_trough"
+  | "cascadia_csz"
+  | "san_andreas_shakeout"
+  | "new_madrid_nmsz";
+
+export type RegionalTsunamiBand =
+  | "pacific_extreme"
+  | "pacific_major"
+  | "bay_inland"
+  | "distant_national"
+  | "cascadia_coast"
+  | "inland_fault";
+
 export interface AreaLookupResult {
   queryKey: string;
   postalArea: string;
@@ -70,6 +84,12 @@ export interface AreaLookupResult {
   heatLossRisk: "HIGH" | "EXTREME" | "MODERATE";
   sourceMode: "preset" | "agentcore";
   citations: CitationLink[];
+  defaultScenarioId?: DisasterScenarioId;
+  tsunamiBand?: RegionalTsunamiBand;
+  tsunamiSummary?: {
+    en: string;
+    ja: string;
+  };
 }
 
 export type ChoiceId = "A" | "B" | "C";
@@ -135,6 +155,7 @@ export type SurvivalRank = "S" | "A" | "B";
 export interface SimulationState {
   deckIds: DeckCardId[];
   area: AreaLookupResult;
+  scenarioId: DisasterScenarioId;
   turnIndex: number;
   hour: number;
   gauges: Gauges;
@@ -148,6 +169,7 @@ export interface SimulationState {
 export interface SimulationResult {
   deckIds: DeckCardId[];
   areaLabel: string;
+  scenarioId: DisasterScenarioId;
   survived: boolean;
   rank: SurvivalRank | null;
   failedHour: number | null;

@@ -24,10 +24,27 @@ test.describe("Survive72 E2E", () => {
     await expect(page.locator("#area-summary")).toContainText("Chofu Daiichi");
     await expect(page.locator("#area-input")).toHaveValue("182-0026");
 
-    // Quick Start Starter Deck -> Turn 1 triggers 1-2h timeline confirmation flow
+    // Quick Start Starter Deck -> verify single shared gauge preview (no per-choice duplicates)
     await page.click("#quick-start-btn");
     await expect(page).toHaveURL(/\/play/);
-    await page.click("#choice-B"); // Turn 1 (0 -> 12h)
+    await expect(page.locator('[data-testid="choice-B-forecast"]')).toHaveCount(0);
+
+    // Switching selected choice updates the shared gauge preview dynamically
+    await page.click("#choice-B");
+    await expect(page.locator("#gauge-preview-badge")).toContainText("Choice B");
+    const powerBefore = await page
+      .locator('[data-testid="gauge-power"]')
+      .getAttribute("data-preview-value");
+    await page.click("#choice-C");
+    await expect(page.locator("#gauge-preview-badge")).toContainText("Choice C");
+    const powerAfterC = await page
+      .locator('[data-testid="gauge-power"]')
+      .getAttribute("data-preview-value");
+    expect(Number(powerAfterC)).toBeLessThan(Number(powerBefore));
+
+    // Confirm Choice B -> Turn 1 triggers 1-2h timeline confirmation flow
+    await page.click("#choice-B");
+    await page.click("#confirm-choice-btn");
     await expect(page.locator("#timeline-event-card")).toBeVisible();
     await expect(page.locator("#timeline-event-card")).toContainText("+1h");
     await page.click("#timeline-next-btn"); // +1h -> +2h wide-area tsunami alert
@@ -38,8 +55,10 @@ test.describe("Survive72 E2E", () => {
     await page.click("#fast-forward-btn");
     await expect(page.locator("#choice-B")).toBeVisible({ timeout: 10_000 });
     await page.click("#choice-B"); // Turn 2 (24h)
+    await page.click("#confirm-choice-btn");
     await expect(page.locator("#choice-B")).toBeVisible({ timeout: 10_000 });
     await page.click("#choice-B"); // Turn 3 (36h) -> Failure!
+    await page.click("#confirm-choice-btn");
 
     await expect(page.locator("#outcome-failure-card")).toBeVisible({
       timeout: 10_000,
@@ -58,6 +77,7 @@ test.describe("Survive72 E2E", () => {
     for (let i = 0; i < 6; i++) {
       await expect(page.locator("#choice-A")).toBeVisible({ timeout: 10_000 });
       await page.click("#choice-A");
+      await page.click("#confirm-choice-btn");
     }
     await expect(page.locator("#outcome-victory-card")).toBeVisible({
       timeout: 10_000,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { AREA_PRESETS } from "../areaPresets";
+import { AREA_PRESETS, PRESET_QUICK_LIST } from "../areaPresets";
+import { DISASTER_SCENARIO_IDS } from "../disasterScenarios";
 import {
   RECOMMENDED_DECK_IDS,
   STARTER_DECK_IDS,
@@ -49,6 +50,30 @@ describe("Survive72 simulation engine", () => {
     expect(survivedCount).toBe(0);
   });
 
+  it("proves Starter Deck fails before Hour 72 across ALL 4 official disaster scenarios", () => {
+    for (const scenarioId of DISASTER_SCENARIO_IDS) {
+      let survivedCount = 0;
+      let totalPaths = 0;
+
+      function dfs(state: ReturnType<typeof createInitialState>) {
+        if (state.finished) {
+          totalPaths++;
+          if (state.survived) survivedCount++;
+          return;
+        }
+        const scenario = TURN_SCENARIOS[state.turnIndex];
+        for (const choice of scenario.choices) {
+          if (!isChoiceAvailable(choice, state.deckIds)) continue;
+          dfs(applyTurnChoice(state, choice.id));
+        }
+      }
+
+      dfs(createInitialState(STARTER_DECK_IDS, chofu, scenarioId));
+      expect(totalPaths).toBeGreaterThan(0);
+      expect(survivedCount).toBe(0);
+    }
+  });
+
   it("clears 72 hours at RANK S with full recommended deck on optimal choices", () => {
     const optimal: ChoiceId[] = ["A", "A", "A", "A", "A", "A"];
     const res = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, chofu);
@@ -59,6 +84,44 @@ describe("Survive72 simulation engine", () => {
       expect(val).toBeGreaterThanOrEqual(50);
       expect(val).toBeLessThanOrEqual(100);
     }
+  });
+
+  it("clears 72 hours at RANK S across ALL 4 scenarios and ALL 7 presets", () => {
+    const optimal: ChoiceId[] = ["A", "A", "A", "A", "A", "A"];
+    for (const scenarioId of DISASTER_SCENARIO_IDS) {
+      for (const preset of PRESET_QUICK_LIST) {
+        const area = AREA_PRESETS[preset.code];
+        const res = runFullSimulation(
+          RECOMMENDED_DECK_IDS,
+          optimal,
+          area,
+          scenarioId,
+        );
+        expect(res.survived, `${scenarioId} / ${preset.code}`).toBe(true);
+        expect(res.rank, `${scenarioId} / ${preset.code}`).toBe("S");
+        for (const val of Object.values(res.finalGauges)) {
+          expect(val).toBeGreaterThanOrEqual(50);
+        }
+      }
+    }
+  });
+
+  it("differentiates survival gauge profiles across official scenarios on the same area", () => {
+    const optimal: ChoiceId[] = ["A", "A", "A", "A", "A", "A"];
+    const nankai = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, chofu, "nankai_trough");
+    const cascadia = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, chofu, "cascadia_csz");
+    const sanAndreas = runFullSimulation(
+      RECOMMENDED_DECK_IDS,
+      optimal,
+      chofu,
+      "san_andreas_shakeout",
+    );
+    const newMadrid = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, chofu, "new_madrid_nmsz");
+
+    expect(sanAndreas.finalGauges.water).toBeLessThan(nankai.finalGauges.water);
+    expect(sanAndreas.finalGauges.calm).toBeLessThan(nankai.finalGauges.calm);
+    expect(cascadia.finalGauges.power).toBeLessThan(nankai.finalGauges.power);
+    expect(newMadrid.finalGauges.power).toBeLessThan(nankai.finalGauges.power);
   });
 
   it("applies colder night modifier for sub-zero Sapporo area", () => {

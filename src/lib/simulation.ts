@@ -1,8 +1,13 @@
+import {
+  getEffectiveScenarioId,
+  getScenarioTurnModifier,
+} from "./disasterScenarios";
 import type {
   AreaLookupResult,
   ChoiceId,
   DeckCard,
   DeckCardId,
+  DisasterScenarioId,
   FailureDiagnosis,
   GaugeKey,
   Gauges,
@@ -339,16 +344,25 @@ export function computeBaseDrain(
   turnIndex: number,
   deckIds: DeckCardId[],
   area: AreaLookupResult,
+  scenarioId?: DisasterScenarioId,
 ): Record<GaugeKey, number> {
   const has = (id: DeckCardId) => deckIds.includes(id);
   const scenario = TURN_SCENARIOS[turnIndex];
   const isNight = scenario?.isNight ?? false;
   const isExtremeCold = area.winterLowC <= 0;
+  const isMildWinter = area.winterLowC >= 8;
+  const effectiveScenarioId = getEffectiveScenarioId(area, scenarioId);
+  const modifier = getScenarioTurnModifier(
+    effectiveScenarioId,
+    turnIndex,
+    area,
+  );
 
   let warmth = isNight ? -30 : -7;
   if (has("thermal_kit")) warmth += isNight ? 16 : 2;
   if (has("cassette_stove")) warmth += isNight ? 4 : 1;
   if (isNight && isExtremeCold) warmth -= 4;
+  if (isNight && isMildWinter) warmth += 4;
 
   let water = -15;
   if (has("water_12l")) water += 5;
@@ -364,6 +378,12 @@ export function computeBaseDrain(
   let calm = isNight ? -22 : -18;
   if (has("kids_comfort")) calm += 9;
   if (has("cassette_stove")) calm += 3;
+
+  warmth += modifier.warmth ?? 0;
+  water += modifier.water ?? 0;
+  sanitation += modifier.sanitation ?? 0;
+  power += modifier.power ?? 0;
+  calm += modifier.calm ?? 0;
 
   return {
     warmth,
@@ -393,10 +413,12 @@ export function computeChoiceDelta(
 export function createInitialState(
   deckIds: DeckCardId[],
   area: AreaLookupResult,
+  scenarioId?: DisasterScenarioId,
 ): SimulationState {
   return {
     deckIds: normalizeDeckIds(deckIds),
     area,
+    scenarioId: getEffectiveScenarioId(area, scenarioId),
     turnIndex: 0,
     hour: 0,
     gauges: {
@@ -484,6 +506,7 @@ export function previewTurnChoice(
     state.turnIndex,
     effectiveDeckIds,
     state.area,
+    state.scenarioId,
   );
   const choiceDelta = computeChoiceDelta(choice, state.area);
 
@@ -535,7 +558,12 @@ export function applyTurnChoice(
     );
   }
 
-  const baseDrain = computeBaseDrain(state.turnIndex, state.deckIds, state.area);
+  const baseDrain = computeBaseDrain(
+    state.turnIndex,
+    state.deckIds,
+    state.area,
+    state.scenarioId,
+  );
   const choiceDelta = computeChoiceDelta(choice, state.area);
 
   const rawAfter = {} as Record<GaugeKey, number>;
@@ -599,6 +627,7 @@ export function stateToResult(state: SimulationState): SimulationResult {
   return {
     deckIds: [...state.deckIds],
     areaLabel: state.area.areaLabel.en,
+    scenarioId: state.scenarioId,
     survived: state.survived,
     rank: state.rank,
     failedHour: state.failure?.failedHour ?? null,
@@ -614,8 +643,9 @@ export function runFullSimulation(
   deckIds: DeckCardId[],
   choices: ChoiceId[],
   area: AreaLookupResult,
+  scenarioId?: DisasterScenarioId,
 ): SimulationResult {
-  let state = createInitialState(deckIds, area);
+  let state = createInitialState(deckIds, area, scenarioId);
   for (const choiceId of choices) {
     if (state.finished) break;
     state = applyTurnChoice(state, choiceId);

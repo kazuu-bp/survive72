@@ -10,6 +10,7 @@ import {
 } from "@aws-sdk/client-bedrock-runtime";
 import { fromNodeProviderChain } from "@aws-sdk/credential-providers";
 import { getHeatLossRisk, resolvePresetArea } from "./areaPresets";
+import { inferAreaDisasterProfile } from "./disasterScenarios";
 import { sanitizeSearchQuery } from "./piiGuard";
 import { resolvePostalCode, type ResolvedPostalArea } from "./postalResolver";
 import type { AreaLookupResult, CitationLink } from "./types";
@@ -1023,12 +1024,24 @@ export async function lookupAreaWithAgent(
       rescueTriggered,
     });
 
+    const areaLabelEn = sanitizeShortText(parsed.areaLabelEn, fallback.areaLabel.en);
+    const areaLabelJa = sanitizeShortText(parsed.areaLabelJa, fallback.areaLabel.ja);
+    const postalArea = resolvedPostal?.postalCode ?? sanitizedArea;
+    const inferredProfile = inferAreaDisasterProfile(
+      {
+        queryKey: sanitizedArea,
+        postalArea,
+        areaLabel: { en: areaLabelEn, ja: areaLabelJa },
+      },
+      resolvedPostal,
+    );
+
     return {
       queryKey: sanitizedArea,
-      postalArea: resolvedPostal?.postalCode ?? sanitizedArea,
+      postalArea,
       areaLabel: {
-        en: sanitizeShortText(parsed.areaLabelEn, fallback.areaLabel.en),
-        ja: sanitizeShortText(parsed.areaLabelJa, fallback.areaLabel.ja),
+        en: areaLabelEn,
+        ja: areaLabelJa,
       },
       meetingShelter: {
         en: sanitizeShortText(parsed.meetingShelterEn, fallback.meetingShelter.en),
@@ -1043,6 +1056,9 @@ export async function lookupAreaWithAgent(
       heatLossRisk: getHeatLossRisk(winterLowC),
       sourceMode: "agentcore",
       citations,
+      defaultScenarioId: inferredProfile.scenarioId,
+      tsunamiBand: inferredProfile.tsunamiBand,
+      tsunamiSummary: inferredProfile.tsunamiSummary,
     };
   } catch (err) {
     const errorName =

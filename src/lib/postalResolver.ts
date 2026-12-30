@@ -137,15 +137,40 @@ const JP_PREFECTURE_BOUSAI_PORTALS: Record<string, PrefectureBousaiPortal> = {
     url: "https://www.pref.kanagawa.jp/docs/j8g/bousai/",
     queryHint: "神奈川県 防災ポータル",
   },
+  "22": {
+    title: "静岡県 防災・緊急情報",
+    url: "https://www.pref.shizuoka.jp/bosaikinkyu/index.html",
+    queryHint: "静岡県 防災マップ",
+  },
   "23": {
     title: "愛知県防災局",
     url: "https://www.pref.aichi.jp/bousai/",
     queryHint: "愛知県 防災マップ",
   },
+  "24": {
+    title: "防災みえ.jp（三重県）",
+    url: "https://www.bosaimie.jp/",
+    queryHint: "三重県 防災マップ",
+  },
   "27": {
     title: "大阪府防災情報",
     url: "https://www.osaka-bousai.net/",
     queryHint: "大阪府 防災情報",
+  },
+  "30": {
+    title: "和歌山県防災ナビ",
+    url: "https://www.pref.wakayama.lg.jp/prefg/011400/",
+    queryHint: "和歌山県 防災マップ",
+  },
+  "36": {
+    title: "安心とくしま（徳島県防災）",
+    url: "https://anshin.pref.tokushima.jp/",
+    queryHint: "徳島県 防災マップ",
+  },
+  "39": {
+    title: "高知県防災マップ",
+    url: "https://www.pref.kochi.lg.jp/soshiki/010101/",
+    queryHint: "高知県 防災マップ",
   },
   "40": {
     title: "福岡県防災ホームページ",
@@ -382,6 +407,25 @@ async function resolveJpZipCloud(
   };
 }
 
+const US_STATE_WINTER_LOW_C: Record<string, number> = {
+  WA: 2,
+  OR: 2,
+  CA: 9,
+  TN: 1,
+  MO: -3,
+  IL: -7,
+  AR: 1,
+  KY: -2,
+  NY: -2,
+  TX: 4,
+  FL: 12,
+};
+
+export function estimateUsWinterLowC(stateCode?: string): number {
+  if (!stateCode) return 2;
+  return US_STATE_WINTER_LOW_C[stateCode.trim().toUpperCase()] ?? 2;
+}
+
 async function resolveUsZip(
   zip5: string,
   fetchImpl: typeof fetch,
@@ -403,7 +447,7 @@ async function resolveUsZip(
     country: "US",
     municipalityEn: city,
     prefectureEn: state,
-    estimatedWinterLowC: 2,
+    estimatedWinterLowC: estimateUsWinterLowC(state),
   };
 }
 

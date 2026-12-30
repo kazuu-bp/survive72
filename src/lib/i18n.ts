@@ -51,6 +51,12 @@ export interface Dictionary {
     riskExtreme: string;
     riskModerate: string;
     sourcesToggle: string;
+    scenarioLabel: string;
+    targetDurationLabel: string;
+    officialFactsToggle: string;
+    officialSourcesLabel: string;
+    autoMatchedBadge: string;
+    manualOverrideBadge: string;
     profileHeading: string;
     profileChips: {
       housing: string;
@@ -78,9 +84,19 @@ export interface Dictionary {
     endedFailedBadge: string;
     endedVictoryBadge: string;
     deckCountLabel: string;
+    scenarioTargetPrefix: string;
+    beyond72hLabel: string;
+    officialContextLabel: string;
     willFailBadge: string;
     previewBadge: string;
     previewFailSuffix: string;
+    previewLockedSuffix: string;
+    gaugeLossLegend: string;
+    gaugeGainLegend: string;
+    selectHint: string;
+    confirmChoiceBtn: string;
+    confirmChoiceFailBtn: string;
+    confirmChoiceLockedBtn: string;
     fastForwardLabel: string;
     nextBeatBtn: string;
     toNextTurnBtn: string;
@@ -120,6 +136,9 @@ export interface Dictionary {
   plan: {
     title: string;
     noWinBadge: string;
+    scenarioBannerLabel: string;
+    scalingNotePrefix: string;
+    cardScenarioLabel: string;
     savePlanBtn: string;
     savingBtn: string;
     savedBadge: string;
@@ -234,6 +253,12 @@ export const DICT: Record<Locale, Dictionary> = {
       riskExtreme: "EXTREME",
       riskModerate: "MOD",
       sourcesToggle: "Sources",
+      scenarioLabel: "Scenario",
+      targetDurationLabel: "Target",
+      officialFactsToggle: "Official figures",
+      officialSourcesLabel: "Gov sources",
+      autoMatchedBadge: "Auto",
+      manualOverrideBadge: "Manual",
       profileHeading: "2. Family",
       profileChips: {
         housing: "House",
@@ -261,9 +286,19 @@ export const DICT: Record<Locale, Dictionary> = {
       endedFailedBadge: "GAME OVER",
       endedVictoryBadge: "CLEARED",
       deckCountLabel: "Kit",
+      scenarioTargetPrefix: "Goal",
+      beyond72hLabel: "Beyond 72h",
+      officialContextLabel: "Official context",
       willFailBadge: "Depletes {gauge}",
       previewBadge: "Choice {choice}",
       previewFailSuffix: "Depleted",
+      previewLockedSuffix: "If equipped: {card}",
+      gaugeLossLegend: "Drop",
+      gaugeGainLegend: "Gain",
+      selectHint: "Select a choice to preview gauge drop",
+      confirmChoiceBtn: "Proceed with Choice {choice}",
+      confirmChoiceFailBtn: "Proceed with {choice} ({gauge} depletes)",
+      confirmChoiceLockedBtn: "Locked · Needs {card}",
       fastForwardLabel: "FF",
       nextBeatBtn: "Next (+{hours}h)",
       toNextTurnBtn: "Next Decision",
@@ -354,6 +389,9 @@ export const DICT: Record<Locale, Dictionary> = {
     plan: {
       title: "72h Plan",
       noWinBadge: "Blueprint",
+      scenarioBannerLabel: "Scenario",
+      scalingNotePrefix: "Official target",
+      cardScenarioLabel: "Scenario",
       savePlanBtn: "Save",
       savingBtn: "Saving…",
       savedBadge: "Saved",
@@ -466,6 +504,12 @@ export const DICT: Record<Locale, Dictionary> = {
       riskExtreme: "極高",
       riskModerate: "中",
       sourcesToggle: "出典",
+      scenarioLabel: "想定災害",
+      targetDurationLabel: "公式目安",
+      officialFactsToggle: "公式被害想定",
+      officialSourcesLabel: "政府公式出典",
+      autoMatchedBadge: "自動判定",
+      manualOverrideBadge: "手動切替",
       profileHeading: "2. 家族構成",
       profileChips: {
         housing: "戸建て",
@@ -493,9 +537,19 @@ export const DICT: Record<Locale, Dictionary> = {
       endedFailedBadge: "失敗",
       endedVictoryBadge: "クリア",
       deckCountLabel: "備蓄",
+      scenarioTargetPrefix: "目安",
+      beyond72hLabel: "72時間以降",
+      officialContextLabel: "公式想定",
       willFailBadge: "{gauge}枯渇",
       previewBadge: "選択肢 {choice}",
       previewFailSuffix: "枯渇",
+      previewLockedSuffix: "所持時目安: {card}",
+      gaugeLossLegend: "減少分",
+      gaugeGainLegend: "回復",
+      selectHint: "選択肢を選ぶと上のゲージ減少分が変化します",
+      confirmChoiceBtn: "選択肢 {choice} で進む",
+      confirmChoiceFailBtn: "選択肢 {choice} で進む（{gauge}枯渇）",
+      confirmChoiceLockedBtn: "選択不可 · 必要: {card}",
       fastForwardLabel: "早送り",
       nextBeatBtn: "確認・次へ（+{hours}h）",
       toNextTurnBtn: "次の判断へ",
@@ -586,6 +640,9 @@ export const DICT: Record<Locale, Dictionary> = {
     plan: {
       title: "72時間防災計画",
       noWinBadge: "推奨",
+      scenarioBannerLabel: "想定災害",
+      scalingNotePrefix: "公式目安",
+      cardScenarioLabel: "想定災害",
       savePlanBtn: "保存",
       savingBtn: "保存中…",
       savedBadge: "保存済",

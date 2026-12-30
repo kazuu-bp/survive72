@@ -21,6 +21,11 @@ import {
 import { CARD_ICONS } from "@/components/DeckIcon";
 import { useSurvive72 } from "@/components/Survive72Provider";
 import { PRESET_QUICK_LIST } from "@/lib/areaPresets";
+import {
+  DISASTER_SCENARIOS,
+  DISASTER_SCENARIO_IDS,
+  getEffectiveScenarioId,
+} from "@/lib/disasterScenarios";
 import { buildGoogleMapsSearchUrl } from "@/lib/mapsLink";
 import { sanitizeAreaInput } from "@/lib/piiGuard";
 import {
@@ -38,10 +43,24 @@ function SetupContent() {
     t,
     area,
     setArea,
+    scenarioId,
+    setScenarioId,
     currentDeckIds,
     setCurrentDeckIds,
     toggleDeckCard,
   } = useSurvive72();
+
+  const activeScenario = DISASTER_SCENARIOS[scenarioId];
+  const autoScenarioId = getEffectiveScenarioId(area);
+  const isManualOverride = scenarioId !== autoScenarioId;
+  const hazardText =
+    scenarioId === autoScenarioId && area.tsunamiSummary
+      ? area.tsunamiSummary[lang]
+      : activeScenario.hazardHighlight[lang];
+  const isExtremeHazard =
+    scenarioId === autoScenarioId &&
+    (area.tsunamiBand === "pacific_extreme" ||
+      area.tsunamiBand === "cascadia_coast");
 
   const [query, setQuery] = useState(area.postalArea);
   const [lookingUp, setLookingUp] = useState(false);
@@ -379,6 +398,111 @@ function SetupContent() {
             </div>
           );
         })()}
+
+        {/* Official Disaster Scenario Selector & Regional Hazard Bar */}
+        <div
+          id="scenario-selector-box"
+          className="mt-3 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-[#52525b]">
+              {t.setup.scenarioLabel}
+            </span>
+            <span className="rounded-md border border-[var(--color-line)] bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#3f3f46]">
+              {isManualOverride
+                ? t.setup.manualOverrideBadge
+                : t.setup.autoMatchedBadge}
+            </span>
+          </div>
+
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {DISASTER_SCENARIO_IDS.map((id) => {
+              const profile = DISASTER_SCENARIOS[id];
+              const selected = scenarioId === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  id={`scenario-btn-${id}`}
+                  aria-pressed={selected}
+                  onClick={() => setScenarioId(id)}
+                  className={`min-h-9 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                    selected
+                      ? "border-[#0f766e] bg-[#0f766e] text-white"
+                      : "border-[var(--color-line)] bg-white text-[#3f3f46] hover:bg-[#efeee9]"
+                  }`}
+                >
+                  {profile.shortLabel[lang]}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="rounded-md border border-[var(--color-line)] bg-white px-2 py-0.5 font-mono font-semibold text-[#111827]">
+              {activeScenario.magnitude} · {activeScenario.authority[lang]}
+            </span>
+            <span className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 font-mono font-semibold text-teal-900">
+              {t.setup.targetDurationLabel}:{" "}
+              {activeScenario.selfSufficiencyBadge[lang]}
+            </span>
+            <span
+              className={`rounded-md border px-2 py-0.5 font-semibold ${
+                isExtremeHazard
+                  ? "border-red-200 bg-red-50 text-red-700"
+                  : "border-amber-200 bg-amber-50 text-amber-900"
+              }`}
+            >
+              {hazardText}
+            </span>
+          </div>
+
+          <details id="scenario-facts-details" className="mt-2.5 group">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-[#52525b] hover:text-[#111827]">
+              <ChevronDown
+                className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
+              <span>
+                {t.setup.officialFactsToggle} · {activeScenario.probabilityOrCycle[lang]}
+              </span>
+            </summary>
+            <div className="mt-2 space-y-2">
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {activeScenario.keyStats.map((stat) => (
+                  <div
+                    key={stat.label.en}
+                    className="rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-2"
+                  >
+                    <div className="text-[10px] font-semibold uppercase text-[#52525b]">
+                      {stat.label[lang]}
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs font-bold text-[#111827]">
+                      {stat.value[lang]}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <span className="font-semibold text-[#52525b]">
+                  {t.setup.officialSourcesLabel}:
+                </span>
+                {activeScenario.officialCitations.map((cite) => (
+                  <a
+                    key={cite.url}
+                    href={cite.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
+                  >
+                    <span>{cite.title}</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          </details>
+        </div>
 
         {/* Official Citations (Collapsed by default) */}
         <details className="mt-2.5 group">
