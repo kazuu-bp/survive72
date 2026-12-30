@@ -28,9 +28,11 @@ export interface Dictionary {
     signOut: string;
   };
   setup: {
+    gameBadge: string;
     heroTitle: string;
     heroSub: string;
     quickStart: string;
+    readyToPlayHint: string;
     areaHeading: string;
     areaPlaceholder: string;
     areaLookupBtn: string;
@@ -79,6 +81,14 @@ export interface Dictionary {
     gaugesHeading: string;
     eventHeading: string;
     choosePrompt: string;
+    startBadge: string;
+    startTitle: string;
+    startSub: string;
+    inProgressBadge: string;
+    turnHeading: string;
+    endedFailedBadge: string;
+    endedVictoryBadge: string;
+    deckCountLabel: string;
     requiresCard: string;
     lockedTag: string;
     turnHistory: string;
@@ -190,27 +200,25 @@ export interface Dictionary {
       generic: string;
     };
   };
-  footer: {
-    tagline: string;
-    privacy: string;
-  };
 }
 
 export const DICT: Record<Locale, Dictionary> = {
   en: {
     appName: "Survive72",
     nav: {
-      setup: "Setup",
-      play: "Play",
-      plan: "Plan",
+      setup: "1. Setup",
+      play: "2. Play",
+      plan: "3. Plan",
       guestBadge: "Guest",
       signIn: "Sign In",
       signOut: "Sign Out",
     },
     setup: {
+      gameBadge: "Playable 6-Turn Survival Game · ~1 min",
       heroTitle: "Can your family survive 72 winter hours after a quake?",
       heroSub: "Detached home · 2 adults · 4yo & 1yo · No sign-in required",
-      quickStart: "Quick Start: Guest Challenge",
+      quickStart: "Start Game (Starter Deck)",
+      readyToPlayHint: "Start with your selected area & deck",
       areaHeading: "1. Area & Local Shelters",
       areaPlaceholder: "182-0026 or 98109 or Chofu",
       areaLookupBtn: "Lookup",
@@ -249,7 +257,7 @@ export const DICT: Record<Locale, Dictionary> = {
       missingHighlight: "Fix",
       stocked: "Packed",
       notStocked: "Missing",
-      startChallenge: "Start 72-Hour Challenge",
+      startChallenge: "Start 72h Game",
       cardsSelected: "packed",
     },
     play: {
@@ -259,7 +267,16 @@ export const DICT: Record<Locale, Dictionary> = {
       editDeckBtn: "Edit Deck",
       gaugesHeading: "Survival Gauges",
       eventHeading: "Event",
-      choosePrompt: "Choose your family's response",
+      choosePrompt: "Choose 1 action below to advance 12 hours",
+      startBadge: "GAME START · QUAKE HIT",
+      startTitle: "72-Hour Survival Started — Turn 1 of 6",
+      startSub:
+        "A winter quake cut power & water in {area}. Pick 1 response below to advance 12h.",
+      inProgressBadge: "SURVIVAL IN PROGRESS",
+      turnHeading: "Turn {turn} of {total} — {phase}",
+      endedFailedBadge: "SIMULATION ENDED",
+      endedVictoryBadge: "MISSION COMPLETE",
+      deckCountLabel: "Deck",
       requiresCard: "Needs",
       lockedTag: "Not in deck",
       turnHistory: "Log",
@@ -433,25 +450,23 @@ export const DICT: Record<Locale, Dictionary> = {
         generic: "Authentication failed. Please try again.",
       },
     },
-    footer: {
-      tagline: "Survive72 · AWS Amplify Gen 3 · Bedrock Tool-Use & AgentCore Web Search",
-      privacy: "Zero-PII by design",
-    },
   },
   ja: {
     appName: "Survive72",
     nav: {
-      setup: "編成",
-      play: "プレイ",
-      plan: "計画",
+      setup: "1. 編成",
+      play: "2. ゲーム",
+      plan: "3. 計画",
       guestBadge: "ゲスト",
       signIn: "サインイン",
       signOut: "サインアウト",
     },
     setup: {
+      gameBadge: "6ターン制サバイバルゲーム・約1分で体験",
       heroTitle: "真冬の大地震、4歳と1歳をこの戸建てで72時間守れる？",
       heroSub: "戸建て・大人2人・4歳＆1歳・ログイン不要で即体験",
-      quickStart: "クイック開始：ゲストで挑戦",
+      quickStart: "今すぐゲーム開始（初期備蓄）",
+      readyToPlayHint: "選択中のエリア・備蓄で開始",
       areaHeading: "1. エリア＆最寄り避難所",
       areaPlaceholder: "182-0026 / 調布 / 98109",
       areaLookupBtn: "取得",
@@ -490,7 +505,7 @@ export const DICT: Record<Locale, Dictionary> = {
       missingHighlight: "補強",
       stocked: "あり",
       notStocked: "不足",
-      startChallenge: "72時間チャレンジ開始",
+      startChallenge: "この編成でゲーム開始",
       cardsSelected: "件選択",
     },
     play: {
@@ -500,7 +515,16 @@ export const DICT: Record<Locale, Dictionary> = {
       editDeckBtn: "編成へ",
       gaugesHeading: "生存ゲージ",
       eventHeading: "イベント",
-      choosePrompt: "家族の対応を選択",
+      choosePrompt: "下の行動を1つ選んで12時間進める",
+      startBadge: "ゲーム開始 · 地震発生",
+      startTitle: "72時間サバイバル開始 — ターン 1 / 6",
+      startSub:
+        "{area}で真冬の大地震が発生し停電・断水。下の行動を1つ選ぶと12時間進みます。",
+      inProgressBadge: "サバイバル進行中",
+      turnHeading: "ターン {turn} / {total} — {phase}",
+      endedFailedBadge: "シミュレーション終了",
+      endedVictoryBadge: "72時間サバイバル達成",
+      deckCountLabel: "備蓄",
       requiresCard: "必要",
       lockedTag: "未装備",
       turnHistory: "履歴",
@@ -673,10 +697,6 @@ export const DICT: Record<Locale, Dictionary> = {
         unreachable: "バックエンドに接続できません。ローカルスタックを確認してください。",
         generic: "認証に失敗しました。もう一度お試しください。",
       },
-    },
-    footer: {
-      tagline: "Survive72 · AWS Amplify Gen 3 · Bedrock Tool-Use & AgentCore Web Search",
-      privacy: "Zero-PII 設計",
     },
   },
 };

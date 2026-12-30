@@ -8,15 +8,19 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  ChevronRight,
   Lock,
+  Play,
   RotateCcw,
   SlidersHorizontal,
+  Zap,
 } from "lucide-react";
 import { GAUGE_ICONS } from "@/components/DeckIcon";
 import { useSurvive72 } from "@/components/Survive72Provider";
 import { getBackendClient } from "@/lib/backendClient";
 import { GAUGE_LABELS, interpolate } from "@/lib/i18n";
 import {
+  DECK_CARDS,
   DECK_CARD_MAP,
   GAUGE_KEYS,
   TURN_SCENARIOS,
@@ -154,85 +158,219 @@ export default function PlayPage() {
     walk: area.walkMinutes,
   };
 
+  // Pure derived display state (no setState in useEffect)
+  const isGameStart = activeSim.steps.length === 0 && !activeSim.finished;
+  const prevGauges =
+    activeSim.steps.length === 0
+      ? null
+      : activeSim.steps.length === 1
+        ? { warmth: 100, water: 100, sanitation: 100, power: 100, calm: 100 }
+        : activeSim.steps[activeSim.steps.length - 2].gaugesAfter;
+
+  const failedBannerText = activeSim.failure
+    ? lang === "en"
+      ? `${t.play.outcome.failedBadge} ${activeSim.failure.failedHour} · ${labels[activeSim.failure.failedGauge]}`
+      : `${activeSim.failure.failedHour}${t.play.outcome.failedBadge} · ${labels[activeSim.failure.failedGauge]}`
+    : "";
+
+  const liveStatusMessage = activeSim.finished
+    ? activeSim.failure
+      ? `${t.play.endedFailedBadge}. ${failedBannerText}`
+      : `${t.play.endedVictoryBadge}. ${t.play.outcome.rankLabel} ${activeSim.rank}`
+    : isGameStart
+      ? `${t.play.startTitle}. ${turnCopy ? turnCopy.title : ""}`
+      : `${interpolate(t.play.turnHeading, {
+          turn: activeSim.turnIndex + 1,
+          total: TURN_SCENARIOS.length,
+          phase: scenario ? t.play.phase[scenario.index] : "",
+        })}. ${turnCopy ? turnCopy.title : ""}`;
+
   return (
-    <div className="space-y-4">
-      {/* Top Status Strip */}
-      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--color-line)] bg-white px-4 py-3 sm:px-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            id="hour-badge"
-            className="rounded-lg bg-[#111827] px-2.5 py-1 font-mono text-xs font-bold text-white tabular-nums"
-          >
-            {t.play.hourLabel} {activeSim.hour} / 72
-          </span>
-          <span className="font-mono text-xs font-semibold text-[#52525b] tabular-nums">
-            {t.play.turnLabel} {Math.min(activeSim.turnIndex + (activeSim.finished ? 0 : 1), TURN_SCENARIOS.length)} / {TURN_SCENARIOS.length}
-          </span>
-          {scenario && (
-            <span className="rounded-md border border-[var(--color-line)] bg-[#fafaf8] px-2 py-0.5 text-xs font-semibold text-[#111827]">
-              {t.play.phase[scenario.index]} · {area.winterLowC}°C
+    <div className="space-y-3.5">
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {liveStatusMessage}
+      </p>
+
+      {/* Dark Mission HUD */}
+      <section
+        id="play-mission-hud"
+        className="play-turn-enter rounded-2xl bg-[#111827] p-4 text-white sm:p-5"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-1.5">
+            {activeSim.finished ? (
+              activeSim.failure ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wide text-white">
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.play.endedFailedBadge}</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f766e] px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wide text-white">
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.play.endedVictoryBadge}</span>
+                </span>
+              )
+            ) : isGameStart ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wide text-[#111827]">
+                <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t.play.startBadge}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0f766e] px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wide text-white">
+                <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                <span>{t.play.inProgressBadge}</span>
+              </span>
+            )}
+
+            <h1 className="text-lg font-bold tracking-tight text-white sm:text-xl">
+              {activeSim.finished
+                ? activeSim.failure
+                  ? failedBannerText
+                  : `${t.play.outcome.survivedBadge} · ${t.play.outcome.rankLabel} ${activeSim.rank}`
+                : isGameStart
+                  ? t.play.startTitle
+                  : interpolate(t.play.turnHeading, {
+                      turn: activeSim.turnIndex + 1,
+                      total: TURN_SCENARIOS.length,
+                      phase: scenario ? t.play.phase[scenario.index] : "",
+                    })}
+            </h1>
+
+            {isGameStart && (
+              <p className="text-xs text-zinc-300 sm:text-sm">
+                {interpolate(t.play.startSub, { area: area.areaLabel[lang] })}
+              </p>
+            )}
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            <span
+              id="hour-badge"
+              className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-2 font-mono text-xs font-bold text-white tabular-nums"
+            >
+              {t.play.hourLabel} {activeSim.hour} / 72
             </span>
-          )}
+            <button
+              type="button"
+              id="reset-play-btn"
+              onClick={handleReset}
+              className="flex min-h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.play.resetBtn}</span>
+            </button>
+            <Link
+              href="/"
+              className="flex min-h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.play.editDeckBtn}</span>
+            </Link>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            id="reset-play-btn"
-            onClick={handleReset}
-            className="flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-[#fafaf8] px-3 text-xs font-semibold text-[#111827] hover:bg-[#efeee9]"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.play.resetBtn}</span>
-          </button>
-          <Link
-            href="/"
-            className="flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-[#fafaf8] px-3 text-xs font-semibold text-[#111827] hover:bg-[#efeee9]"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.play.editDeckBtn}</span>
-          </Link>
+        {/* 6-segment 72h progress bar & compact context tags */}
+        <div className="mt-3.5 space-y-2 border-t border-white/10 pt-3">
+          <div className="grid grid-cols-6 gap-1.5" aria-hidden="true">
+            {TURN_SCENARIOS.map((turn, idx) => {
+              const isFailed = Boolean(
+                activeSim.failure && idx === activeSim.steps.length - 1,
+              );
+              const isCompleted = idx < activeSim.steps.length && !isFailed;
+              const isCurrent = !activeSim.finished && idx === activeSim.turnIndex;
+              const segClass = isFailed
+                ? "bg-red-500"
+                : isCompleted
+                  ? "bg-teal-400"
+                  : isCurrent
+                    ? "bg-amber-400"
+                    : "bg-white/15";
+              return (
+                <div
+                  key={turn.index}
+                  className={`h-1.5 rounded-full transition-colors ${segClass}`}
+                />
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-zinc-300 tabular-nums">
+            <div className="flex flex-wrap items-center gap-2">
+              <span>{area.areaLabel[lang]}</span>
+              <span aria-hidden="true">·</span>
+              <span>{area.winterLowC}°C</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {t.play.deckCountLabel} {activeSim.deckIds.length}/
+                {DECK_CARDS.length}
+              </span>
+            </div>
+            <span>
+              {t.play.turnLabel}{" "}
+              {Math.min(
+                activeSim.turnIndex + (activeSim.finished ? 0 : 1),
+                TURN_SCENARIOS.length,
+              )}{" "}
+              / {TURN_SCENARIOS.length}
+            </span>
+          </div>
         </div>
       </section>
 
-      {/* 5 Survival Gauges */}
-      <section className="rounded-2xl border border-[var(--color-line)] bg-white p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h1 className="text-sm font-bold text-[#111827]">
+      {/* 5 Survival Gauges (compact) */}
+      <section className="rounded-2xl border border-[var(--color-line)] bg-white p-3.5 sm:p-4">
+        <div className="mb-2.5 flex items-center justify-between">
+          <h2 className="text-xs font-bold uppercase tracking-wide text-[#52525b]">
             {t.play.gaugesHeading}
-          </h1>
+          </h2>
           <span className="font-mono text-[11px] text-[#52525b]">
             {area.areaLabel[lang]}
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {GAUGE_KEYS.map((key: GaugeKey) => {
             const val = activeSim.gauges[key];
+            const delta = prevGauges ? val - prevGauges[key] : null;
             const Icon = GAUGE_ICONS[key];
             const visual = getGaugeVisual(val);
+            const deltaClass =
+              delta === null
+                ? ""
+                : delta > 0
+                  ? "text-teal-700"
+                  : delta <= -20
+                    ? "text-red-700"
+                    : "text-amber-700";
+
             return (
               <div
                 key={key}
                 data-testid={`gauge-${key}`}
-                className={`rounded-xl border p-2.5 ${visual.container}`}
+                className={`rounded-xl border p-2 ${visual.container}`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
-                    className={`flex h-6 w-6 items-center justify-center rounded-md ${visual.iconBg}`}
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${visual.iconBg}`}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
-                  <span
-                    className={`font-mono text-sm font-bold tabular-nums ${visual.text}`}
-                  >
-                    {val}%
-                  </span>
+                  <div className="flex items-baseline gap-1 font-mono tabular-nums">
+                    {delta !== null && delta !== 0 && (
+                      <span
+                        className={`text-[10px] font-bold ${deltaClass}`}
+                      >
+                        {delta > 0 ? `+${delta}` : delta}
+                      </span>
+                    )}
+                    <span className={`text-sm font-bold ${visual.text}`}>
+                      {val}%
+                    </span>
+                  </div>
                 </div>
-                <div className="mt-1.5 truncate text-[11px] font-semibold text-[#3f3f46]">
+                <div className="mt-1 truncate text-[11px] font-semibold text-[#3f3f46]">
                   {labels[key]}
                 </div>
-                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-zinc-200/80">
+                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/80">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${visual.bar}`}
                     style={{ width: `${val}%` }}
@@ -246,20 +384,34 @@ export default function PlayPage() {
 
       {/* Active Event Card OR Outcome / Diagnosis */}
       {!activeSim.finished && scenario && turnCopy ? (
-        <section className="rounded-2xl border border-[var(--color-line)] bg-white p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#52525b]">
+        <section
+          key={activeSim.turnIndex}
+          className="play-turn-enter rounded-2xl border-2 border-[#111827] bg-white p-4 shadow-sm sm:p-5"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-md bg-[#111827] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white tabular-nums">
+              {t.play.turnLabel} {scenario.index + 1} / {TURN_SCENARIOS.length}
+            </span>
+            <span className="rounded-md border border-[var(--color-line)] bg-[#fafaf8] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#52525b] tabular-nums">
               {t.play.eventHeading} · {scenario.startHour}–{scenario.endHour}h
             </span>
+            <span className="text-xs font-semibold text-[#52525b]">
+              {t.play.phase[scenario.index]}
+            </span>
           </div>
-          <h2 className="mt-1 text-lg font-bold text-[#111827]">
+          <h2 className="mt-2 text-lg font-bold text-[#111827]">
             {turnCopy.title}
           </h2>
           <p className="mt-1 text-sm text-[#3f3f46]">
             {interpolate(turnCopy.prompt, interpVars)}
           </p>
 
-          <div className="mt-4 space-y-2.5">
+          <div className="mt-4 flex items-center gap-1.5 border-t border-[var(--color-line)] pt-3 text-xs font-bold text-[#0f766e]">
+            <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+            <span>{t.play.choosePrompt}</span>
+          </div>
+
+          <div className="mt-2.5 space-y-2.5">
             {scenario.choices.map((choice) => {
               const available = isChoiceAvailable(choice, activeSim.deckIds);
               const labelKey =
@@ -289,7 +441,7 @@ export default function PlayPage() {
                   onClick={() => handleChoose(choice.id)}
                   className={`flex min-h-[60px] w-full flex-col gap-2 rounded-xl border p-3.5 text-left transition-all sm:flex-row sm:items-center sm:justify-between ${
                     available
-                      ? "border-[var(--color-line)] bg-[#fafaf8] hover:border-[#111827] hover:bg-white active:scale-[0.99]"
+                      ? "border-[#d4d4cd] bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)] hover:border-[#0f766e] hover:bg-teal-50/40 active:scale-[0.99]"
                       : "cursor-not-allowed border-dashed border-zinc-300 bg-zinc-50/70 opacity-65"
                   }`}
                 >
@@ -297,7 +449,7 @@ export default function PlayPage() {
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
                         available
-                          ? "bg-[#111827] text-white"
+                          ? "bg-[#0f766e] text-white"
                           : "bg-zinc-200 text-zinc-500"
                       }`}
                     >
@@ -318,22 +470,30 @@ export default function PlayPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-1 sm:justify-end">
-                    {chips.map((chip) => {
-                      const isPos = chip.includes("+");
-                      return (
-                        <span
-                          key={chip}
-                          className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
-                            isPos
-                              ? "bg-teal-50 text-teal-800"
-                              : "bg-zinc-200/80 text-zinc-800"
-                          }`}
-                        >
-                          {chip}
-                        </span>
-                      );
-                    })}
+                  <div className="flex items-center gap-2 sm:justify-end">
+                    <div className="flex flex-wrap gap-1 sm:justify-end">
+                      {chips.map((chip) => {
+                        const isPos = chip.includes("+");
+                        return (
+                          <span
+                            key={chip}
+                            className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                              isPos
+                                ? "bg-teal-50 text-teal-800"
+                                : "bg-zinc-200/80 text-zinc-800"
+                            }`}
+                          >
+                            {chip}
+                          </span>
+                        );
+                      })}
+                    </div>
+                    {available && (
+                      <ChevronRight
+                        className="hidden h-4 w-4 shrink-0 text-[#0f766e] sm:block"
+                        aria-hidden="true"
+                      />
+                    )}
                   </div>
                 </button>
               );
@@ -343,14 +503,12 @@ export default function PlayPage() {
       ) : activeSim.failure ? (
         <section
           id="outcome-failure-card"
-          className="rounded-2xl border border-red-200 bg-white p-5"
+          className="play-turn-enter rounded-2xl border border-red-200 bg-white p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1 font-mono text-xs font-bold text-white tabular-nums">
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-              {lang === "en"
-                ? `${t.play.outcome.failedBadge} ${activeSim.failure.failedHour} · ${labels[activeSim.failure.failedGauge]}`
-                : `${activeSim.failure.failedHour}${t.play.outcome.failedBadge} · ${labels[activeSim.failure.failedGauge]}`}
+              {failedBannerText}
             </span>
             {runSaved && (
               <span className="font-mono text-[11px] text-[#52525b]">
@@ -406,7 +564,7 @@ export default function PlayPage() {
       ) : (
         <section
           id="outcome-victory-card"
-          className="rounded-2xl border border-teal-200 bg-white p-5"
+          className="play-turn-enter rounded-2xl border border-teal-200 bg-white p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">

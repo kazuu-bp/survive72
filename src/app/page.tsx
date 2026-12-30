@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Home,
   MapPin,
+  Play,
   Search,
   ShieldCheck,
   ThermometerSnowflake,
@@ -120,11 +121,11 @@ function SetupContent() {
 
   function handleQuickStart() {
     setCurrentDeckIds(STARTER_DECK_IDS);
-    router.push("/play?autostart=1");
+    router.push("/play");
   }
 
   function handleStartChallenge() {
-    router.push("/play?autostart=1");
+    router.push("/play");
   }
 
   function handleApplyRecommended() {
@@ -150,7 +151,11 @@ function SetupContent() {
       {/* Compact Hero */}
       <section className="rounded-2xl border border-[var(--color-line)] bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1.5">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-[#0f766e]">
+              <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+              <span>{t.setup.gameBadge}</span>
+            </span>
             <h1 className="text-xl font-bold tracking-tight text-[#111827] sm:text-2xl">
               {t.setup.heroTitle}
             </h1>
@@ -160,8 +165,9 @@ function SetupContent() {
             type="button"
             id="quick-start-btn"
             onClick={handleQuickStart}
-            className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#111827] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1f2937] active:scale-[0.99]"
+            className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#115e59] active:scale-[0.99]"
           >
+            <Play className="h-4 w-4 fill-current" aria-hidden="true" />
             <span>{t.setup.quickStart}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -502,13 +508,23 @@ function SetupContent() {
           })}
         </div>
 
-        <div className="mt-4 flex justify-end">
+        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-teal-200/80 bg-teal-50/40 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-xs font-semibold text-[#111827]">
+              {t.setup.readyToPlayHint}
+            </div>
+            <div className="truncate font-mono text-[11px] text-[#52525b] tabular-nums">
+              {area.areaLabel[lang]} · {currentDeckIds.length}/
+              {DECK_CARDS.length} {t.setup.cardsSelected}
+            </div>
+          </div>
           <button
             type="button"
             id="start-challenge-btn"
             onClick={handleStartChallenge}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#111827] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1f2937] active:scale-[0.99] sm:w-auto"
+            className="flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#115e59] active:scale-[0.99] sm:w-auto"
           >
+            <Play className="h-4 w-4 fill-current" aria-hidden="true" />
             <span>{t.setup.startChallenge}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>

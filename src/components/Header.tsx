@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogIn, LogOut, ShieldCheck, User } from "lucide-react";
+import { LogIn, LogOut, Play, ShieldCheck, User } from "lucide-react";
 import { useSurvive72 } from "./Survive72Provider";
 
 export function Header() {
@@ -10,9 +10,19 @@ export function Header() {
   const { lang, toggleLang, t, user, signOut, openAuthModal } = useSurvive72();
 
   const navItems = [
-    { href: "/", label: t.nav.setup, active: pathname === "/" },
-    { href: "/play", label: t.nav.play, active: pathname.startsWith("/play") },
-    { href: "/plan", label: t.nav.plan, active: pathname.startsWith("/plan") },
+    { href: "/", label: t.nav.setup, active: pathname === "/", isPlay: false },
+    {
+      href: "/play",
+      label: t.nav.play,
+      active: pathname.startsWith("/play"),
+      isPlay: true,
+    },
+    {
+      href: "/plan",
+      label: t.nav.plan,
+      active: pathname.startsWith("/plan"),
+      isPlay: false,
+    },
   ];
 
   return (
@@ -29,20 +39,26 @@ export function Header() {
         </Link>
 
         <nav
-          aria-label="Primary navigation"
+          aria-label="Primary"
           className="order-3 flex w-full items-center justify-center gap-1 sm:order-2 sm:w-auto"
         >
           {navItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex min-h-11 items-center rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+              aria-current={item.active ? "page" : undefined}
+              className={`flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
                 item.active
-                  ? "bg-[#111827] text-white"
+                  ? item.isPlay
+                    ? "bg-[#0f766e] text-white"
+                    : "bg-[#111827] text-white"
                   : "text-[#52525b] hover:bg-white hover:text-[#111827]"
               }`}
             >
-              {item.label}
+              {item.isPlay && (
+                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              )}
+              <span>{item.label}</span>
             </Link>
           ))}
         </nav>
