@@ -1,0 +1,533 @@
+"use client";
+
+import { Suspense, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Car,
+  Check,
+  ChevronDown,
+  Droplets,
+  ExternalLink,
+  Home,
+  MapPin,
+  Search,
+  ShieldCheck,
+  ThermometerSnowflake,
+  Users,
+} from "lucide-react";
+import { CARD_ICONS } from "@/components/DeckIcon";
+import { useSurvive72 } from "@/components/Survive72Provider";
+import { PRESET_QUICK_LIST } from "@/lib/areaPresets";
+import { sanitizeAreaInput } from "@/lib/piiGuard";
+import {
+  DECK_CARDS,
+  RECOMMENDED_DECK_IDS,
+  STARTER_DECK_IDS,
+} from "@/lib/simulation";
+import type { AreaLookupResult, DeckCardId } from "@/lib/types";
+
+function SetupContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const {
+    lang,
+    t,
+    area,
+    setArea,
+    currentDeckIds,
+    setCurrentDeckIds,
+    toggleDeckCard,
+  } = useSurvive72();
+
+  const [query, setQuery] = useState(area.postalArea);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [piiStrippedNotice, setPiiStrippedNotice] = useState<string | null>(null);
+  const [rateLimitedNotice, setRateLimitedNotice] = useState<
+    "none" | "guest" | "general"
+  >("none");
+  const [lookupError, setLookupError] = useState<string | null>(null);
+
+  const liveSanitize = useMemo(() => sanitizeAreaInput(query), [query]);
+
+  const highlightedFixes = useMemo<Set<DeckCardId>>(() => {
+    const raw = searchParams.get("fix") ?? "";
+    const valid = new Set<DeckCardId>(DECK_CARDS.map((c) => c.id));
+    const parsed = raw
+      .split(",")
+      .map((s) => s.trim() as DeckCardId)
+      .filter((id) => valid.has(id));
+    return new Set(parsed);
+  }, [searchParams]);
+
+  async function runAreaLookup(rawInput: string) {
+    setLookupError(null);
+    setRateLimitedNotice("none");
+    const check = sanitizeAreaInput(rawInput);
+
+    if (check.piiDetected) {
+      setPiiStrippedNotice(
+        `${t.setup.areaPiiStripped} (${check.sanitized || "—"})`,
+      );
+      setQuery(check.sanitized);
+    } else {
+      setPiiStrippedNotice(null);
+    }
+
+    if (!check.sanitized) {
+      setLookupError(t.setup.areaPrivacyCue);
+      return;
+    }
+
+    setLookingUp(true);
+    try {
+      const resp = await fetch("/api/area-lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: check.sanitized }),
+      });
+      if (!resp.ok) {
+        setLookupError(t.setup.areaPrivacyCue);
+        return;
+      }
+      const data = (await resp.json()) as {
+        area: AreaLookupResult;
+        rateLimited?: boolean;
+        rateLimitReason?: string;
+        piiDetected?: boolean;
+        sanitizedQuery?: string;
+      };
+      setArea(data.area);
+      setQuery(data.area.postalArea);
+      if (data.rateLimited) {
+        const isGuestCap =
+          data.rateLimitReason === "guest_daily_limit" ||
+          data.rateLimitReason === "guest_ip_limit";
+        setRateLimitedNotice(isGuestCap ? "guest" : "general");
+      }
+      if (data.piiDetected && !check.piiDetected) {
+        setPiiStrippedNotice(
+          `${t.setup.areaPiiStripped} (${data.sanitizedQuery ?? data.area.postalArea})`,
+        );
+      }
+    } catch {
+      setLookupError(t.setup.areaPrivacyCue);
+    } finally {
+      setLookingUp(false);
+    }
+  }
+
+  function handleQuickStart() {
+    setCurrentDeckIds(STARTER_DECK_IDS);
+    router.push("/play?autostart=1");
+  }
+
+  function handleStartChallenge() {
+    router.push("/play?autostart=1");
+  }
+
+  function handleApplyRecommended() {
+    setCurrentDeckIds(RECOMMENDED_DECK_IDS);
+  }
+
+  const riskBadgeClass =
+    area.heatLossRisk === "EXTREME"
+      ? "bg-red-50 text-red-700 border-red-200"
+      : area.heatLossRisk === "HIGH"
+        ? "bg-amber-50 text-amber-800 border-amber-200"
+        : "bg-[#f4f4f1] text-[#3f3f46] border-[var(--color-line)]";
+
+  const riskText =
+    area.heatLossRisk === "EXTREME"
+      ? t.setup.riskExtreme
+      : area.heatLossRisk === "HIGH"
+        ? t.setup.riskHigh
+        : t.setup.riskModerate;
+
+  return (
+    <div className="space-y-5">
+      {/* Compact Hero */}
+      <section className="rounded-2xl border border-[var(--color-line)] bg-white p-5 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1.5">
+            <h1 className="text-xl font-bold tracking-tight text-[#111827] sm:text-2xl">
+              {t.setup.heroTitle}
+            </h1>
+            <p className="text-sm text-[#52525b]">{t.setup.heroSub}</p>
+          </div>
+          <button
+            type="button"
+            id="quick-start-btn"
+            onClick={handleQuickStart}
+            className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#111827] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1f2937] active:scale-[0.99]"
+          >
+            <span>{t.setup.quickStart}</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+
+      {/* 1. Area & Local Shelters (Zero-PII) */}
+      <section className="rounded-2xl border border-[var(--color-line)] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-[#111827]">
+            <MapPin className="h-4 w-4 text-[#52525b]" aria-hidden="true" />
+            <span>{t.setup.areaHeading}</span>
+          </h2>
+          <span
+            id="area-source-badge"
+            className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+              area.sourceMode === "agentcore"
+                ? "border-teal-200 bg-teal-50 text-teal-800"
+                : "border-[var(--color-line)] bg-[#f4f4f1] text-[#52525b]"
+            }`}
+          >
+            {area.sourceMode === "agentcore"
+              ? t.setup.sourceAgentCore
+              : t.setup.sourcePreset}
+          </span>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runAreaLookup(query);
+          }}
+          className="mt-3 flex flex-col gap-2 sm:flex-row"
+        >
+          <div className="relative flex-1">
+            <label htmlFor="area-input" className="sr-only">
+              {t.setup.areaPlaceholder}
+            </label>
+            <input
+              id="area-input"
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setLookupError(null);
+              }}
+              placeholder={t.setup.areaPlaceholder}
+              className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3.5 text-sm text-[#111827] placeholder:text-[#71717a] focus:border-[#111827] focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            id="area-lookup-btn"
+            disabled={lookingUp}
+            className="flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#111827] bg-white px-4 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#111827] hover:text-white disabled:opacity-60"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {lookingUp ? t.setup.areaLookingUp : t.setup.areaLookupBtn}
+            </span>
+          </button>
+        </form>
+
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {PRESET_QUICK_LIST.map((preset) => (
+              <button
+                key={preset.code}
+                type="button"
+                onClick={() => {
+                  setQuery(preset.code);
+                  void runAreaLookup(preset.code);
+                }}
+                className={`min-h-9 rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors ${
+                  area.queryKey === preset.code
+                    ? "border-[#111827] bg-[#111827] text-white"
+                    : "border-[var(--color-line)] bg-[#fafaf8] text-[#3f3f46] hover:bg-[#efeee9]"
+                }`}
+              >
+                {preset.code} · {preset.label[lang]}
+              </button>
+            ))}
+          </div>
+          <span className="inline-flex items-center gap-1 text-[11px] text-[#52525b]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#0f766e]" aria-hidden="true" />
+            <span>{t.setup.areaPrivacyCue}</span>
+          </span>
+        </div>
+
+        {(liveSanitize.piiDetected || piiStrippedNotice) && (
+          <div
+            id="pii-guard-notice"
+            role="status"
+            className="mt-2.5 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <span>
+              {piiStrippedNotice ??
+                `${t.setup.areaPiiStripped}: ${liveSanitize.sanitized || "—"}`}
+            </span>
+          </div>
+        )}
+
+        {rateLimitedNotice !== "none" && (
+          <p className="mt-2 text-xs font-medium text-amber-800">
+            {rateLimitedNotice === "guest"
+              ? t.setup.areaGuestRateLimited
+              : t.setup.areaRateLimited}
+          </p>
+        )}
+        {lookupError && (
+          <p className="mt-2 text-xs font-medium text-red-700">{lookupError}</p>
+        )}
+
+        {/* Compact Area Summary Grid */}
+        <div
+          id="area-summary"
+          className="mt-3.5 grid gap-2 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 sm:grid-cols-3"
+        >
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium text-[#52525b]">
+              {t.setup.shelterLabel}
+            </div>
+            <div className="truncate text-sm font-semibold text-[#111827]">
+              {area.meetingShelter[lang]}
+            </div>
+            <div className="font-mono text-[11px] text-[#52525b] tabular-nums">
+              ~{area.walkMinutes} {t.setup.walkMinLabel}
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium text-[#52525b]">
+              {t.setup.waterLabel}
+            </div>
+            <div className="flex items-center gap-1 truncate text-sm font-semibold text-[#111827]">
+              <Droplets className="h-3.5 w-3.5 shrink-0 text-[#52525b]" aria-hidden="true" />
+              <span className="truncate">{area.waterStation[lang]}</span>
+            </div>
+            <div className="text-[11px] text-[#52525b]">{area.areaLabel[lang]}</div>
+          </div>
+
+          <div className="flex flex-col justify-between gap-1">
+            <div className="flex items-center justify-between text-[11px] font-medium text-[#52525b]">
+              <span>{t.setup.winterLowLabel}</span>
+              <span>{t.setup.heatLossLabel}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1 font-mono text-base font-bold text-[#111827] tabular-nums">
+                <ThermometerSnowflake className="h-4 w-4 text-[#52525b]" aria-hidden="true" />
+                {area.winterLowC}°C
+              </span>
+              <span
+                className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold ${riskBadgeClass}`}
+              >
+                {riskText}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Official Citations (Collapsed by default) */}
+        <details className="mt-2.5 group">
+          <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-[#52525b] hover:text-[#111827]">
+            <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
+            <span>
+              {t.setup.sourcesToggle} ({area.citations.length})
+            </span>
+          </summary>
+          <ul className="mt-1.5 space-y-1 pl-5">
+            {area.citations.map((cite) => (
+              <li key={cite.url}>
+                <a
+                  href={cite.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
+                >
+                  <span>{cite.title}</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      </section>
+
+      {/* 2. Household Profile (Fixed MVP) */}
+      <section className="rounded-2xl border border-[var(--color-line)] bg-white px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-[#111827]">
+            <Users className="h-4 w-4 text-[#52525b]" aria-hidden="true" />
+            <span>{t.setup.profileHeading}</span>
+          </h2>
+          <span className="rounded-md bg-[#f4f4f1] px-2 py-0.5 font-mono text-[11px] font-medium text-[#52525b]">
+            {t.setup.profileFixedBadge}
+          </span>
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {[
+            { icon: Home, text: t.setup.profileChips.housing },
+            {
+              icon: ThermometerSnowflake,
+              text: `${t.setup.profileChips.season} ${area.winterLowC}°C`,
+            },
+            { icon: Users, text: t.setup.profileChips.adults },
+            { icon: Users, text: t.setup.profileChips.child4 },
+            { icon: Users, text: t.setup.profileChips.child1 },
+            { icon: Car, text: t.setup.profileChips.car },
+          ].map((chip) => {
+            const Icon = chip.icon;
+            return (
+              <span
+                key={chip.text}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-[#fafaf8] px-2.5 py-1.5 text-xs font-semibold text-[#111827]"
+              >
+                <Icon className="h-3.5 w-3.5 text-[#52525b]" aria-hidden="true" />
+                <span>{chip.text}</span>
+              </span>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 3. Supply & Strategy Deck */}
+      <section className="rounded-2xl border border-[var(--color-line)] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-[#111827]">
+              {t.setup.deckHeading}
+            </h2>
+            <p className="text-xs text-[#52525b]">{t.setup.deckSub}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-md bg-[#f4f4f1] px-2 py-1 font-mono text-xs font-semibold text-[#111827] tabular-nums">
+              {currentDeckIds.length} / {DECK_CARDS.length} {t.setup.cardsSelected}
+            </span>
+            <button
+              type="button"
+              id="reset-starter-btn"
+              onClick={() => setCurrentDeckIds(STARTER_DECK_IDS)}
+              className="min-h-10 rounded-lg border border-[var(--color-line)] bg-[#fafaf8] px-3 text-xs font-semibold text-[#3f3f46] hover:bg-[#efeee9]"
+            >
+              {t.setup.resetStarter}
+            </button>
+            <button
+              type="button"
+              id="apply-recommended-btn"
+              onClick={handleApplyRecommended}
+              className="min-h-10 rounded-lg border border-[#111827] bg-white px-3 text-xs font-semibold text-[#111827] hover:bg-[#111827] hover:text-white"
+            >
+              {t.setup.applyRecommended}
+            </button>
+          </div>
+        </div>
+
+        {highlightedFixes.size > 0 && (
+          <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <span>{t.setup.fixBannerTitle}</span>
+          </div>
+        )}
+
+        <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
+          {DECK_CARDS.map((card) => {
+            const Icon = CARD_ICONS[card.id];
+            const selected = currentDeckIds.includes(card.id);
+            const isFixTarget = highlightedFixes.has(card.id) && !selected;
+
+            return (
+              <button
+                key={card.id}
+                type="button"
+                id={`deck-card-${card.id}`}
+                aria-pressed={selected}
+                onClick={() => toggleDeckCard(card.id)}
+                className={`flex min-h-[68px] items-center justify-between gap-3 rounded-xl border p-3 text-left transition-all active:scale-[0.99] ${
+                  selected
+                    ? "border-[#111827] bg-[#111827] text-white"
+                    : isFixTarget
+                      ? "border-amber-400 bg-amber-50 text-[#111827]"
+                      : "border-[var(--color-line)] bg-[#fafaf8] text-[#111827] hover:bg-[#efeee9]"
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                      selected
+                        ? "bg-white/15 text-white"
+                        : isFixTarget
+                          ? "bg-amber-200/80 text-amber-900"
+                          : "bg-white text-[#52525b]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-sm font-semibold">
+                        {card.title[lang]}
+                      </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          selected
+                            ? "bg-white/20 text-white"
+                            : "bg-white text-[#52525b]"
+                        }`}
+                      >
+                        {card.quantityBadge[lang]}
+                      </span>
+                      {isFixTarget && (
+                        <span className="rounded bg-amber-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                          {t.setup.missingHighlight}
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className={`mt-0.5 truncate text-[11px] ${
+                        selected ? "text-zinc-300" : "text-[#52525b]"
+                      }`}
+                    >
+                      {card.shortEffect[lang]}
+                    </div>
+                  </div>
+                </div>
+
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
+                    selected
+                      ? "border-white bg-white text-[#111827]"
+                      : "border-[#d4d4cd] bg-white text-transparent"
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            id="start-challenge-btn"
+            onClick={handleStartChallenge}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#111827] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1f2937] active:scale-[0.99] sm:w-auto"
+          >
+            <span>{t.setup.startChallenge}</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default function SetupPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="rounded-2xl border border-[var(--color-line)] bg-white p-6 text-sm text-[#52525b]">
+          Loading Survive72…
+        </div>
+      }
+    >
+      <SetupContent />
+    </Suspense>
+  );
+}

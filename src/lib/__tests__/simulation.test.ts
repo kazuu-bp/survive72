@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { AREA_PRESETS } from "../areaPresets";
+import {
+  RECOMMENDED_DECK_IDS,
+  STARTER_DECK_IDS,
+  TURN_SCENARIOS,
+  applyTurnChoice,
+  computeShoppingGap,
+  createInitialState,
+  isChoiceAvailable,
+  runFullSimulation,
+} from "../simulation";
+import type { ChoiceId } from "../types";
+
+const chofu = AREA_PRESETS["182-0026"];
+const seattle = AREA_PRESETS["98109"];
+const sapporo = AREA_PRESETS["060-0001"];
+
+describe("Survive72 simulation engine", () => {
+  it("fails Starter Deck reliably at Hour 36 on default B choices", () => {
+    const res = runFullSimulation(STARTER_DECK_IDS, ["B", "B", "B", "B", "B", "B"], chofu);
+    expect(res.survived).toBe(false);
+    expect(res.rank).toBeNull();
+    expect(res.failedHour).toBe(36);
+    expect(res.failedGauge).toBe("sanitation");
+    expect(res.failure?.recommendedCards).toContain("portable_toilets");
+  });
+
+  it("proves Starter Deck fails before Hour 72 on EVERY reachable choice permutation", () => {
+    let survivedCount = 0;
+    let totalPaths = 0;
+
+    function dfs(state: ReturnType<typeof createInitialState>) {
+      if (state.finished) {
+        totalPaths++;
+        if (state.survived) survivedCount++;
+        return;
+      }
+      const scenario = TURN_SCENARIOS[state.turnIndex];
+      for (const choice of scenario.choices) {
+        if (!isChoiceAvailable(choice, state.deckIds)) continue;
+        dfs(applyTurnChoice(state, choice.id));
+      }
+    }
+
+    dfs(createInitialState(STARTER_DECK_IDS, chofu));
+    expect(totalPaths).toBeGreaterThan(0);
+    expect(survivedCount).toBe(0);
+  });
+
+  it("clears 72 hours at RANK S with full recommended deck on optimal choices", () => {
+    const optimal: ChoiceId[] = ["A", "A", "A", "A", "A", "A"];
+    const res = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, chofu);
+    expect(res.survived).toBe(true);
+    expect(res.rank).toBe("S");
+    expect(res.failedHour).toBeNull();
+    for (const val of Object.values(res.finalGauges)) {
+      expect(val).toBeGreaterThanOrEqual(50);
+      expect(val).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it("applies colder night modifier for sub-zero Sapporo area", () => {
+    const optimal: ChoiceId[] = ["A", "A", "A", "A", "A", "A"];
+    const chofuRes = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, chofu);
+    const sapporoRes = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, sapporo);
+    expect(sapporoRes.finalGauges.warmth).toBeLessThan(chofuRes.finalGauges.warmth);
+  });
+
+  it("applies longer walk penalty on Seattle (>= 15 min) walking choice", () => {
+    const chofuWalk = runFullSimulation(
+      RECOMMENDED_DECK_IDS,
+      ["A", "A", "A", "B", "A", "A"],
+      chofu,
+    );
+    const seattleWalk = runFullSimulation(
+      RECOMMENDED_DECK_IDS,
+      ["A", "A", "A", "B", "A", "A"],
+      seattle,
+    );
+    expect(seattleWalk.finalGauges.warmth).toBeLessThan(chofuWalk.finalGauges.warmth);
+    expect(seattleWalk.finalGauges.calm).toBeLessThan(chofuWalk.finalGauges.calm);
+  });
+
+  it("computes exact shopping gap from starter deck to winning deck", () => {
+    const gap = computeShoppingGap(STARTER_DECK_IDS, RECOMMENDED_DECK_IDS);
+    const gapIds = gap.map((c) => c.id);
+    expect(gapIds).toContain("portable_toilets");
+    expect(gapIds).toContain("cassette_stove");
+    expect(gapIds).toContain("thermal_kit");
+    expect(gapIds).toContain("kids_comfort");
+    expect(gapIds).toContain("neighbor_buddy");
+    expect(gapIds).not.toContain("water_12l");
+  });
+
+  it("is strictly deterministic for identical inputs", () => {
+    const a = runFullSimulation(RECOMMENDED_DECK_IDS, ["A", "A", "A", "A", "A", "A"], chofu);
+    const b = runFullSimulation(RECOMMENDED_DECK_IDS, ["A", "A", "A", "A", "A", "A"], chofu);
+    expect(a.finalGauges).toEqual(b.finalGauges);
+    expect(a.rank).toBe(b.rank);
+    expect(a.survived).toBe(b.survived);
+  });
+});

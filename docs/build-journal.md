@@ -1,0 +1,78 @@
+# Survive72 Build Journal
+
+Development log for the **AWS Amplify Your Ideas** competition (`#social-good`). No secrets or personal information are recorded here.
+
+---
+
+## 2026-12-29
+
+### [decision] Project Concept, Persona, and Repository Initialized
+- **What happened**: Decided to build **Survive72**, a playable 72-hour household disaster survival rehearsal game (`#social-good`) focused on a realistic mid-winter major earthquake scenario for a family with a 4-year-old and a 1-year-old living in a detached house (shelter-in-place focus). Created dedicated public MIT repository `kazuu-bp/survive72`.
+- **Decision / Rationale**: Rejected generic checklists, multi-widget family portals, and quiz games because they fail to differentiate on *Technical Innovation & Originality*. Turning real household survival constraints into a deterministic 6-turn resource simulation—where winning generates a real RLS-protected buddy-share link and printable offline card—connects gameplay directly to real-world disaster resilience.
+- **Related commit**: Initial setup (pending commit)
+
+### [architecture] Zero-PII Local Shelter Lookup via Amazon Bedrock AgentCore Web Search
+- **What happened**: Decided to enrich the survival rehearsal and emergency card with real local shelters and municipal disaster info using **Amazon Bedrock AgentCore Web Search** (5,000 free queries/month), while raising a critical privacy question: should a public hackathon app store home street addresses?
+- **Decision / Rationale**: Adopted a **3-layer Zero-PII architecture**: (1) accept only coarse postal code / municipality inputs and strip/reject street-level patterns on the client before sending anything to AWS (preventing PII even in CloudWatch Logs), (2) cache anonymized public area shelter results in Postgres with a TTL to cut latency and cost to near \$0, and (3) merge any sensitive family notes (phone numbers, street address, allergies) exclusively in-browser memory when printing the offline refrigerator card (zero bytes sent to server).
+- **Related commit**: Initial setup (pending commit)
+
+### [evidence] Installed AWS CLI v2.44.9, Node.js v24.24.0, and Official `aws-amplify` Skill (v3)
+- **What happened**: Installed AWS CLI `aws-cli/2.44.9` and Node.js `v24.24.0`, then ran `aws agent-toolkit add-skill --skill-name aws-amplify` and verified with `aws agent-toolkit list-installed-skills`.
+- **Output summary**: `Installed aws-amplify (v3) to Gemini CLI — ~/.agents/skills/.` (`~/.agents/skills/aws-amplify/SKILL.md`). Verified Docker daemon (`29.10.0`) is running locally for `aws amplifygen3 local run` and `local db lint`.
+- **Decision / Rationale**: Read official Amplify Gen 3 references (`integration-aws.md`, `integration-custom.md`, `backend-auth-grants-rls.md`, `backend-auth-policies.md`, `core-git.md`) before drafting the schema and architecture so migrations, RLS policies, and Git-connected CI/CD strictly follow Gen 3 best practices.
+
+### [architecture] Finalized Step 2 Spec: 3 Screens, 4 RLS Tables, AgentCore Web Search (`InvokeWebSearch`)
+- **What happened**: Designed `docs/spec.md` and `docs/non-functional.md` for **Survive72** (detached house, 4yo + 1yo, mid-winter earthquake, 6-turn deterministic survival engine, Zero-PII area shelter lookup, RLS buddy-share RPC, and browser-local printable refrigerator card).
+- **Key Amplify Gen 3 design choices**:
+  - Kept `public.household_plans` strictly owner-only (no `anon` grant) and exposed buddy sharing exclusively through a minimal `SECURITY DEFINER` RPC `public.get_buddy_plan(p_token uuid)` (`set search_path = ''`) returning only public shelter & buddy role columns.
+  - Selected **AgentCore Web Search API (`InvokeWebSearch`, `web-search.v1`)** — 5,000 free queries/month, Tokyo region supported, no Gateway needed — paired with Bedrock Nova Lite (`maxTokens: 1024`), Postgres 7-day area caching, and server-side rate limiting.
+  - Adopted Pattern A CI/CD: GitHub Actions for CI + Amplify Gen 3 Git integration for preview/production CD.
+
+### [decision] Finalized Pre-Implementation Spec: Concise Low-Text UI, 3-Table MVP, Bedrock Tool-Use Loop & Basic Plan Pause Notes
+- **What happened**: Separated `docs/idea.md` (English) and `docs/idea.ja.md` (Japanese), finalized MVP vs. MVP2+ scope, and updated `spec(.ja).md` and `non-functional(.ja).md` ahead of handing off implementation to a new session.
+- **Decisions / Rationale**:
+  - **Concise, low-text UI**: Explicitly required minimal on-screen copy (icons, short labels, numeric badges, 1-line cues; collapse secondary details/citations by default) to avoid text-heavy screens on mobile and during Gate 1 judging.
+  - **In-app Bedrock Converse Tool-Use loop (`maxTokens: 1024`, max 3 iterations / 4 `InvokeWebSearch` queries)** inside `app/api/area-lookup/route.ts` instead of AgentCore Runtime for MVP (avoids ARM64 container, ECR, endpoint, and vCPU/GB-hour overhead). AgentCore Harness remains an optional MVP2+ upgrade.
+  - **Lean MVP scope (3 Postgres tables + 1 RPC)**: Fixed household profile (Detached House, Mid-Winter, 2 Adults, 4yo & 1yo, Family Car: Yes); deferred both editable household composition and shared per-postal-code shelter DB caching (`area_shelter_cache`) to **MVP2+**. MVP relies on browser session state + server-side rate limiting (`api_rate_limits`) + built-in offline presets.
+  - **Amplify Basic plan pause vs sleep clarification**: Periodic Data API reads are **not** a contest rule—they are an operational safeguard (every 3–5 days, avoiding <5 min polling to protect 100 BCU-hours/month) against Basic's 7-day idle `PAUSED` state (unlike the 5-minute sleep, which auto-wakes in seconds, a 7-day pause requires `aws amplifygen3 backend resume`).
+
+### [evidence] Installed Node.js v24.24.0, AWS CLI v2.44.10, and Vendored `aws-amplify` Skill (v3) in Repository
+- **What happened**: Configured the cloud build VM with Node.js `v24.24.0` (npm `11.21.3`) via nvm (linked at `/opt/nvm/current`), installed AWS CLI `aws-cli/2.44.10` user-locally (linked at `/opt/nvm/current/bin/aws`), installed the official Amplify skill via `aws agent-toolkit add-skill --skill-name aws-amplify --agent gemini-cli --region us-east-1`, verified with `aws agent-toolkit list-installed-skills`, and copied the complete skill directory into `.agents/skills/aws-amplify/` inside the repository.
+- **Output summary**: `Installed aws-amplify (v3) to Gemini CLI — ~/.agents/skills/.` (`version: 3` confirmed in `.agents/skills/aws-amplify/SKILL.md`). Confirmed `aws amplifygen3` subcommands (`local`, `create`, `deploy`, `integration`, etc.) are available and Docker daemon (`docker ps`) is running for local backend development and DB linting.
+- **Decision / Rationale**: Vendoring `.agents/skills/aws-amplify/` alongside `.agents/skills/build-journal/` ensures reproducible skill-guided Amplify Gen 3 development across environments and sessions.
+
+### [architecture] Implemented Full Survive72 MVP (Next.js 16, 3-Table Postgres 17 RLS + RPC, Bedrock/AgentCore Area Lookup)
+- **What happened**: Built the complete MVP on branch `feat/mvp`:
+  - **Amplify Gen 3 & DB**: `amplify.jsonc` (strict JSONC, no trailing commas) and `migrations/20261229223128_create_survive72_core_tables_and_buddy_rpc.sql` creating `public.household_plans` (owner-only, zero `anon` grant), `public.simulation_runs` (owner rows + expiring `anon` guest rows), `public.api_rate_limits` (RLS enabled, zero client grants), and `public.get_buddy_plan(p_token uuid)` (`SECURITY DEFINER`, `set search_path = ''`, minimal public buddy columns only).
+  - **AI & Web Search API (`src/app/api/area-lookup/route.ts`)**: Server-side Bedrock Converse tool-use loop (`maxTokens: 1024`, capped at max 3 iterations / 4 `InvokeWebSearch` queries) calling `bedrock-agentcore` `InvokeWebSearchCommand` (`web-search.v1`) with daily hashed-IP rate limiting and fast offline preset fallback (gated on explicit AWS credentials to prevent IMDS hangs in local Docker/CI).
+  - **3-Layer Zero-PII & Bilingual UI**: Client + server sanitization (`src/lib/piiGuard.ts`), concise low-text EN (default) / JA UI across `/`, `/play`, `/plan`, `/share/[token]`, status-linked survival gauges, and `@media print` 1-page refrigerator card whose memos stay strictly in browser React state.
+  - **Onboarding & CI**: Added idempotent `scripts/setup-dev-env.sh`, `AGENTS.md`, `.github/workflows/ci.yml`, `scripts/verify-rls.mjs`, `tests/e2e/guest-flow.spec.ts`, and updated `README.md`.
+
+### [aha] Automated Tests Caught Two Real Edge Cases Before Deployment
+- **What happened**:
+  1. Unit testing `src/lib/piiGuard.ts` caught that Japanese phone number `090-1234-5678` matched the JP postal regex (`\d{3}-?\d{4}`) before `PHONE_RE` ran, leaving `090-1234` in the sanitized string. Fixed by stripping emails and phone numbers **before** extracting postal/ZIP codes.
+  2. `scripts/setup-dev-env.sh` re-downloaded AWS CLI under `set -o pipefail` because `aws amplifygen3` exits non-zero when printing its subcommand list (`Valid choices:`). Fixed by capturing output with `|| true` before grepping.
+  3. Next.js 16 ESLint (`react-hooks/set-state-in-effect`) flagged synchronous state sync in `/play` and `Survive72Provider`. Resolved by deriving `activeSim` directly and moving storage/session hydration into async callbacks.
+
+### [evidence] Local Docker RLS Lint, 2-User RLS Suite, Playwright E2E, and Amplify Adapter Build All Passed
+- **Unit & static checks**: `npm run typecheck` (0 errors), `npm run lint` (0 errors/warnings), `npm run test` (16/16 Vitest tests passed, including exhaustive DFS proving 0% Starter Deck survival across all reachable choice permutations and Full Deck Rank S).
+- **Local Amplify Gen 3 (`1.2.1`) & Postgres 17**: Applied 1 migration cleanly; `aws amplifygen3 local db lint --level info --fail-on error` exited `0` (only the intentional `no_api_grant` warning / `rls_enabled_no_policy` info on `public.api_rate_limits`); `relrowsecurity = t` on all 3 `public` tables; CORS preflight returned `access-control-allow-origin: http://localhost:3000`.
+- **Automated RLS (`npm run test:rls`)**: All 8/8 assertions passed (User A owner CRUD, User B isolation + `WRITE_CONFLICT` on spoofed `owner_id`, `anon` `42501` on `household_plans`, `get_buddy_plan` exposes zero private columns, revoke immediately hides row, `api_rate_limits` denies `anon`/`authenticated` `42501` while allowing `service_role`, `simulation_runs` guest/owner isolation). All temporary test users deleted afterwards.
+- **Playwright E2E (`npm run test:e2e`)**: 2/2 passed (12.8s) — Guest flow (EN/JA toggle → PII strip → Starter Hour 36 failure → Fix → Rank S → **0 network requests** fired while filling local printable card fields) and Auth + RLS Buddy Share/Revoke flow (private notes absent in unauthenticated context; revoked link shows unavailable). Temporary E2E test user and guest rows deleted.
+- **Production Adapter Build**: `npm run build` and `npx @aws-amplifygen3/adapter-nextjs` completed cleanly for Next.js `16.5.3`, generating `.amplify/deployment-manifest.json` (gitignored).
+
+---
+
+## 2026-12-30
+
+### [evidence] First Cloud `preview` Deployment (`ap-northeast-1`), Cloud `db lint`, and Cloud 8/8 RLS Check Passed
+- **What happened**: Deployed `feat/mvp` to AWS Amplify Gen 3 `preview` using short-lived `aws login` credentials in Tokyo (`ap-northeast-1`) with `aws amplifygen3 deploy --logs`.
+- **Output summary**:
+  - App `survive72` and its managed PostgreSQL 17 backend were provisioned (`source-upload` branch), migration `20261229223128_create_survive72_core_tables_and_buddy_rpc` applied cleanly in 23s, Next.js `16.5.3` built via `@aws-amplifygen3/adapter-nextjs` in 19s, and deployment `v6i0c6wnku` succeeded in **56s total** (`https://preview-7mot--survive72.amplify.app`, backend `/health` HTTP 200, site HTTP 200).
+  - `aws amplifygen3 db lint --env preview --level info --fail-on error` exited `0` (only the 2 intentional `public.api_rate_limits` findings: `no_api_grant` warning and `rls_enabled_no_policy` info).
+  - `npm run test:rls` against the deployed `preview` Data API passed **8/8 assertions** (`household_plans` owner isolation & `anon` `42501`, `get_buddy_plan` public-only RPC + revocation, `api_rate_limits` `42501` for clients / allowed for `service_role`, `simulation_runs` guest/owner isolation).
+
+### [aha] Cloud `verify-rls.mjs` Cleanup Hint & macOS Node 22.12+ Setup Ergonomics
+- **What happened**:
+  1. When running `scripts/verify-rls.mjs` against the deployed `preview` endpoint, the cleanup reminder printed `aws amplifygen3 local backend user delete ...`, which fails when no `amplify.local.json` exists. Updated `scripts/verify-rls.mjs` to inspect `AMPLIFY_BACKEND_URL`'s hostname and print `local backend user delete` for loopback hosts vs `backend user delete --env <AMPLIFY_ENV|preview>` for deployed endpoints.
+  2. `scripts/setup-dev-env.sh` exited early on macOS when Node `v22.22.3` was installed without `nvm`. Updated it to warn (with `fnm`/`mise`/`volta` hints) and continue on Node `>= 22.12.0` since `@aws-amplifygen3/backend-client-js` supports Node 22.12+ locally and Amplify Gen 3 cloud builds run Node 24 automatically.

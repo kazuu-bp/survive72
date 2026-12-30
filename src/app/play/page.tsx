@@ -1,0 +1,472 @@
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  Lock,
+  RotateCcw,
+  SlidersHorizontal,
+} from "lucide-react";
+import { GAUGE_ICONS } from "@/components/DeckIcon";
+import { useSurvive72 } from "@/components/Survive72Provider";
+import { getBackendClient } from "@/lib/backendClient";
+import { GAUGE_LABELS, interpolate } from "@/lib/i18n";
+import {
+  DECK_CARD_MAP,
+  GAUGE_KEYS,
+  TURN_SCENARIOS,
+  applyTurnChoice,
+  computeChoiceDelta,
+  createInitialState,
+  formatDeltaSummary,
+  getTurnScenario,
+  isChoiceAvailable,
+  stateToResult,
+} from "@/lib/simulation";
+import type { ChoiceId, GaugeKey, SimulationState } from "@/lib/types";
+
+function getGaugeVisual(value: number): {
+  bar: string;
+  text: string;
+  iconBg: string;
+  container: string;
+} {
+  if (value < 25) {
+    return {
+      bar: "bg-red-600",
+      text: "text-red-700",
+      iconBg: "bg-red-50 text-red-700",
+      container: "border-red-200 bg-red-50/40",
+    };
+  }
+  if (value < 50) {
+    return {
+      bar: "bg-amber-500",
+      text: "text-amber-800",
+      iconBg: "bg-amber-50 text-amber-800",
+      container: "border-amber-200 bg-amber-50/30",
+    };
+  }
+  return {
+    bar: "bg-[#27272a]",
+    text: "text-[#111827]",
+    iconBg: "bg-[#f4f4f1] text-[#52525b]",
+    container: "border-[var(--color-line)] bg-[#fafaf8]",
+  };
+}
+
+export default function PlayPage() {
+  const router = useRouter();
+  const {
+    lang,
+    t,
+    area,
+    currentDeckIds,
+    recordRunResult,
+    guestSessionId,
+    user,
+  } = useSurvive72();
+
+  const [sim, setSim] = useState<SimulationState>(() =>
+    createInitialState(currentDeckIds, area),
+  );
+  const [runSaved, setRunSaved] = useState(false);
+  const persistedRef = useRef(false);
+
+  // Derive fresh state if deck or area changed before Turn 1 without setState-in-effect
+  const activeSim =
+    sim.steps.length === 0 && !sim.finished
+      ? createInitialState(currentDeckIds, area)
+      : sim;
+
+  const persistRun = useCallback(
+    async (finalState: SimulationState) => {
+      if (persistedRef.current) return;
+      persistedRef.current = true;
+      const result = stateToResult(finalState);
+      recordRunResult(result);
+
+      const client = getBackendClient();
+      if (!client) return;
+
+      try {
+        if (user) {
+          const { error } = await client.from("simulation_runs").insert({
+            is_guest: false,
+            area_label: area.areaLabel.en,
+            deck_ids: finalState.deckIds,
+            survived: finalState.survived,
+            rank: finalState.rank,
+            failed_hour: finalState.failure?.failedHour ?? null,
+            failed_gauge: finalState.failure?.failedGauge ?? null,
+            final_gauges: finalState.gauges,
+          });
+          if (!error) setRunSaved(true);
+        } else {
+          const { error } = await client.from("simulation_runs").insert({
+            is_guest: true,
+            owner_id: null,
+            guest_session_id: guestSessionId,
+            area_label: area.areaLabel.en,
+            deck_ids: finalState.deckIds,
+            survived: finalState.survived,
+            rank: finalState.rank,
+            failed_hour: finalState.failure?.failedHour ?? null,
+            failed_gauge: finalState.failure?.failedGauge ?? null,
+            final_gauges: finalState.gauges,
+          });
+          if (!error) setRunSaved(true);
+        }
+      } catch {
+        // Non-blocking: local simulation always succeeds even if offline
+      }
+    },
+    [area.areaLabel.en, guestSessionId, recordRunResult, user],
+  );
+
+  function handleReset() {
+    persistedRef.current = false;
+    setRunSaved(false);
+    setSim(createInitialState(currentDeckIds, area));
+  }
+
+  function handleChoose(choiceId: ChoiceId) {
+    if (activeSim.finished) return;
+    const next = applyTurnChoice(activeSim, choiceId);
+    setSim(next);
+    if (next.finished) {
+      void persistRun(next);
+    }
+  }
+
+  const scenario = getTurnScenario(activeSim.turnIndex);
+  const turnCopy = scenario ? t.play.turn[scenario.index] : null;
+  const labels = GAUGE_LABELS[lang];
+  const interpVars = {
+    shelter: area.meetingShelter[lang],
+    water: area.waterStation[lang],
+    temp: area.winterLowC,
+    walk: area.walkMinutes,
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Top Status Strip */}
+      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--color-line)] bg-white px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            id="hour-badge"
+            className="rounded-lg bg-[#111827] px-2.5 py-1 font-mono text-xs font-bold text-white tabular-nums"
+          >
+            {t.play.hourLabel} {activeSim.hour} / 72
+          </span>
+          <span className="font-mono text-xs font-semibold text-[#52525b] tabular-nums">
+            {t.play.turnLabel} {Math.min(activeSim.turnIndex + (activeSim.finished ? 0 : 1), TURN_SCENARIOS.length)} / {TURN_SCENARIOS.length}
+          </span>
+          {scenario && (
+            <span className="rounded-md border border-[var(--color-line)] bg-[#fafaf8] px-2 py-0.5 text-xs font-semibold text-[#111827]">
+              {t.play.phase[scenario.index]} · {area.winterLowC}°C
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            id="reset-play-btn"
+            onClick={handleReset}
+            className="flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-[#fafaf8] px-3 text-xs font-semibold text-[#111827] hover:bg-[#efeee9]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.play.resetBtn}</span>
+          </button>
+          <Link
+            href="/"
+            className="flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-[#fafaf8] px-3 text-xs font-semibold text-[#111827] hover:bg-[#efeee9]"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.play.editDeckBtn}</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* 5 Survival Gauges */}
+      <section className="rounded-2xl border border-[var(--color-line)] bg-white p-4 sm:p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h1 className="text-sm font-bold text-[#111827]">
+            {t.play.gaugesHeading}
+          </h1>
+          <span className="font-mono text-[11px] text-[#52525b]">
+            {area.areaLabel[lang]}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          {GAUGE_KEYS.map((key: GaugeKey) => {
+            const val = activeSim.gauges[key];
+            const Icon = GAUGE_ICONS[key];
+            const visual = getGaugeVisual(val);
+            return (
+              <div
+                key={key}
+                data-testid={`gauge-${key}`}
+                className={`rounded-xl border p-2.5 ${visual.container}`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span
+                    className={`flex h-6 w-6 items-center justify-center rounded-md ${visual.iconBg}`}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <span
+                    className={`font-mono text-sm font-bold tabular-nums ${visual.text}`}
+                  >
+                    {val}%
+                  </span>
+                </div>
+                <div className="mt-1.5 truncate text-[11px] font-semibold text-[#3f3f46]">
+                  {labels[key]}
+                </div>
+                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-zinc-200/80">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${visual.bar}`}
+                    style={{ width: `${val}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Active Event Card OR Outcome / Diagnosis */}
+      {!activeSim.finished && scenario && turnCopy ? (
+        <section className="rounded-2xl border border-[var(--color-line)] bg-white p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#52525b]">
+              {t.play.eventHeading} · {scenario.startHour}–{scenario.endHour}h
+            </span>
+          </div>
+          <h2 className="mt-1 text-lg font-bold text-[#111827]">
+            {turnCopy.title}
+          </h2>
+          <p className="mt-1 text-sm text-[#3f3f46]">
+            {interpolate(turnCopy.prompt, interpVars)}
+          </p>
+
+          <div className="mt-4 space-y-2.5">
+            {scenario.choices.map((choice) => {
+              const available = isChoiceAvailable(choice, activeSim.deckIds);
+              const labelKey =
+                choice.id === "A"
+                  ? turnCopy.choiceA
+                  : choice.id === "B"
+                    ? turnCopy.choiceB
+                    : turnCopy.choiceC;
+              const tagText =
+                choice.id === "A"
+                  ? turnCopy.tagA
+                  : choice.id === "B"
+                    ? turnCopy.tagB
+                    : turnCopy.tagC;
+              const delta = computeChoiceDelta(choice, area);
+              const chips = formatDeltaSummary(delta, labels);
+              const reqCard = choice.requiredCard
+                ? DECK_CARD_MAP[choice.requiredCard]
+                : null;
+
+              return (
+                <button
+                  key={choice.id}
+                  type="button"
+                  id={`choice-${choice.id}`}
+                  disabled={!available}
+                  onClick={() => handleChoose(choice.id)}
+                  className={`flex min-h-[60px] w-full flex-col gap-2 rounded-xl border p-3.5 text-left transition-all sm:flex-row sm:items-center sm:justify-between ${
+                    available
+                      ? "border-[var(--color-line)] bg-[#fafaf8] hover:border-[#111827] hover:bg-white active:scale-[0.99]"
+                      : "cursor-not-allowed border-dashed border-zinc-300 bg-zinc-50/70 opacity-65"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
+                        available
+                          ? "bg-[#111827] text-white"
+                          : "bg-zinc-200 text-zinc-500"
+                      }`}
+                    >
+                      {available ? choice.id : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+                    </span>
+                    <div>
+                      <div className="text-sm font-semibold text-[#111827]">
+                        {interpolate(labelKey, interpVars)}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#52525b]">
+                        <span>{tagText}</span>
+                        {!available && reqCard && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">
+                            {t.play.requiresCard}: {reqCard.title[lang]}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1 sm:justify-end">
+                    {chips.map((chip) => {
+                      const isPos = chip.includes("+");
+                      return (
+                        <span
+                          key={chip}
+                          className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                            isPos
+                              ? "bg-teal-50 text-teal-800"
+                              : "bg-zinc-200/80 text-zinc-800"
+                          }`}
+                        >
+                          {chip}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : activeSim.failure ? (
+        <section
+          id="outcome-failure-card"
+          className="rounded-2xl border border-red-200 bg-white p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1 font-mono text-xs font-bold text-white tabular-nums">
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+              {lang === "en"
+                ? `${t.play.outcome.failedBadge} ${activeSim.failure.failedHour} · ${labels[activeSim.failure.failedGauge]}`
+                : `${activeSim.failure.failedHour}${t.play.outcome.failedBadge} · ${labels[activeSim.failure.failedGauge]}`}
+            </span>
+            {runSaved && (
+              <span className="font-mono text-[11px] text-[#52525b]">
+                {t.play.outcome.savedRunNote}
+              </span>
+            )}
+          </div>
+
+          <p className="mt-3 text-sm font-medium text-[#111827]">
+            <span className="font-bold">{t.play.outcome.rootCauseLabel}: </span>
+            {t.play.outcome.cause[activeSim.failure.failedGauge]}
+          </p>
+
+          <div className="mt-3">
+            <div className="text-xs font-semibold text-[#52525b]">
+              {t.play.outcome.recommendedLabel}
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {activeSim.failure.recommendedCards.map((id) => (
+                <span
+                  key={id}
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900"
+                >
+                  + {DECK_CARD_MAP[id].title[lang]}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              id="fix-and-retry-btn"
+              onClick={() =>
+                router.push(
+                  `/?fix=${activeSim.failure!.recommendedCards.join(",")}`,
+                )
+              }
+              className="flex min-h-12 items-center gap-2 rounded-xl bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1f2937]"
+            >
+              <span>{t.play.outcome.fixAndRetry}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="min-h-12 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-4 text-sm font-semibold text-[#111827] hover:bg-[#efeee9]"
+            >
+              {t.play.outcome.retrySame}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section
+          id="outcome-victory-card"
+          className="rounded-2xl border border-teal-200 bg-white p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-3 py-1 font-mono text-xs font-bold text-white">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {t.play.outcome.survivedBadge}
+              </span>
+              <span
+                id="victory-rank-badge"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#111827] bg-[#111827] px-3 py-1 font-mono text-xs font-bold text-white"
+              >
+                <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                {t.play.outcome.rankLabel} {activeSim.rank}
+              </span>
+            </div>
+            {runSaved && (
+              <span className="font-mono text-[11px] text-[#52525b]">
+                {t.play.outcome.savedRunNote}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Link
+              href="/plan"
+              id="open-plan-btn"
+              className="flex min-h-12 items-center gap-2 rounded-xl bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1f2937]"
+            >
+              <span>{t.play.outcome.goToPlan}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="min-h-12 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-4 text-sm font-semibold text-[#111827] hover:bg-[#efeee9]"
+            >
+              {t.play.outcome.retrySame}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Compact Turn Log */}
+      {activeSim.steps.length > 0 && (
+        <section className="rounded-2xl border border-[var(--color-line)] bg-white px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[11px] font-semibold uppercase text-[#52525b]">
+              {t.play.turnHistory}
+            </span>
+            {activeSim.steps.map((step) => (
+              <span
+                key={step.turnIndex}
+                className="rounded-md bg-[#f4f4f1] px-2 py-0.5 font-mono text-[11px] text-[#3f3f46] tabular-nums"
+              >
+                {step.hourReached}h:{step.choiceId}
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
