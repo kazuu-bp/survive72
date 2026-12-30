@@ -127,10 +127,14 @@ describe("lookupAreaWithAgent", () => {
     });
 
     expect(res.sourceMode).toBe("agentcore");
-    expect(bedrockCalls).toHaveLength(4); // 3 tool rounds + 1 final synthesis turn
-    for (const call of bedrockCalls) {
+    expect(bedrockCalls).toHaveLength(4); // 3 tool rounds + 1 tool-free synthesis turn
+    for (const [idx, call] of bedrockCalls.entries()) {
       expect(call.input.inferenceConfig?.maxTokens).toBe(1024);
-      expect(call.input.toolConfig?.tools?.length).toBeGreaterThan(0);
+      if (idx < 3) {
+        expect(call.input.toolConfig?.tools?.length).toBeGreaterThan(0);
+      } else {
+        expect(call.input.toolConfig).toBeUndefined();
+      }
     }
     expect(searchCalls).toHaveLength(3);
     expect(searchCalls[0].input.webSearchId).toBe("web-search.v1");
@@ -286,6 +290,83 @@ describe("lookupAreaWithAgent", () => {
     expect(bedrockSend).toHaveBeenCalled();
     expect(agentCoreSend).toHaveBeenCalledTimes(1);
     expect(res.sourceMode).toBe("agentcore");
+  });
+
+  it("strips thinking tags with braces and parses fenced JSON cleanly", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    let turn = 0;
+
+    const bedrockSend = vi.fn(async () => {
+      turn++;
+      if (turn === 1) {
+        return {
+          stopReason: "tool_use",
+          output: {
+            message: {
+              role: "assistant",
+              content: [
+                {
+                  toolUse: {
+                    toolUseId: "think-1",
+                    name: "web_search",
+                    input: { searchQuery: "154-0001 shelter", country: "JP" },
+                  },
+                },
+              ],
+            },
+          },
+        };
+      }
+      return {
+        stopReason: "end_turn",
+        output: {
+          message: {
+            role: "assistant",
+            content: [
+              {
+                text:
+                  "<thinking>considering {brace} and choosing Setagaya shelter</thinking>\n" +
+                  "```json\n" +
+                  JSON.stringify({
+                    areaLabelEn: "Setagaya, Tokyo",
+                    areaLabelJa: "東京都世田谷区",
+                    meetingShelterEn: "Setagaya Elem. School",
+                    meetingShelterJa: "世田谷小学校",
+                    waterStationEn: "Setagaya Water Point",
+                    waterStationJa: "世田谷給水拠点",
+                    winterLowC: 2,
+                    walkMinutes: 10,
+                    citationUrls: ["https://www.city.setagaya.lg.jp/bousai"],
+                  }) +
+                  "\n```",
+              },
+            ],
+          },
+        },
+      };
+    });
+
+    const agentCoreSend = vi.fn(async () => ({
+      results: [
+        {
+          title: "Setagaya Bousai",
+          url: "https://www.city.setagaya.lg.jp/bousai",
+          text: "Official shelter data.",
+        },
+      ],
+    }));
+
+    const res = await lookupAreaWithAgent("154-0001", "JP", {
+      bedrock: { send: bedrockSend },
+      agentCore: { send: agentCoreSend },
+      forceLive: true,
+    });
+
+    expect(res.sourceMode).toBe("agentcore");
+    expect(res.areaLabel.ja).toBe("東京都世田谷区");
+    expect(res.citations).toEqual([
+      { title: "Setagaya Bousai", url: "https://www.city.setagaya.lg.jp/bousai" },
+    ]);
   });
 
   it("falls back cleanly to preset when Bedrock throws AccessDeniedException", async () => {

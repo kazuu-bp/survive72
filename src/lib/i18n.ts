@@ -38,6 +38,7 @@ export interface Dictionary {
     areaPrivacyCue: string;
     areaPiiStripped: string;
     areaRateLimited: string;
+    areaGuestRateLimited: string;
     sourcePreset: string;
     sourceAgentCore: string;
     shelterLabel: string;
@@ -217,6 +218,8 @@ export const DICT: Record<Locale, Dictionary> = {
       areaPrivacyCue: "Postal code or city only — street numbers stripped locally",
       areaPiiStripped: "Street/unit details stripped before lookup",
       areaRateLimited: "Live quota reached — showing offline preset",
+      areaGuestRateLimited:
+        "Guest daily AI limit reached (30/day) — sign in or use offline preset",
       sourcePreset: "Offline Preset",
       sourceAgentCore: "AgentCore Live",
       shelterLabel: "Shelter",
@@ -456,6 +459,8 @@ export const DICT: Record<Locale, Dictionary> = {
       areaPrivacyCue: "郵便番号・市区町村のみ（番地は送信前に自動除去）",
       areaPiiStripped: "番地・建物番号を送信前に自動除去しました",
       areaRateLimited: "上限到達のためオフラインプリセットを表示",
+      areaGuestRateLimited:
+        "未ログインのAI利用上限（1日30回）に到達 — ログインまたはオフライン標準で続行",
       sourcePreset: "オフライン標準",
       sourceAgentCore: "AgentCore 実検索",
       shelterLabel: "避難所",

@@ -139,7 +139,7 @@ All migrations live in `migrations/`, explicitly enable RLS, grant only required
 ## 5. Zero-PII Guard & `/api/area-lookup` Flow
 1. **Client-side Guard (`src/lib/piiGuard.ts`)**: Detects street numbers / building numbers / apartment unit patterns (JP & US formats like `1-2-3`, `3丁目5番`, `123 Main St`, `Apt 4B`), blocks or strips to coarse postal code / municipality, and displays a concise privacy cue.
 2. **Server-side Guard (`app/api/area-lookup/route.ts`)**: Re-validates & strips PII before any logging or external call (defense in depth).
-3. **Rate Limit**: Enforces daily cap per hashed IP (e.g., 10 live lookups/day/IP, 100/day global) in `api_rate_limits`.
+3. **Rate Limit**: Enforces daily caps in `api_rate_limits` (unauthenticated guest total 30/day via `guest:all`, per hashed guest IP 10/day via `guest:ip:<hash>`, authenticated user 30/day via hashed `user:<hash>`, overall 100/day via `global:all`). Session state is verified server-side via `createServerAuth`.
 4. **In-App Bedrock Tool-Use Loop + AgentCore Web Search**:
    - Runs a lightweight **Amazon Bedrock Converse API** tool-use loop (`amazon.nova-lite` inference profile, explicit `maxTokens: 1024`, capped at **max 3 iterations / up to 4 queries**) inside the Next.js server route—**no AgentCore Runtime needed**.
    - Exposes `bedrock-agentcore` **`InvokeWebSearch`** (`web-search.v1`, 5,000 free queries/month) as a tool so Nova Lite can refine keywords across postal code → municipality, designated evacuation shelters, emergency water stations, and January low temperatures.

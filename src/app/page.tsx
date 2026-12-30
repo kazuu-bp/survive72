@@ -44,7 +44,9 @@ function SetupContent() {
   const [query, setQuery] = useState(area.postalArea);
   const [lookingUp, setLookingUp] = useState(false);
   const [piiStrippedNotice, setPiiStrippedNotice] = useState<string | null>(null);
-  const [rateLimitedNotice, setRateLimitedNotice] = useState(false);
+  const [rateLimitedNotice, setRateLimitedNotice] = useState<
+    "none" | "guest" | "general"
+  >("none");
   const [lookupError, setLookupError] = useState<string | null>(null);
 
   const liveSanitize = useMemo(() => sanitizeAreaInput(query), [query]);
@@ -61,7 +63,7 @@ function SetupContent() {
 
   async function runAreaLookup(rawInput: string) {
     setLookupError(null);
-    setRateLimitedNotice(false);
+    setRateLimitedNotice("none");
     const check = sanitizeAreaInput(rawInput);
 
     if (check.piiDetected) {
@@ -92,12 +94,18 @@ function SetupContent() {
       const data = (await resp.json()) as {
         area: AreaLookupResult;
         rateLimited?: boolean;
+        rateLimitReason?: string;
         piiDetected?: boolean;
         sanitizedQuery?: string;
       };
       setArea(data.area);
       setQuery(data.area.postalArea);
-      if (data.rateLimited) setRateLimitedNotice(true);
+      if (data.rateLimited) {
+        const isGuestCap =
+          data.rateLimitReason === "guest_daily_limit" ||
+          data.rateLimitReason === "guest_ip_limit";
+        setRateLimitedNotice(isGuestCap ? "guest" : "general");
+      }
       if (data.piiDetected && !check.piiDetected) {
         setPiiStrippedNotice(
           `${t.setup.areaPiiStripped} (${data.sanitizedQuery ?? data.area.postalArea})`,
@@ -257,9 +265,11 @@ function SetupContent() {
           </div>
         )}
 
-        {rateLimitedNotice && (
+        {rateLimitedNotice !== "none" && (
           <p className="mt-2 text-xs font-medium text-amber-800">
-            {t.setup.areaRateLimited}
+            {rateLimitedNotice === "guest"
+              ? t.setup.areaGuestRateLimited
+              : t.setup.areaRateLimited}
           </p>
         )}
         {lookupError && (

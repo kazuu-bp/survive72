@@ -132,7 +132,7 @@ UI は **英語（グローバル審査員向けデフォルト）と日本語�
 ## 5. Zero-PII ガード & `/api/area-lookup` 処理フロー
 1. **クライアント側ガード（`src/lib/piiGuard.ts`）**: 番地・号・建物番号パターン（`1-2-3`、`3丁目5番`、`123 Main St`、`Apt 4B` 等）を検知して警告・自動ストリップし、郵便番号または市区町村レベルのみ送信。
 2. **サーバー側ガード（`app/api/area-lookup/route.ts`）**: サーバー側でも同様に検証・正規化（多層防御、CloudWatch Logs 等への PII 混入を防止）。
-3. **レート制限**: `api_rate_limits` で 1日・ハッシュ化 IP あたりの上限（例：10回/日/IP、全体 100回/日）を強制。
+3. **レート制限**: `api_rate_limits` で日次上限を強制（未ログイン全体 30回/日：`guest:all`、未ログイン1 IPあたり 10回/日：`guest:ip:<hash>`、ログイン済みユーザー 30回/日/ユーザー：`user:<hash>`、全体 100回/日：`global:all`）。認証状態はサーバー側（`createServerAuth`）で検証。
 4. **アプリ内 Bedrock Tool-Use ループ + AgentCore Web Search**:
    - Next.js のサーバールート内で軽量な **Amazon Bedrock Converse API** Tool-Use ループ（Amazon Nova Lite、`maxTokens: 1024` 明示、**最大 3 反復／最大 4 クエリ上限**）を実行。**AgentCore Runtime は不要**。
    - ツールとして `bedrock-agentcore` の **`InvokeWebSearch`**（`web-search.v1`、月 5,000 クエリ無料）を呼び出し、郵便番号→自治体名、指定避難所、給水拠点、1月最低気温目安へとキーワードを自律調整しながら収集。

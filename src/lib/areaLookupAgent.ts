@@ -90,11 +90,14 @@ interface StructuredAreaResponse {
 }
 
 function extractJsonObject(text: string): StructuredAreaResponse | null {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
+  const withoutThinking = text.replace(/<thinking>[\s\S]*?<\/thinking>/gi, "").trim();
+  const fencedMatch = withoutThinking.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fencedMatch ? fencedMatch[1].trim() : withoutThinking;
+  const start = candidate.indexOf("{");
+  const end = candidate.lastIndexOf("}");
   if (start === -1 || end <= start) return null;
   try {
-    return JSON.parse(text.slice(start, end + 1)) as StructuredAreaResponse;
+    return JSON.parse(candidate.slice(start, end + 1)) as StructuredAreaResponse;
   } catch {
     return null;
   }
@@ -152,6 +155,7 @@ export async function lookupAreaWithAgent(
     });
 
   const citationMap = new Map<string, CitationLink>();
+  const collectedEvidence: Array<{ title: string; url: string; snippet: string }> = [];
   let searchCallCount = 0;
 
   const messages: Message[] = [
@@ -161,7 +165,7 @@ export async function lookupAreaWithAgent(
         {
           text:
             `Find official disaster-preparedness information for coarse area "${sanitizedArea}" ` +
-            `(country hint: ${countryHint}). Use web_search to identify: ` +
+            `(country hint: ${countryHint}). Use at most 2-3 focused web_search calls (parallel calls allowed) to identify: ` +
             `1) municipality name, 2) one designated public evacuation shelter, ` +
             `3) one emergency water station, and 4) typical January nighttime low temperature (°C). ` +
             `Never include street addresses or personal info. ` +
@@ -173,14 +177,13 @@ export async function lookupAreaWithAgent(
     },
   ];
 
-  let phase: "converse" | "web_search" = "converse";
+  let phase: "converse" | "web_search" | "synthesize" = "converse";
   let lastStopReason = "none";
 
   try {
     let finalText = "";
-    const maxConverseTurns = MAX_TOOL_ROUNDS + 1;
 
-    for (let iter = 0; iter < maxConverseTurns; iter++) {
+    for (let iter = 0; iter < MAX_TOOL_ROUNDS; iter++) {
       phase = "converse";
       const response = await bedrock.send(
         new ConverseCommand({
@@ -195,8 +198,6 @@ export async function lookupAreaWithAgent(
             maxTokens: MAX_OUTPUT_TOKENS,
             temperature: 0.1,
           },
-          // Keep toolConfig attached on every turn because Bedrock Converse requires it
-          // whenever toolUse / toolResult blocks appear in conversation history.
           toolConfig: {
             tools: [WEB_SEARCH_TOOL],
           },
@@ -210,16 +211,6 @@ export async function lookupAreaWithAgent(
       messages.push(assistantMessage);
 
       if (response.stopReason !== "tool_use") {
-        finalText =
-          assistantMessage.content
-            ?.map((block) => block.text ?? "")
-            .join("\n") ?? "";
-        break;
-      }
-
-      const isFinalSynthesisTurn = iter === MAX_TOOL_ROUNDS;
-      if (isFinalSynthesisTurn) {
-        // Hard stop: never invoke web_search on the extra synthesis turn.
         finalText =
           assistantMessage.content
             ?.map((block) => block.text ?? "")
@@ -280,12 +271,15 @@ export async function lookupAreaWithAgent(
         const compactResults = (searchResp.results ?? []).map((item) => {
           const url = typeof item.url === "string" ? item.url : "";
           const title = sanitizeShortText(item.title, url || "Official Source", 120);
-          if (url && /^https?:\/\//i.test(url) && !citationMap.has(url)) {
-            citationMap.set(url, { title, url });
-          }
           // Pass only a short transient snippet to Nova Lite; raw extracts are never stored or returned.
           const snippet =
             typeof item.text === "string" ? item.text.slice(0, 380) : "";
+          if (url && /^https?:\/\//i.test(url) && !citationMap.has(url)) {
+            citationMap.set(url, { title, url });
+            if (collectedEvidence.length < 12) {
+              collectedEvidence.push({ title, url, snippet });
+            }
+          }
           return { title, url, snippet };
         });
 
@@ -310,9 +304,55 @@ export async function lookupAreaWithAgent(
         role: "user",
         content: toolResultBlocks,
       });
+
+      if (searchCallCount >= MAX_SEARCH_CALLS) {
+        break;
+      }
     }
 
-    const parsed = extractJsonObject(finalText);
+    let parsed = extractJsonObject(finalText);
+    if (!parsed && citationMap.size > 0) {
+      // Run a fresh tool-free synthesis turn so Nova Lite cannot emit another tool_use.
+      phase = "synthesize";
+      const synthResponse = await bedrock.send(
+        new ConverseCommand({
+          modelId,
+          system: [
+            {
+              text: "You output ONLY a single valid JSON object grounded strictly in the provided evidence. Do not output thinking tags, markdown commentary, or extra prose.",
+            },
+          ],
+          messages: [
+            {
+              role: "user",
+              content: [
+                {
+                  text:
+                    `Synthesize disaster-preparedness data for coarse area "${sanitizedArea}" (country hint: ${countryHint}) ` +
+                    `using ONLY the evidence JSON below. Never include street addresses or personal info. ` +
+                    `Return ONLY a JSON object with keys: ` +
+                    `areaLabelEn, areaLabelJa, meetingShelterEn, meetingShelterJa, ` +
+                    `waterStationEn, waterStationJa, winterLowC (number), walkMinutes (integer 5-35), ` +
+                    `citationUrls (string[] chosen ONLY from url values present in the evidence).\n\n` +
+                    `Evidence:\n${JSON.stringify(collectedEvidence)}`,
+                },
+              ],
+            },
+          ],
+          inferenceConfig: {
+            maxTokens: MAX_OUTPUT_TOKENS,
+            temperature: 0,
+          },
+        }),
+      );
+      lastStopReason = synthResponse.stopReason ?? "none";
+      finalText =
+        synthResponse.output?.message?.content
+          ?.map((block) => block.text ?? "")
+          .join("\n") ?? "";
+      parsed = extractJsonObject(finalText);
+    }
+
     if (!parsed || citationMap.size === 0) {
       console.warn("[area-lookup] preset fallback:", {
         reason: !parsed ? "missing_json" : "zero_citations",
