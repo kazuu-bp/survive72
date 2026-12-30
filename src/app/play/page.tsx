@@ -231,8 +231,16 @@ export default function PlayPage() {
     completeTransition(transition);
   }
 
-  const scenario = getTurnScenario(activeSim.turnIndex);
-  const turnCopy = scenario ? t.play.turn[scenario.index] : null;
+  const scenario = getTurnScenario(activeSim.turnIndex, activeSim.location);
+  const turnCopy = scenario
+    ? activeSim.location === "shelter" && t.play.shelterTurn[scenario.index]
+      ? t.play.shelterTurn[scenario.index]
+      : t.play.turn[scenario.index]
+    : null;
+  const locationLabel =
+    activeSim.location === "shelter"
+      ? t.play.locationShelter
+      : t.play.locationHome;
   const labels = GAUGE_LABELS[lang];
   const interpVars = {
     shelter: area.meetingShelter[lang],
@@ -475,6 +483,17 @@ export default function PlayPage() {
                 {activeScenario.shortLabel[lang]}
               </span>
               <span aria-hidden="true">·</span>
+              <span
+                id="play-location-badge"
+                className={`rounded px-1.5 py-0.5 font-semibold ${
+                  activeSim.location === "shelter"
+                    ? "bg-amber-400 text-[#111827]"
+                    : "bg-white/15 text-white"
+                }`}
+              >
+                {locationLabel}
+              </span>
+              <span aria-hidden="true">·</span>
               <span>
                 {t.play.scenarioTargetPrefix}:{" "}
                 {activeScenario.selfSufficiencyBadge[lang]}
@@ -501,12 +520,13 @@ export default function PlayPage() {
         </div>
       </section>
 
-      {/* Single Shared 5 Survival Gauges (animates on choice select/hover) */}
+      {/* Single Shared 5 Survival Gauges (animates on choice select/hover & drains during beats) */}
       <SurvivalGauges
         heading={t.play.gaugesHeading}
         gauges={displayGauges}
         labels={labels}
         preview={activePreview}
+        transitionTarget={transition ? transition.nextState.gauges : null}
         previewBadgeText={previewBadgeText}
         previewLossLegend={t.play.gaugeLossLegend}
         previewGainLegend={t.play.gaugeGainLegend}
@@ -612,12 +632,12 @@ export default function PlayPage() {
         </section>
       ) : !activeSim.finished && scenario && turnCopy ? (
         <section
-          key={activeSim.turnIndex}
+          key={`${activeSim.turnIndex}-${activeSim.location}`}
           className="play-turn-enter rounded-2xl border-2 border-[#111827] bg-white p-4 shadow-sm sm:p-5"
         >
           <div className="font-mono text-[11px] font-semibold text-[#52525b] tabular-nums">
             {scenario.startHour}–{scenario.endHour}h ·{" "}
-            {t.play.phase[scenario.index]}
+            {t.play.phase[scenario.index]} · {locationLabel}
           </div>
           <h2 className="mt-1 text-lg font-bold text-[#111827]">
             {turnCopy.title}
@@ -645,9 +665,14 @@ export default function PlayPage() {
                 ? DECK_CARD_MAP[choice.requiredCard]
                 : null;
               const willFail = Boolean(available && preview?.willFail);
+              const changesLocation = Boolean(
+                choice.nextLocation &&
+                  choice.nextLocation !== activeSim.location,
+              );
               const showStatusRow =
                 (!available && Boolean(reqCard)) ||
-                (willFail && Boolean(preview?.primaryFailedGauge));
+                (willFail && Boolean(preview?.primaryFailedGauge)) ||
+                changesLocation;
 
               const cardClass = !available
                 ? isSelected
@@ -725,6 +750,19 @@ export default function PlayPage() {
                           {!available && reqCard && (
                             <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">
                               {t.play.requiresCard}: {reqCard.title[lang]}
+                            </span>
+                          )}
+                          {changesLocation && choice.nextLocation && (
+                            <span
+                              className={`rounded px-1.5 py-0.5 font-semibold ${
+                                choice.nextLocation === "shelter"
+                                  ? "bg-amber-100 text-amber-900"
+                                  : "bg-teal-100 text-teal-900"
+                              }`}
+                            >
+                              {choice.nextLocation === "shelter"
+                                ? t.play.movesToShelterTag
+                                : t.play.returnsHomeTag}
                             </span>
                           )}
                           {willFail && preview?.primaryFailedGauge && (

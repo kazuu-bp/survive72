@@ -11,6 +11,7 @@ import type {
   FailureDiagnosis,
   GaugeKey,
   Gauges,
+  ShelterLocation,
   SimulationResult,
   SimulationState,
   SimulationStepLog,
@@ -202,6 +203,7 @@ export const TURN_SCENARIOS: TurnScenario[] = [
         labelKey: "play.turn.1.choiceC",
         delta: { warmth: -18, calm: -18, power: -4 },
         longWalkPenalty: { warmth: -6, calm: -4 },
+        nextLocation: "shelter",
         summaryTagKey: "play.turn.1.tagC",
       },
     ],
@@ -233,6 +235,7 @@ export const TURN_SCENARIOS: TurnScenario[] = [
         labelKey: "play.turn.2.choiceC",
         delta: { sanitation: -14, warmth: -18, calm: -16 },
         longWalkPenalty: { warmth: -6, calm: -6 },
+        nextLocation: "shelter",
         summaryTagKey: "play.turn.2.tagC",
       },
     ],
@@ -325,11 +328,139 @@ export const TURN_SCENARIOS: TurnScenario[] = [
         labelKey: "play.turn.5.choiceC",
         delta: { warmth: -14, calm: -16, sanitation: -8 },
         longWalkPenalty: { warmth: -6, calm: -4 },
+        nextLocation: "shelter",
         summaryTagKey: "play.turn.5.tagC",
       },
     ],
   },
 ];
+
+export const SHELTER_TURN_SCENARIOS: Partial<Record<number, TurnScenario>> = {
+  2: {
+    index: 2,
+    startHour: 24,
+    endHour: 36,
+    isNight: false,
+    phaseKey: "play.phase.2",
+    titleKey: "play.shelterTurn.2.title",
+    promptKey: "play.shelterTurn.2.prompt",
+    choices: [
+      {
+        id: "A",
+        requiredCard: "portable_toilets",
+        labelKey: "play.shelterTurn.2.choiceA",
+        delta: { sanitation: 6, calm: 2 },
+        summaryTagKey: "play.shelterTurn.2.tagA",
+      },
+      {
+        id: "B",
+        labelKey: "play.shelterTurn.2.choiceB",
+        delta: { sanitation: -24, calm: -16, warmth: -4 },
+        summaryTagKey: "play.shelterTurn.2.tagB",
+      },
+      {
+        id: "C",
+        labelKey: "play.shelterTurn.2.choiceC",
+        delta: { sanitation: -14, warmth: -16, calm: -14 },
+        longWalkPenalty: { warmth: -6, calm: -6 },
+        nextLocation: "home",
+        summaryTagKey: "play.shelterTurn.2.tagC",
+      },
+    ],
+  },
+  3: {
+    index: 3,
+    startHour: 36,
+    endHour: 48,
+    isNight: false,
+    phaseKey: "play.phase.3",
+    titleKey: "play.shelterTurn.3.title",
+    promptKey: "play.shelterTurn.3.prompt",
+    choices: [
+      {
+        id: "A",
+        requiredCard: "neighbor_buddy",
+        labelKey: "play.shelterTurn.3.choiceA",
+        delta: { water: 10, sanitation: 6, calm: 4 },
+        summaryTagKey: "play.shelterTurn.3.tagA",
+      },
+      {
+        id: "B",
+        labelKey: "play.shelterTurn.3.choiceB",
+        delta: { water: 2, warmth: -12, calm: -20 },
+        summaryTagKey: "play.shelterTurn.3.tagB",
+      },
+      {
+        id: "C",
+        labelKey: "play.shelterTurn.3.choiceC",
+        delta: { water: -20, calm: -10 },
+        summaryTagKey: "play.shelterTurn.3.tagC",
+      },
+    ],
+  },
+  4: {
+    index: 4,
+    startHour: 48,
+    endHour: 60,
+    isNight: true,
+    phaseKey: "play.phase.4",
+    titleKey: "play.shelterTurn.4.title",
+    promptKey: "play.shelterTurn.4.prompt",
+    choices: [
+      {
+        id: "A",
+        requiredCard: "thermal_kit",
+        labelKey: "play.shelterTurn.4.choiceA",
+        delta: { power: 12, warmth: 4, calm: 0 },
+        summaryTagKey: "play.shelterTurn.4.tagA",
+      },
+      {
+        id: "B",
+        labelKey: "play.shelterTurn.4.choiceB",
+        delta: { power: 6, warmth: -8, calm: -16 },
+        summaryTagKey: "play.shelterTurn.4.tagB",
+      },
+      {
+        id: "C",
+        labelKey: "play.shelterTurn.4.choiceC",
+        delta: { power: -14, warmth: -16, calm: -14 },
+        summaryTagKey: "play.shelterTurn.4.tagC",
+      },
+    ],
+  },
+  5: {
+    index: 5,
+    startHour: 60,
+    endHour: 72,
+    isNight: false,
+    phaseKey: "play.phase.5",
+    titleKey: "play.shelterTurn.5.title",
+    promptKey: "play.shelterTurn.5.prompt",
+    choices: [
+      {
+        id: "A",
+        requiredCard: "kids_comfort",
+        labelKey: "play.shelterTurn.5.choiceA",
+        delta: { calm: 10, warmth: 2, water: 2 },
+        summaryTagKey: "play.shelterTurn.5.tagA",
+      },
+      {
+        id: "B",
+        labelKey: "play.shelterTurn.5.choiceB",
+        delta: { calm: -18, water: -6, sanitation: -6 },
+        summaryTagKey: "play.shelterTurn.5.tagB",
+      },
+      {
+        id: "C",
+        labelKey: "play.shelterTurn.5.choiceC",
+        delta: { warmth: -10, calm: -12, sanitation: -4 },
+        longWalkPenalty: { warmth: -6, calm: -4 },
+        nextLocation: "home",
+        summaryTagKey: "play.shelterTurn.5.tagC",
+      },
+    ],
+  },
+};
 
 function clampGauge(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
@@ -419,6 +550,7 @@ export function createInitialState(
     deckIds: normalizeDeckIds(deckIds),
     area,
     scenarioId: getEffectiveScenarioId(area, scenarioId),
+    location: "home",
     turnIndex: 0,
     hour: 0,
     gauges: {
@@ -436,7 +568,14 @@ export function createInitialState(
   };
 }
 
-export function getTurnScenario(turnIndex: number): TurnScenario | null {
+export function getTurnScenario(
+  turnIndex: number,
+  location: ShelterLocation = "home",
+): TurnScenario | null {
+  if (location === "shelter") {
+    const shelterScenario = SHELTER_TURN_SCENARIOS[turnIndex];
+    if (shelterScenario) return shelterScenario;
+  }
   return TURN_SCENARIOS[turnIndex] ?? null;
 }
 
@@ -490,7 +629,7 @@ export function previewTurnChoice(
   choiceId: ChoiceId,
 ): TurnChoicePreview | null {
   if (state.finished) return null;
-  const scenario = TURN_SCENARIOS[state.turnIndex];
+  const scenario = getTurnScenario(state.turnIndex, state.location);
   if (!scenario) return null;
 
   const choice = scenario.choices.find((c) => c.id === choiceId);
@@ -545,7 +684,7 @@ export function applyTurnChoice(
   choiceId: ChoiceId,
 ): SimulationState {
   if (state.finished) return state;
-  const scenario = TURN_SCENARIOS[state.turnIndex];
+  const scenario = getTurnScenario(state.turnIndex, state.location);
   if (!scenario) return state;
 
   const choice = scenario.choices.find((c) => c.id === choiceId);
@@ -565,6 +704,7 @@ export function applyTurnChoice(
     state.scenarioId,
   );
   const choiceDelta = computeChoiceDelta(choice, state.area);
+  const nextLocation: ShelterLocation = choice.nextLocation ?? state.location;
 
   const rawAfter = {} as Record<GaugeKey, number>;
   const clampedAfter = {} as Gauges;
@@ -580,6 +720,7 @@ export function applyTurnChoice(
     hourReached: scenario.endHour,
     choiceId,
     choiceLabelKey: choice.labelKey,
+    location: nextLocation,
     baseDrain,
     choiceDelta,
     gaugesAfter: clampedAfter,
@@ -596,6 +737,7 @@ export function applyTurnChoice(
     };
     return {
       ...state,
+      location: nextLocation,
       turnIndex: state.turnIndex + 1,
       hour: scenario.endHour,
       gauges: clampedAfter,
@@ -612,6 +754,7 @@ export function applyTurnChoice(
 
   return {
     ...state,
+    location: nextLocation,
     turnIndex: nextTurnIndex,
     hour: scenario.endHour,
     gauges: clampedAfter,
@@ -628,6 +771,7 @@ export function stateToResult(state: SimulationState): SimulationResult {
     deckIds: [...state.deckIds],
     areaLabel: state.area.areaLabel.en,
     scenarioId: state.scenarioId,
+    finalLocation: state.location,
     survived: state.survived,
     rank: state.rank,
     failedHour: state.failure?.failedHour ?? null,

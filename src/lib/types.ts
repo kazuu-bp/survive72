@@ -94,6 +94,8 @@ export interface AreaLookupResult {
 
 export type ChoiceId = "A" | "B" | "C";
 
+export type ShelterLocation = "home" | "shelter";
+
 export interface TurnChoiceDefinition {
   id: ChoiceId;
   requiredCard?: DeckCardId;
@@ -106,6 +108,8 @@ export interface TurnChoiceDefinition {
     card: DeckCardId;
     extraDelta: Partial<Gauges>;
   };
+  /** Optional location transition applied after choosing this action. */
+  nextLocation?: ShelterLocation;
   summaryTagKey: string;
 }
 
@@ -125,6 +129,7 @@ export interface SimulationStepLog {
   hourReached: number;
   choiceId: ChoiceId;
   choiceLabelKey: string;
+  location: ShelterLocation;
   baseDrain: Partial<Gauges>;
   choiceDelta: Partial<Gauges>;
   gaugesAfter: Gauges;
@@ -156,6 +161,7 @@ export interface SimulationState {
   deckIds: DeckCardId[];
   area: AreaLookupResult;
   scenarioId: DisasterScenarioId;
+  location: ShelterLocation;
   turnIndex: number;
   hour: number;
   gauges: Gauges;
@@ -170,6 +176,7 @@ export interface SimulationResult {
   deckIds: DeckCardId[];
   areaLabel: string;
   scenarioId: DisasterScenarioId;
+  finalLocation: ShelterLocation;
   survived: boolean;
   rank: SurvivalRank | null;
   failedHour: number | null;

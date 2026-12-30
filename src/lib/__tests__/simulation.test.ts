@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { computeGaugeBarGeometry } from "../../components/SurvivalGauges";
 import { AREA_PRESETS, PRESET_QUICK_LIST } from "../areaPresets";
 import { DISASTER_SCENARIO_IDS } from "../disasterScenarios";
 import {
   RECOMMENDED_DECK_IDS,
   STARTER_DECK_IDS,
-  TURN_SCENARIOS,
   applyTurnChoice,
   computeShoppingGap,
   createInitialState,
+  getTurnScenario,
   isChoiceAvailable,
   previewTurnChoice,
   runFullSimulation,
@@ -28,7 +29,7 @@ describe("Survive72 simulation engine", () => {
     expect(res.failure?.recommendedCards).toContain("portable_toilets");
   });
 
-  it("proves Starter Deck fails before Hour 72 on EVERY reachable choice permutation", () => {
+  it("proves Starter Deck fails before Hour 72 on EVERY reachable choice permutation (Home & Shelter branches)", () => {
     let survivedCount = 0;
     let totalPaths = 0;
 
@@ -38,7 +39,8 @@ describe("Survive72 simulation engine", () => {
         if (state.survived) survivedCount++;
         return;
       }
-      const scenario = TURN_SCENARIOS[state.turnIndex];
+      const scenario = getTurnScenario(state.turnIndex, state.location);
+      if (!scenario) return;
       for (const choice of scenario.choices) {
         if (!isChoiceAvailable(choice, state.deckIds)) continue;
         dfs(applyTurnChoice(state, choice.id));
@@ -50,7 +52,7 @@ describe("Survive72 simulation engine", () => {
     expect(survivedCount).toBe(0);
   });
 
-  it("proves Starter Deck fails before Hour 72 across ALL 4 official disaster scenarios", () => {
+  it("proves Starter Deck fails before Hour 72 across ALL 4 official disaster scenarios (Home & Shelter branches)", () => {
     for (const scenarioId of DISASTER_SCENARIO_IDS) {
       let survivedCount = 0;
       let totalPaths = 0;
@@ -61,7 +63,8 @@ describe("Survive72 simulation engine", () => {
           if (state.survived) survivedCount++;
           return;
         }
-        const scenario = TURN_SCENARIOS[state.turnIndex];
+        const scenario = getTurnScenario(state.turnIndex, state.location);
+        if (!scenario) return;
         for (const choice of scenario.choices) {
           if (!isChoiceAvailable(choice, state.deckIds)) continue;
           dfs(applyTurnChoice(state, choice.id));
@@ -71,6 +74,89 @@ describe("Survive72 simulation engine", () => {
       dfs(createInitialState(STARTER_DECK_IDS, chofu, scenarioId));
       expect(totalPaths).toBeGreaterThan(0);
       expect(survivedCount).toBe(0);
+    }
+  });
+
+  it("branches location between home and shelter and changes subsequent turn scenarios", () => {
+    let state = createInitialState(RECOMMENDED_DECK_IDS, chofu);
+    expect(state.location).toBe("home");
+
+    // Turn 0 stays home -> Turn 1 Choice C moves to shelter
+    state = applyTurnChoice(state, "A");
+    expect(state.location).toBe("home");
+    state = applyTurnChoice(state, "C");
+    expect(state.location).toBe("shelter");
+
+    // Turns 2-5 return distinct shelter scenarios
+    for (let turn = 2; turn <= 5; turn++) {
+      const homeScenario = getTurnScenario(turn, "home")!;
+      const shelterScenario = getTurnScenario(turn, "shelter")!;
+      expect(shelterScenario.titleKey).not.toBe(homeScenario.titleKey);
+    }
+
+    // Preview matches apply across all Shelter-branch turns (2-5) staying at shelter
+    for (let turn = 2; turn <= 5; turn++) {
+      const preview = previewTurnChoice(state, "A");
+      expect(preview).not.toBeNull();
+      const next = applyTurnChoice(state, "A");
+      expect(preview!.gaugesAfter).toEqual(next.gauges);
+      expect(next.location).toBe("shelter");
+      state = next;
+    }
+
+    // Verify Turn 2 Home C -> shelter, then Turn 2 Shelter C -> home return transition
+    let branchState = createInitialState(RECOMMENDED_DECK_IDS, chofu);
+    branchState = applyTurnChoice(branchState, "A");
+    branchState = applyTurnChoice(branchState, "A");
+    branchState = applyTurnChoice(branchState, "C");
+    expect(branchState.location).toBe("shelter");
+
+    let returnState = createInitialState(RECOMMENDED_DECK_IDS, chofu);
+    returnState = applyTurnChoice(returnState, "A");
+    returnState = applyTurnChoice(returnState, "C");
+    expect(returnState.location).toBe("shelter");
+    returnState = applyTurnChoice(returnState, "C");
+    expect(returnState.location).toBe("home");
+  });
+
+  it("produces lower warmth and calm when evacuating to shelter vs prepared home stay", () => {
+    const homeRun = runFullSimulation(
+      RECOMMENDED_DECK_IDS,
+      ["A", "A", "A", "A", "A", "A"],
+      chofu,
+    );
+    const shelterRun = runFullSimulation(
+      RECOMMENDED_DECK_IDS,
+      ["A", "C", "A", "A", "A", "A"],
+      chofu,
+    );
+
+    expect(homeRun.finalLocation).toBe("home");
+    expect(shelterRun.finalLocation).toBe("shelter");
+    expect(shelterRun.survived).toBe(true);
+    expect(shelterRun.finalGauges.warmth).toBeLessThan(homeRun.finalGauges.warmth);
+    expect(shelterRun.finalGauges.calm).toBeLessThan(homeRun.finalGauges.calm);
+  });
+
+  it("keeps frontWidth anchored and drains backWidth monotonically during drop transitions (zero fake recovery)", () => {
+    const frames = [100, 97, 92, 84, 76];
+    let prevBack = Infinity;
+    for (const current of frames) {
+      const geo = computeGaugeBarGeometry({ current, after: 76 });
+      expect(geo.frontWidth).toBe(76);
+      expect(geo.backWidth).toBe(current);
+      expect(geo.backWidth).toBeLessThanOrEqual(prevBack);
+      prevBack = geo.backWidth;
+    }
+
+    const gainFrames = [66, 68, 70, 72, 73];
+    let prevFront = -Infinity;
+    for (const current of gainFrames) {
+      const geo = computeGaugeBarGeometry({ current, after: 73 });
+      expect(geo.backWidth).toBe(73);
+      expect(geo.frontWidth).toBe(current);
+      expect(geo.frontWidth).toBeGreaterThanOrEqual(prevFront);
+      prevFront = geo.frontWidth;
     }
   });
 

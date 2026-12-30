@@ -100,4 +100,13 @@ Development log for the **AWS Amplify Your Ideas** competition (`#social-good`).
   - Expanded quick-select presets to 7 representative areas (`182-0026` Chofu, `530-0001` Osaka, `420-0853` Shizuoka, `060-0001` Sapporo, `98109` Seattle, `90012` Los Angeles, `38103` Memphis) and added prefectural bousai portals (`22`, `24`, `30`, `36`, `39`) + US state January winter lows without altering DB schema or `ResolvedPostalArea` contract.
   - Added collapsible `<details>` official figures & government citations on `/`, scenario-specific 37-beat timelines (tsunami alerts only for subduction zones, none for inland faults), official context notes on failure/victory cards in `/play`, and post-72h scaling cues (`3–7d+` / `2 Weeks Ready`) on `/plan` and the printable refrigerator card (still 0 bytes sent to server).
   - Refactored `/play` to replace the 3×5 per-choice mini-gauge forecast grids with a single shared animated gauge component (`src/components/SurvivalGauges.tsx`) using persistent 2-layer bars (`transition-[width,background-color] duration-300 ease-out`) and a radio-select + confirm flow (`#confirm-choice-btn`) so choosing or hovering any option dynamically animates projected drops/gains in one place (including locked options as "if equipped").
-  - **Related commit**: Pending PR (`feat/disaster-scenarios-and-shared-gauge`)
+  - **Related commit**: `1622d5b` (PR #4 `feat/disaster-scenarios-and-shared-gauge`)
+
+### [aha] Fixed Apparent Gauge Recovery During Beats & Added Home vs. Shelter Branching
+- **What happened**:
+  1. Right after confirming a choice on `/play`, clearing the preview (`after = null`) while passing `displayGauges` caused the solid front bar to spring back up from the previewed end-of-turn value to the first interpolated beat before slowly dropping again — visually reading as a brief recovery.
+  2. Evacuating to `{shelter}` on Turn 1 or Turn 2 previously left subsequent turns showing detached-home shelter-in-place prompts.
+- **Decision / Resolution**:
+  - Exported pure `computeGaugeBarGeometry` in `src/components/SurvivalGauges.tsx` and passed `transitionTarget={transition ? transition.nextState.gauges : null}` so during drop beats `frontWidth` stays anchored at the previewed end value while the amber/red loss band (`backWidth`) drains monotonically from `start -> target`.
+  - Added `location: "home" | "shelter"` tracking (`nextLocation` on choices, `SHELTER_TURN_SCENARIOS` for Turns 2–5, bilingual `shelterTurn` copy, `#play-location-badge`, and move/return chips) so evacuating to a shelter branches subsequent choices and allows returning home on Turn 2 or Turn 5. Updated exhaustive DFS across BOTH branches (0% Starter survival) and verified monotonic bar geometry via unit tests.
+  - **Related commit**: Pending commit on PR #4 (`feat/disaster-scenarios-and-shared-gauge`)

@@ -109,8 +109,22 @@ export interface Dictionary {
     >;
     requiresCard: string;
     turnHistory: string;
+    locationHome: string;
+    locationShelter: string;
+    movesToShelterTag: string;
+    returnsHomeTag: string;
     phase: Record<number, string>;
     turn: Record<
+      number,
+      {
+        title: string;
+        prompt: string;
+        choiceA: string;
+        choiceB: string;
+        choiceC: string;
+      }
+    >;
+    shelterTurn: Record<
       number,
       {
         title: string;
@@ -315,6 +329,10 @@ export const DICT: Record<Locale, Dictionary> = {
       },
       requiresCard: "Needs",
       turnHistory: "Log",
+      locationHome: "Home",
+      locationShelter: "At Shelter",
+      movesToShelterTag: "→ Move to Shelter",
+      returnsHomeTag: "→ Return Home",
       phase: {
         0: "Quake & Dusk",
         1: "Night 1",
@@ -336,14 +354,14 @@ export const DICT: Record<Locale, Dictionary> = {
           prompt: "Drops to {temp}°C. 1yo wakes crying.",
           choiceA: "1-room tent + foil blankets",
           choiceB: "Normal comforters",
-          choiceC: "Walk to {shelter} ({walk}m)",
+          choiceC: "Evacuate on foot to {shelter} ({walk}m)",
         },
         2: {
           title: "No Flush Toilets",
           prompt: "Pipes shut. Diapers & 4yo toilet.",
           choiceA: "Portable toilets + odor bags",
           choiceB: "Trash bags & newspaper",
-          choiceC: "Walk to {shelter} toilets",
+          choiceC: "Evacuate to {shelter} for toilets ({walk}m)",
         },
         3: {
           title: "Water Truck Opens",
@@ -365,6 +383,36 @@ export const DICT: Record<Locale, Dictionary> = {
           choiceA: "Books, snacks & calm talk",
           choiceB: "Endure quietly with rations",
           choiceC: "Line up early at {shelter}",
+        },
+      },
+      shelterTurn: {
+        2: {
+          title: "Crowded Shelter Toilets",
+          prompt: "Long toilet lines at {shelter}. 1yo diaper change in a packed gym.",
+          choiceA: "Use packed portable toilets in privacy stall",
+          choiceB: "Wait in long shelter toilet lines with kids",
+          choiceC: "Walk back home for toilets & kit ({walk}m)",
+        },
+        3: {
+          title: "Shelter Water Rationing",
+          prompt: "Strict water limits at {shelter}; huge lines at {water}.",
+          choiceA: "Split {water} run & diapers with Neighbor Buddy",
+          choiceB: "Keep queuing with kids for limited rations",
+          choiceC: "Skip lines & stretch small shelter rations",
+        },
+        4: {
+          title: "Shelter Night 2 · Cold Gym Floor",
+          prompt: "Gym floor near {temp}°C. Outlets full; 1yo crying near strangers.",
+          choiceA: "Set up 1-room privacy tent + ration power bank",
+          choiceB: "Queue for shared gym outlets on thin blankets",
+          choiceC: "Wait in freezing hallway to avoid waking others",
+        },
+        5: {
+          title: "Shelter Fatigue Peak (Final 12h)",
+          prompt: "Day 3 on gym floor. 4yo begs to go home; aid arrives soon.",
+          choiceA: "Build calm corner with packed books & snacks",
+          choiceB: "Line up early for supply handouts while kids wait",
+          choiceC: "Verify home safety & return home ({walk}m)",
         },
       },
       outcome: {
@@ -566,6 +614,10 @@ export const DICT: Record<Locale, Dictionary> = {
       },
       requiresCard: "必要",
       turnHistory: "履歴",
+      locationHome: "在宅避難",
+      locationShelter: "避難所滞在中",
+      movesToShelterTag: "→ 避難所へ移動",
+      returnsHomeTag: "→ 自宅へ戻る",
       phase: {
         0: "発災と夕暮れ",
         1: "1日目の深夜",
@@ -587,14 +639,14 @@ export const DICT: Record<Locale, Dictionary> = {
           prompt: "室内{temp}℃付近。1歳が夜泣き。",
           choiceA: "1室テント＋アルミシート",
           choiceB: "普段の布団だけ重ねる",
-          choiceC: "{shelter}へ徒歩移動（{walk}分）",
+          choiceC: "{shelter}へ徒歩避難（{walk}分）",
         },
         2: {
           title: "トイレ停止",
           prompt: "断水。おむつ替えと4歳のトイレ。",
           choiceA: "簡易トイレ＋防臭袋",
           choiceB: "ゴミ袋と新聞紙で代用",
-          choiceC: "{shelter}のトイレへ移動",
+          choiceC: "{shelter}へ避難して仮設トイレを使う（{walk}分）",
         },
         3: {
           title: "応急給水が開始",
@@ -616,6 +668,36 @@ export const DICT: Record<Locale, Dictionary> = {
           choiceA: "絵本・おやつで安心させる",
           choiceB: "静かに耐える",
           choiceC: "{shelter}へ早めに並ぶ",
+        },
+      },
+      shelterTurn: {
+        2: {
+          title: "避難所のトイレ長蛇の列",
+          prompt: "{shelter}は仮設トイレ不足で長蛇の列。1歳のおむつ替えも人目が気になる。",
+          choiceA: "持参の簡易トイレ＋防臭袋で個室対応",
+          choiceB: "子ども2人と仮設トイレの列に並び続ける",
+          choiceC: "自宅へ一時帰宅してトイレ・備蓄を取りに行く（{walk}分）",
+        },
+        3: {
+          title: "避難所の配給水・おむつ不足",
+          prompt: "{shelter}の配給は1人少量制限。{water}の給水車も大行列。",
+          choiceA: "近隣バディと連携し{water}で分担給水・おむつ補充",
+          choiceB: "避難所の配給列に子ども連れで並び続ける",
+          choiceC: "列を諦め配給の少量のみで我慢する",
+        },
+        4: {
+          title: "避難所2日目の夜・体育館の底冷え",
+          prompt: "体育館は{temp}℃級の底冷え。電源は満員、1歳の夜泣きに周囲の視線。",
+          choiceA: "持参テントで仕切り＋バッテリー節約運用",
+          choiceB: "共有コンセントに並び毛布だけで夜を明かす",
+          choiceC: "夜泣きを避け寒い廊下・玄関で過ごす",
+        },
+        5: {
+          title: "避難所生活の疲労ピーク（残り12時間）",
+          prompt: "雑魚寝3日目。4歳が「おうちに帰りたい」と限界寸前。物資到着は間近。",
+          choiceA: "持参の絵本・おやつで隅に安心スペースを作る",
+          choiceB: "物資配給の列に早朝から並び子どもに我慢してもらう",
+          choiceC: "自宅の安全を確認し在宅避難へ戻る（{walk}分）",
         },
       },
       outcome: {

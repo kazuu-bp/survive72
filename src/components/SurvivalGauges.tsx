@@ -36,20 +36,30 @@ export function getGaugeVisual(value: number): {
   };
 }
 
-export function SurvivalGaugeBar({
+export interface GaugeBarGeometry {
+  backWidth: number;
+  backColor: string;
+  frontWidth: number;
+  frontColor: string;
+  showDivider: boolean;
+  isDrop: boolean;
+  isGain: boolean;
+}
+
+export function computeGaugeBarGeometry({
   current,
-  after = null,
+  after,
   rawDelta,
 }: {
   current: number;
-  after?: number | null;
+  after: number | null;
   rawDelta?: number;
-}) {
-  const hasPreview = typeof after === "number";
-  const isDrop = hasPreview && after < current;
-  const isGain = hasPreview && after > current;
+}): GaugeBarGeometry {
+  const hasTarget = typeof after === "number";
+  const isDrop = hasTarget && after < current;
+  const isGain = hasTarget && after > current;
   const isMaintainedFull =
-    hasPreview &&
+    hasTarget &&
     after === current &&
     typeof rawDelta === "number" &&
     rawDelta >= 0 &&
@@ -74,8 +84,30 @@ export function SurvivalGaugeBar({
       : isMaintainedFull
         ? "bg-[#0f766e]"
         : getGaugeVisual(current).bar;
-  const showDivider =
-    (isDrop && after > 0) || (isGain && current > 0);
+  const showDivider = (isDrop && after > 0) || (isGain && current > 0);
+
+  return {
+    backWidth,
+    backColor,
+    frontWidth,
+    frontColor,
+    showDivider,
+    isDrop,
+    isGain,
+  };
+}
+
+export function SurvivalGaugeBar({
+  current,
+  after = null,
+  rawDelta,
+}: {
+  current: number;
+  after?: number | null;
+  rawDelta?: number;
+}) {
+  const { backWidth, backColor, frontWidth, frontColor, showDivider } =
+    computeGaugeBarGeometry({ current, after, rawDelta });
 
   return (
     <span
@@ -107,6 +139,7 @@ export interface SurvivalGaugesProps {
   lang?: Locale;
   labels?: Record<GaugeKey, string>;
   preview: TurnChoicePreview | null;
+  transitionTarget?: Gauges | null;
   previewBadgeText: string | null;
   previewLossLegend: string;
   previewGainLegend: string;
@@ -118,6 +151,7 @@ export function SurvivalGauges({
   lang = "en",
   labels: labelsProp,
   preview,
+  transitionTarget = null,
   previewBadgeText,
   previewLossLegend,
   previewGainLegend,
@@ -171,27 +205,34 @@ export function SurvivalGauges({
           const val = gauges[key];
           const Icon = GAUGE_ICONS[key];
           const visual = getGaugeVisual(val);
-          const afterVal = preview ? preview.gaugesAfter[key] : null;
-          const displayVal = afterVal ?? val;
-          const previewVisual =
-            afterVal !== null ? getGaugeVisual(afterVal) : visual;
+          const targetVal = preview
+            ? preview.gaugesAfter[key]
+            : transitionTarget
+              ? transitionTarget[key]
+              : null;
+          const effectiveVisualVal = targetVal ?? val;
+          const targetVisual =
+            targetVal !== null ? getGaugeVisual(effectiveVisualVal) : visual;
           const activeContainer =
-            afterVal !== null && preview
-              ? `${previewVisual.container} ${
-                  afterVal === 0
+            preview && targetVal !== null
+              ? `${targetVisual.container} ${
+                  targetVal === 0
                     ? "ring-1 ring-red-400"
                     : !preview.available
                       ? "border-dashed ring-1 ring-amber-400/70"
                       : "ring-1 ring-[#0f766e]/35"
                 }`
-              : visual.container;
+              : targetVal !== null
+                ? targetVisual.container
+                : visual.container;
+          const ariaValue = preview ? (targetVal ?? val) : val;
 
           return (
             <div
               key={key}
               data-testid={`gauge-${key}`}
               data-value={val}
-              data-preview-value={afterVal ?? ""}
+              data-preview-value={preview ? (targetVal ?? "") : ""}
               data-delta={preview ? preview.netDelta[key] : ""}
               className={`rounded-xl border p-2.5 transition-colors duration-200 ${activeContainer}`}
             >
@@ -199,7 +240,7 @@ export function SurvivalGauges({
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors duration-200 ${
-                      afterVal !== null ? previewVisual.iconBg : visual.iconBg
+                      targetVal !== null ? targetVisual.iconBg : visual.iconBg
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -208,7 +249,7 @@ export function SurvivalGauges({
                     {labels[key]}
                   </span>
                 </div>
-                {displayVal < 25 && (
+                {effectiveVisualVal < 25 && (
                   <AlertTriangle
                     className="h-3.5 w-3.5 shrink-0 text-red-600"
                     aria-hidden="true"
@@ -221,16 +262,16 @@ export function SurvivalGauges({
                 aria-label={labels[key]}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={displayVal}
+                aria-valuenow={ariaValue}
               >
                 <SurvivalGaugeBar
                   current={val}
-                  after={afterVal}
+                  after={targetVal}
                   rawDelta={preview?.rawDelta[key]}
                 />
                 <span className="sr-only">
-                  {afterVal !== null
-                    ? `${labels[key]} ${val}% → ${afterVal}%`
+                  {preview && targetVal !== null
+                    ? `${labels[key]} ${val}% → ${targetVal}%`
                     : `${labels[key]} ${val}%`}
                 </span>
               </div>
