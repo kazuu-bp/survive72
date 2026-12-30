@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -20,12 +20,17 @@ import {
 } from "lucide-react";
 import { CARD_ICONS } from "@/components/DeckIcon";
 import { useSurvive72 } from "@/components/Survive72Provider";
-import { PRESET_QUICK_LIST } from "@/lib/areaPresets";
+import {
+  AREA_PRESETS,
+  PRESET_QUICK_LIST,
+  resolvePresetArea,
+} from "@/lib/areaPresets";
 import {
   DISASTER_SCENARIOS,
   DISASTER_SCENARIO_IDS,
   getEffectiveScenarioId,
 } from "@/lib/disasterScenarios";
+import { getCitationLabel } from "@/lib/i18n";
 import { buildGoogleMapsSearchUrl } from "@/lib/mapsLink";
 import { sanitizeAreaInput } from "@/lib/piiGuard";
 import {
@@ -62,13 +67,33 @@ function SetupContent() {
     (area.tsunamiBand === "pacific_extreme" ||
       area.tsunamiBand === "cascadia_coast");
 
-  const [query, setQuery] = useState(area.postalArea);
+  // Keep input synchronized with area.postalArea without setState-in-effect
+  const [queryDraft, setQueryDraft] = useState<{
+    base: string;
+    value: string;
+  } | null>(null);
+  const query =
+    queryDraft && queryDraft.base === area.postalArea
+      ? queryDraft.value
+      : area.postalArea;
+
   const [lookingUp, setLookingUp] = useState(false);
+  const [backgroundRefreshing, setBackgroundRefreshing] = useState(false);
   const [piiStrippedNotice, setPiiStrippedNotice] = useState<string | null>(null);
   const [rateLimitedNotice, setRateLimitedNotice] = useState<
     "none" | "guest" | "general"
   >("none");
+  const [postalNotFoundNotice, setPostalNotFoundNotice] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+
+  const lookupAbortRef = useRef<AbortController | null>(null);
+  const lookupSeqRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      lookupAbortRef.current?.abort();
+    };
+  }, []);
 
   const liveSanitize = useMemo(() => sanitizeAreaInput(query), [query]);
 
@@ -82,69 +107,149 @@ function SetupContent() {
     return new Set(parsed);
   }, [searchParams]);
 
-  async function runAreaLookup(rawInput: string) {
-    setLookupError(null);
-    setRateLimitedNotice("none");
+  async function runAreaLookup(
+    rawInput: string,
+    opts?: { background?: boolean },
+  ) {
+    const background = Boolean(opts?.background);
+    if (!background) {
+      setLookupError(null);
+      setRateLimitedNotice("none");
+      setPostalNotFoundNotice(false);
+    }
+
     const check = sanitizeAreaInput(rawInput);
 
-    if (check.piiDetected) {
-      setPiiStrippedNotice(
-        `${t.setup.areaPiiStripped} (${check.sanitized || "—"})`,
-      );
-      setQuery(check.sanitized);
-    } else {
-      setPiiStrippedNotice(null);
+    if (!background) {
+      if (check.piiDetected) {
+        setPiiStrippedNotice(
+          `${t.setup.areaPiiStripped} (${check.sanitized || "—"})`,
+        );
+        setQueryDraft({ base: area.postalArea, value: check.sanitized });
+      } else {
+        setPiiStrippedNotice(null);
+      }
     }
 
     if (!check.sanitized) {
-      setLookupError(t.setup.areaPrivacyCue);
+      if (!background) {
+        setLookupError(t.setup.areaPrivacyCue);
+      }
       return;
     }
 
-    setLookingUp(true);
+    lookupAbortRef.current?.abort();
+    const controller = new AbortController();
+    lookupAbortRef.current = controller;
+    const seq = ++lookupSeqRef.current;
+    const timeoutMs = background ? 12_000 : 15_000;
+    let timedOut = false;
+    const timer = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+
+    if (background) {
+      setBackgroundRefreshing(true);
+      setLookingUp(false);
+    } else {
+      setLookingUp(true);
+      setBackgroundRefreshing(false);
+    }
+
     try {
       const resp = await fetch("/api/area-lookup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: check.sanitized }),
+        signal: controller.signal,
       });
+      if (seq !== lookupSeqRef.current) return;
       if (!resp.ok) {
-        setLookupError(t.setup.areaPrivacyCue);
+        if (!background) {
+          setLookupError(t.setup.areaPrivacyCue);
+        }
         return;
       }
       const data = (await resp.json()) as {
         area: AreaLookupResult;
         rateLimited?: boolean;
         rateLimitReason?: string;
+        postalNotFound?: boolean;
         piiDetected?: boolean;
         sanitizedQuery?: string;
       };
-      setArea(data.area);
-      setQuery(data.area.postalArea);
-      if (data.rateLimited) {
-        const isGuestCap =
-          data.rateLimitReason === "guest_daily_limit" ||
-          data.rateLimitReason === "guest_ip_limit";
-        setRateLimitedNotice(isGuestCap ? "guest" : "general");
+      if (seq !== lookupSeqRef.current) return;
+      // Only let background refresh overwrite preset if it brought live AgentCore data
+      if (!background || data.area.sourceMode === "agentcore") {
+        setArea(data.area);
+        setQueryDraft(null);
       }
-      if (data.piiDetected && !check.piiDetected) {
-        setPiiStrippedNotice(
-          `${t.setup.areaPiiStripped} (${data.sanitizedQuery ?? data.area.postalArea})`,
-        );
+      if (!background) {
+        if (data.rateLimited) {
+          const isGuestCap =
+            data.rateLimitReason === "guest_daily_limit" ||
+            data.rateLimitReason === "guest_ip_limit";
+          setRateLimitedNotice(isGuestCap ? "guest" : "general");
+        }
+        if (data.postalNotFound) {
+          setPostalNotFoundNotice(true);
+        }
+        if (data.piiDetected && !check.piiDetected) {
+          setPiiStrippedNotice(
+            `${t.setup.areaPiiStripped} (${data.sanitizedQuery ?? data.area.postalArea})`,
+          );
+        }
       }
-    } catch {
-      setLookupError(t.setup.areaPrivacyCue);
+    } catch (err) {
+      if (seq !== lookupSeqRef.current) return;
+      const isAbort =
+        err instanceof DOMException && err.name === "AbortError";
+      if (!background && (!isAbort || timedOut)) {
+        const fallback = resolvePresetArea(check.sanitized);
+        setArea(fallback);
+        setQueryDraft(null);
+        if (
+          check.isPostalCode &&
+          (fallback.areaLabel.en.includes("offline estimate") ||
+            fallback.areaLabel.ja.includes("オフライン推定"))
+        ) {
+          setPostalNotFoundNotice(true);
+        }
+      }
     } finally {
-      setLookingUp(false);
+      window.clearTimeout(timer);
+      if (seq === lookupSeqRef.current) {
+        setLookingUp(false);
+        setBackgroundRefreshing(false);
+      }
     }
   }
 
+  function handlePresetSelect(code: string) {
+    const presetArea = AREA_PRESETS[code];
+    if (!presetArea) {
+      void runAreaLookup(code);
+      return;
+    }
+    lookupAbortRef.current?.abort();
+    setArea(presetArea);
+    setQueryDraft(null);
+    setLookupError(null);
+    setPiiStrippedNotice(null);
+    setRateLimitedNotice("none");
+    setPostalNotFoundNotice(false);
+    void runAreaLookup(code, { background: true });
+  }
+
   function handleQuickStart() {
+    lookupAbortRef.current?.abort();
     setCurrentDeckIds(STARTER_DECK_IDS);
     router.push("/play");
   }
 
   function handleStartChallenge() {
+    lookupAbortRef.current?.abort();
     router.push("/play");
   }
 
@@ -202,15 +307,22 @@ function SetupContent() {
           </h2>
           <span
             id="area-source-badge"
-            className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
               area.sourceMode === "agentcore"
                 ? "border-teal-200 bg-teal-50 text-teal-800"
                 : "border-[var(--color-line)] bg-[#f4f4f1] text-[#52525b]"
             }`}
           >
-            {area.sourceMode === "agentcore"
-              ? t.setup.sourceAgentCore
-              : t.setup.sourcePreset}
+            <span>
+              {area.sourceMode === "agentcore"
+                ? t.setup.sourceAgentCore
+                : t.setup.sourcePreset}
+            </span>
+            {backgroundRefreshing && (
+              <span className="text-[10px] font-medium opacity-80">
+                · {t.setup.sourceRefreshing}
+              </span>
+            )}
           </span>
         </div>
 
@@ -230,8 +342,9 @@ function SetupContent() {
               type="text"
               value={query}
               onChange={(e) => {
-                setQuery(e.target.value);
+                setQueryDraft({ base: area.postalArea, value: e.target.value });
                 setLookupError(null);
+                setPostalNotFoundNotice(false);
               }}
               placeholder={t.setup.areaPlaceholder}
               className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3.5 text-sm text-[#111827] placeholder:text-[#71717a] focus:border-[#111827] focus:outline-none"
@@ -256,10 +369,9 @@ function SetupContent() {
               <button
                 key={preset.code}
                 type="button"
-                onClick={() => {
-                  setQuery(preset.code);
-                  void runAreaLookup(preset.code);
-                }}
+                id={`preset-btn-${preset.code}`}
+                aria-pressed={area.queryKey === preset.code}
+                onClick={() => handlePresetSelect(preset.code)}
                 className={`min-h-9 rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors ${
                   area.queryKey === preset.code
                     ? "border-[#111827] bg-[#111827] text-white"
@@ -290,6 +402,16 @@ function SetupContent() {
           </div>
         )}
 
+        {postalNotFoundNotice && (
+          <p
+            id="postal-not-found-notice"
+            role="status"
+            className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-xs font-medium text-amber-900"
+          >
+            {t.setup.postalNotFoundNotice}
+          </p>
+        )}
+
         {rateLimitedNotice !== "none" && (
           <p className="mt-2 text-xs font-medium text-amber-800">
             {rateLimitedNotice === "guest"
@@ -311,10 +433,17 @@ function SetupContent() {
             area.waterStation[lang],
             area.areaLabel[lang],
           );
+          const isCoarseEstimate =
+            area.meetingShelter.en.includes("coarse area lookup") ||
+            area.meetingShelter.ja.includes("概算検索");
+          const walkDisplay =
+            lang === "ja"
+              ? `約${area.walkMinutes}${t.setup.walkMinLabel}`
+              : `~${area.walkMinutes} ${t.setup.walkMinLabel}`;
           return (
             <div
               id="area-summary"
-              className="mt-3.5 grid gap-2 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 sm:grid-cols-3"
+              className="mt-3.5 grid gap-3 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 sm:grid-cols-3"
             >
               <div className="min-w-0">
                 <div className="text-[11px] font-medium text-[#52525b]">
@@ -322,13 +451,13 @@ function SetupContent() {
                 </div>
                 <div
                   title={area.meetingShelter[lang]}
-                  className="truncate text-sm font-semibold text-[#111827]"
+                  className="break-words text-sm font-semibold leading-snug text-[#111827]"
                 >
                   {area.meetingShelter[lang]}
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="font-mono text-[11px] text-[#52525b] tabular-nums">
-                    ~{area.walkMinutes} {t.setup.walkMinLabel}
+                    {walkDisplay}
                   </span>
                   {shelterMapUrl && (
                     <a
@@ -343,6 +472,11 @@ function SetupContent() {
                     </a>
                   )}
                 </div>
+                {isCoarseEstimate && (
+                  <p className="mt-1 text-[10px] font-medium text-[#52525b]">
+                    {t.setup.coarseFacilityNote}
+                  </p>
+                )}
               </div>
 
               <div className="min-w-0">
@@ -351,15 +485,20 @@ function SetupContent() {
                 </div>
                 <div
                   title={area.waterStation[lang]}
-                  className="flex items-center gap-1 truncate text-sm font-semibold text-[#111827]"
+                  className="flex items-start gap-1 break-words text-sm font-semibold leading-snug text-[#111827]"
                 >
-                  <Droplets className="h-3.5 w-3.5 shrink-0 text-[#52525b]" aria-hidden="true" />
-                  <span className="truncate">{area.waterStation[lang]}</span>
+                  <Droplets
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#52525b]"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 break-words">
+                    {area.waterStation[lang]}
+                  </span>
                 </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span
                     title={area.areaLabel[lang]}
-                    className="min-w-0 truncate text-[11px] text-[#52525b]"
+                    className="min-w-0 break-words text-[11px] text-[#52525b]"
                   >
                     {area.areaLabel[lang]}
                   </span>
@@ -378,23 +517,23 @@ function SetupContent() {
                 </div>
               </div>
 
-          <div className="flex flex-col justify-between gap-1">
-            <div className="flex items-center justify-between text-[11px] font-medium text-[#52525b]">
-              <span>{t.setup.winterLowLabel}</span>
-              <span>{t.setup.heatLossLabel}</span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1 font-mono text-base font-bold text-[#111827] tabular-nums">
-                <ThermometerSnowflake className="h-4 w-4 text-[#52525b]" aria-hidden="true" />
-                {area.winterLowC}°C
-              </span>
-              <span
-                className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold ${riskBadgeClass}`}
-              >
-                {riskText}
-              </span>
-            </div>
-          </div>
+              <div className="flex flex-col justify-between gap-1">
+                <div className="flex items-center justify-between text-[11px] font-medium text-[#52525b]">
+                  <span>{t.setup.winterLowLabel}</span>
+                  <span>{t.setup.heatLossLabel}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1 font-mono text-base font-bold text-[#111827] tabular-nums">
+                    <ThermometerSnowflake className="h-4 w-4 text-[#52525b]" aria-hidden="true" />
+                    {area.winterLowC}°C
+                  </span>
+                  <span
+                    className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold ${riskBadgeClass}`}
+                  >
+                    {riskText}
+                  </span>
+                </div>
+              </div>
             </div>
           );
         })()}
@@ -495,7 +634,7 @@ function SetupContent() {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
                   >
-                    <span>{cite.title}</span>
+                    <span>{getCitationLabel(cite, lang)}</span>
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
                   </a>
                 ))}
@@ -521,7 +660,7 @@ function SetupContent() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
                 >
-                  <span>{cite.title}</span>
+                  <span>{getCitationLabel(cite, lang)}</span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               </li>
@@ -530,7 +669,7 @@ function SetupContent() {
         </details>
       </section>
 
-      {/* 2. Household Profile (Fixed MVP) */}
+      {/* 2. Household Profile (Focused Scenario Baseline) */}
       <section className="rounded-2xl border border-[var(--color-line)] bg-white px-5 py-3.5">
         <h2 className="flex items-center gap-2 text-sm font-bold text-[#111827]">
           <Users className="h-4 w-4 text-[#52525b]" aria-hidden="true" />
@@ -560,6 +699,7 @@ function SetupContent() {
             );
           })}
         </div>
+        <p className="mt-2 text-xs text-[#52525b]">{t.setup.profileFocusNote}</p>
       </section>
 
       {/* 3. Supply & Strategy Deck */}

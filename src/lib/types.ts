@@ -1,6 +1,6 @@
 export type Locale = "en" | "ja";
 
-export type GaugeKey = "warmth" | "water" | "sanitation" | "power" | "calm";
+export type GaugeKey = "warmth" | "water" | "sanitation" | "power";
 
 export type Gauges = Record<GaugeKey, number>;
 
@@ -19,7 +19,7 @@ export type DeckCardCategory =
   | "sanitation"
   | "power"
   | "warmth"
-  | "calm"
+  | "comfort"
   | "community";
 
 export interface DeckCard {
@@ -39,6 +39,10 @@ export interface DeckCard {
     en: string;
     ja: string;
   };
+  impactTip: {
+    en: string;
+    ja: string;
+  };
   shoppingNote: {
     en: string;
     ja: string;
@@ -47,6 +51,8 @@ export interface DeckCard {
 
 export interface CitationLink {
   title: string;
+  titleEn?: string;
+  titleJa?: string;
   url: string;
 }
 
@@ -138,6 +144,7 @@ export interface SimulationStepLog {
 export interface FailureDiagnosis {
   failedHour: number;
   failedGauge: GaugeKey;
+  failedGauges?: GaugeKey[];
   rootCauseKey: string;
   recommendedCards: DeckCardId[];
 }

@@ -406,6 +406,10 @@ export default function PlayPage() {
               type="button"
               id="fast-forward-btn"
               aria-pressed={fastForward}
+              title={t.play.fastForwardHint}
+              aria-label={`${
+                fastForward ? t.play.fastForwardOn : t.play.fastForwardOff
+              } — ${t.play.fastForwardHint}`}
               onClick={() => setFastForward((prev) => !prev)}
               className={`flex min-h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                 fastForward
@@ -414,7 +418,9 @@ export default function PlayPage() {
               }`}
             >
               <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.play.fastForwardLabel}</span>
+              <span>
+                {fastForward ? t.play.fastForwardOn : t.play.fastForwardOff}
+              </span>
             </button>
             <button
               type="button"
@@ -520,9 +526,10 @@ export default function PlayPage() {
         </div>
       </section>
 
-      {/* Single Shared 5 Survival Gauges (animates on choice select/hover & drains during beats) */}
+      {/* Single Shared 4 Survival Gauges (animates on choice select/hover & drains during beats) */}
       <SurvivalGauges
         heading={t.play.gaugesHeading}
+        lang={lang}
         gauges={displayGauges}
         labels={labels}
         preview={activePreview}
@@ -530,6 +537,7 @@ export default function PlayPage() {
         previewBadgeText={previewBadgeText}
         previewLossLegend={t.play.gaugeLossLegend}
         previewGainLegend={t.play.gaugeGainLegend}
+        depletedLabel={t.play.depletedLabel}
       />
 
       {/* Hourly Event Confirmation OR Active Event Card OR Outcome / Diagnosis */}
@@ -660,18 +668,26 @@ export default function PlayPage() {
                   : choice.id === "B"
                     ? turnCopy.choiceB
                     : turnCopy.choiceC;
+              const choiceNote = choice.id === "A" ? turnCopy.noteA : undefined;
+              const choiceWarning =
+                choice.id === "B"
+                  ? turnCopy.warningB
+                  : choice.id === "C"
+                    ? turnCopy.warningC
+                    : undefined;
               const preview = choicePreviews[choice.id] ?? null;
               const reqCard = choice.requiredCard
                 ? DECK_CARD_MAP[choice.requiredCard]
                 : null;
               const willFail = Boolean(available && preview?.willFail);
+              const failedGauges = willFail ? (preview?.failedGauges ?? []) : [];
               const changesLocation = Boolean(
                 choice.nextLocation &&
                   choice.nextLocation !== activeSim.location,
               );
               const showStatusRow =
                 (!available && Boolean(reqCard)) ||
-                (willFail && Boolean(preview?.primaryFailedGauge)) ||
+                failedGauges.length > 0 ||
                 changesLocation;
 
               const cardClass = !available
@@ -745,8 +761,22 @@ export default function PlayPage() {
                       >
                         {interpolate(labelKey, interpVars)}
                       </span>
+                      {choiceNote && (
+                        <span className="mt-1 block text-[11px] leading-snug text-[#52525b]">
+                          {choiceNote}
+                        </span>
+                      )}
+                      {choiceWarning && (
+                        <span className="mt-1 inline-flex items-start gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium leading-snug text-amber-900">
+                          <AlertTriangle
+                            className="mt-0.5 h-3 w-3 shrink-0 text-amber-700"
+                            aria-hidden="true"
+                          />
+                          <span>{choiceWarning}</span>
+                        </span>
+                      )}
                       {showStatusRow && (
-                        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#52525b]">
+                        <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#52525b]">
                           {!available && reqCard && (
                             <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">
                               {t.play.requiresCard}: {reqCard.title[lang]}
@@ -765,17 +795,20 @@ export default function PlayPage() {
                                 : t.play.returnsHomeTag}
                             </span>
                           )}
-                          {willFail && preview?.primaryFailedGauge && (
-                            <span className="inline-flex items-center gap-1 rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                          {failedGauges.map((g) => (
+                            <span
+                              key={g}
+                              className="inline-flex items-center gap-1 rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white"
+                            >
                               <AlertTriangle
                                 className="h-3 w-3"
                                 aria-hidden="true"
                               />
                               {interpolate(t.play.willFailBadge, {
-                                gauge: labels[preview.primaryFailedGauge],
+                                gauge: labels[g],
                               })}
                             </span>
-                          )}
+                          ))}
                         </span>
                       )}
                     </span>
@@ -820,10 +853,12 @@ export default function PlayPage() {
                     })
                   : effectiveSelectedChoiceId &&
                       selectedPreview?.willFail &&
-                      selectedPreview.primaryFailedGauge
+                      selectedPreview.failedGauges.length > 0
                     ? interpolate(t.play.confirmChoiceFailBtn, {
                         choice: effectiveSelectedChoiceId,
-                        gauge: labels[selectedPreview.primaryFailedGauge],
+                        gauge: selectedPreview.failedGauges
+                          .map((g) => labels[g])
+                          .join(lang === "ja" ? "・" : " & "),
                       })
                     : interpolate(t.play.confirmChoiceBtn, {
                         choice: effectiveSelectedChoiceId ?? "",
@@ -843,7 +878,19 @@ export default function PlayPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1 font-mono text-xs font-bold text-white tabular-nums">
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-              {failedBannerText}
+              {(() => {
+                const allFailed =
+                  activeSim.failure.failedGauges &&
+                  activeSim.failure.failedGauges.length > 0
+                    ? activeSim.failure.failedGauges
+                    : [activeSim.failure.failedGauge];
+                const joined = allFailed
+                  .map((g) => labels[g])
+                  .join(lang === "ja" ? "・" : " & ");
+                return lang === "en"
+                  ? `${t.play.outcome.failedBadge} ${activeSim.failure.failedHour} · ${joined}`
+                  : `${activeSim.failure.failedHour}${t.play.outcome.failedBadge} · ${joined}`;
+              })()}
             </span>
             {runSaved && (
               <span className="font-mono text-[11px] text-[#52525b]">
@@ -857,6 +904,13 @@ export default function PlayPage() {
             {t.play.outcome.cause[activeSim.failure.failedGauge]}
           </p>
           <p
+            id="outcome-family-note"
+            className="mt-1.5 text-xs text-[#3f3f46]"
+          >
+            <span className="font-semibold">{t.play.outcome.familyNoteLabel}: </span>
+            {t.play.outcome.familyNote.failed}
+          </p>
+          <p
             id="outcome-official-context"
             className="mt-2 rounded-lg border border-red-100 bg-red-50/50 px-3 py-2 text-xs text-[#3f3f46]"
           >
@@ -866,23 +920,31 @@ export default function PlayPage() {
             {activeScenario.failureContextNote[activeSim.failure.failedGauge][lang]}
           </p>
 
-          <div className="mt-3">
+          <div className="mt-3.5">
             <div className="text-xs font-semibold text-[#52525b]">
-              {t.play.outcome.recommendedLabel}
+              {t.play.outcome.missingImpactHeading}
             </div>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {activeSim.failure.recommendedCards.map((id) => (
-                <span
-                  key={id}
-                  className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900"
-                >
-                  + {DECK_CARD_MAP[id].title[lang]}
-                </span>
-              ))}
-            </div>
+            <ul className="mt-2 space-y-1.5">
+              {activeSim.failure.recommendedCards.map((id) => {
+                const card = DECK_CARD_MAP[id];
+                return (
+                  <li
+                    key={id}
+                    className="rounded-lg border border-amber-300 bg-amber-50/80 px-3 py-2 text-xs text-amber-950"
+                  >
+                    <span className="font-bold text-amber-900">
+                      + {card.title[lang]}
+                    </span>
+                    <span className="ml-1.5 text-[#3f3f46]">
+                      — {card.impactTip[lang]}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
 
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-5 flex flex-wrap items-center gap-2">
             <button
               type="button"
               id="fix-and-retry-btn"
@@ -903,6 +965,13 @@ export default function PlayPage() {
             >
               {t.play.outcome.retrySame}
             </button>
+            <Link
+              href="/plan"
+              className="flex min-h-12 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-4 text-sm font-semibold text-[#0f766e] hover:bg-teal-50"
+            >
+              <span>{t.play.outcome.goToPlanDirect}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
         </section>
       ) : (
@@ -932,14 +1001,56 @@ export default function PlayPage() {
           </div>
 
           <p
+            id="outcome-family-note"
+            className="mt-3 text-sm font-medium text-[#111827]"
+          >
+            <span className="font-bold">{t.play.outcome.familyNoteLabel}: </span>
+            {activeSim.location === "shelter"
+              ? t.play.outcome.familyNote.shelterWin
+              : activeSim.deckIds.includes("kids_comfort")
+                ? t.play.outcome.familyNote.homeWithComfort
+                : t.play.outcome.familyNote.homeWithoutComfort}
+          </p>
+
+          <p
             id="outcome-beyond72h-note"
-            className="mt-3 rounded-lg border border-teal-200/70 bg-teal-50/40 px-3 py-2 text-xs text-teal-950"
+            className="mt-2.5 rounded-lg border border-teal-200/70 bg-teal-50/40 px-3 py-2 text-xs text-teal-950"
           >
             <span className="font-semibold text-teal-900">
               {t.play.beyond72hLabel} ({activeScenario.shortLabel[lang]}):{" "}
             </span>
             {activeScenario.beyond72hGuidance[lang]}
           </p>
+
+          {(() => {
+            const unequipped = DECK_CARDS.filter(
+              (c) => c.recommended && !activeSim.deckIds.includes(c.id),
+            );
+            return unequipped.length > 0 ? (
+              <div className="mt-3">
+                <div className="text-xs font-semibold text-[#52525b]">
+                  {t.play.outcome.missingImpactHeading}
+                </div>
+                <ul className="mt-1.5 space-y-1.5">
+                  {unequipped.map((card) => (
+                    <li
+                      key={card.id}
+                      className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-[#3f3f46]"
+                    >
+                      <span className="font-bold text-amber-900">
+                        + {card.title[lang]}
+                      </span>
+                      <span className="ml-1.5">— {card.impactTip[lang]}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="mt-3 text-xs font-medium text-[#52525b]">
+                {t.play.outcome.readyForPlanNote}
+              </p>
+            );
+          })()}
 
           <div className="mt-5 flex flex-wrap gap-2">
             <Link

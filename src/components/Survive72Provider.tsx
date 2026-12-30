@@ -41,7 +41,7 @@ interface PersistedSessionState {
   guestSessionId: string;
 }
 
-const SESSION_KEY = "survive72_session_v1";
+const SESSION_KEY = "survive72_session_v2";
 const LANG_KEY = "survive72_lang_v1";
 
 function isValidScenarioId(val: unknown): val is DisasterScenarioId {

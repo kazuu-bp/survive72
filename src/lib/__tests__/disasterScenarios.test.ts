@@ -5,6 +5,7 @@ import {
   DISASTER_SCENARIO_IDS,
   inferAreaDisasterProfile,
 } from "../disasterScenarios";
+import { getCitationLabel } from "../i18n";
 import { estimateUsWinterLowC } from "../postalResolver";
 import { GAUGE_KEYS } from "../simulation";
 
@@ -44,12 +45,18 @@ describe("disasterScenarios catalog & inference", () => {
       expect(profile.officialCitations.length).toBeGreaterThanOrEqual(2);
       for (const cite of profile.officialCitations) {
         expect(cite.url.startsWith("https://")).toBe(true);
-        expect(cite.title.trim().length).toBeGreaterThan(0);
+        const enLabel = getCitationLabel(cite, "en");
+        const jaLabel = getCitationLabel(cite, "ja");
+        expect(enLabel.length).toBeGreaterThan(0);
+        expect(jaLabel.length).toBeGreaterThan(0);
+        expect(enLabel).not.toMatch(/[\u3040-\u30ff\u4e00-\u9faf]/);
+        expect(enLabel).not.toMatch(/^https?:\/\//);
+        expect(jaLabel).not.toMatch(/^https?:\/\//);
       }
     }
   });
 
-  it("includes all 7 quick-select presets with scenario metadata", () => {
+  it("includes all 7 quick-select presets with scenario metadata and localized citations", () => {
     expect(PRESET_QUICK_LIST.map((p) => p.code)).toEqual([
       "182-0026",
       "530-0001",
@@ -66,6 +73,12 @@ describe("disasterScenarios catalog & inference", () => {
       expect(preset.tsunamiBand).toBeDefined();
       expect(preset.tsunamiSummary?.en.trim().length).toBeGreaterThan(0);
       expect(preset.tsunamiSummary?.ja.trim().length).toBeGreaterThan(0);
+      for (const cite of preset.citations) {
+        const enLabel = getCitationLabel(cite, "en");
+        const jaLabel = getCitationLabel(cite, "ja");
+        expect(enLabel).not.toMatch(/[\u3040-\u30ff\u4e00-\u9faf]/);
+        expect(jaLabel.length).toBeGreaterThan(0);
+      }
     }
   });
 

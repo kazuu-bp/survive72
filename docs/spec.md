@@ -48,23 +48,23 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
 +-------------------------------------------------------------------+
 | HOUR 24 / 72 (Turn 2 of 6 — Night 1, 2°C)   [Reset] [Edit Deck]   |
 +-------------------------------------------------------------------+
-| SURVIVAL GAUGES (Status-linked color: Neutral / Amber / Red)      |
-|  Warmth      [######....] 58%   Water/Feed [#######...] 72%       |
-|  Sanitation  [##........] 18%!  Power/Info [######....] 62%       |
-|  Kids Calm   [#####.....] 50%                                     |
+| SURVIVAL GAUGES (4 physical pillars: Neutral / Amber / Red)         |
+|  Warmth      [######....] 58  (72 -> 58, -14)                     |
+|  Water/Food  [#######...] 72  Sanitation [##........] 18!         |
+|  Power       [######....] 62                                      |
 +-------------------------------------------------------------------+
 | EVENT CARD: "Water pipes shut off; 1yo needs diaper change & 4yo  |
 | needs the toilet in the dark."                                    |
 |                                                                   |
 | Choose your family's response:                                    |
-|  (A) Use portable toilets + odor-seal bags  (Sanitation -10, OK)  |
-|  (B) Improvise with trash bags & newspaper  (Sanitation -35,      |
-|                                              Kids Calm -15)       |
-|  (C) Walk to Chofu Daiichi Shelter in 2°C   (Warmth -25,          |
-|                                              Kids Calm -20)       |
+|  (A) Use portable toilets + odor-seal bags                        |
+|      Tip: Seal odor bags tightly and store waste outdoors.        |
+|  (B) Improvise with trash bags & newspaper  (Sanitation -52)      |
+|  (C) Evacuate to shelter for portable toilets (Sanitation -20,    |
+|                                                Warmth -25)        |
 +-------------------------------------------------------------------+
 | OUTCOME / FAILURE DIAGNOSIS (when any gauge hits 0 or Hour 72)    |
-|  [!] FAILED AT HOUR 36: Sanitation & Diapers depleted!            |
+|  [!] FAILED AT HOUR 36: Sanitation depleted!                      |
 |  Root cause: Detached home water shutoff -> 18 toilet uses/day    |
 |  + 7 diapers/day exceeded your starter deck.                      |
 |  [ Fix Missing Items & Retry -> ]  (highlights exact cards!)      |
@@ -86,6 +86,7 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
 |   Shared publicly via token ONLY: Area, Meeting Shelter,          |
 |   Buddy Role ("Water-station run / spare diapers").               |
 |   NEVER exposed: Private family notes, child details, email.      |
+|   [ Preview Shared View (Demo) ] (native <dialog>, no sign-in!)   |
 |   [ Generate / Copy Share Link ]  [ Revoke Link ]                 |
 +-------------------------------------------------------------------+
 | 3. ZERO-SERVER PRINTABLE REFRIGERATOR CARD (Browser-Only!)        |
@@ -103,10 +104,10 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
   - Turn 2 (12–24h): First Freezing Night (Detached House 1–3°C) — cold floor/walls, 1yo waking/crying.
   - Turn 3 (24–36h): Sanitation & Diaper Crunch — flush toilets unusable, odor/hygiene crisis.
   - Turn 4 (36–48h): Water Truck & Local Shelter Run — walking with 4yo + 1yo vs Neighbor Buddy help.
-  - Turn 5 (48–60h): Second Freezing Night & Power/Car Dilemma — battery drain, car charging vs CO/fuel risks.
-  - Turn 6 (60–72h): Relief Window & Morale Stretch — keeping 4yo calm & 1yo fed until lifelines/aid stabilize.
+  - Turn 5 (48–60h): Second Freezing Night & Power/Car Dilemma — battery drain, car charging vs CO/fuel/DVT warnings.
+  - Turn 6 (60–72h): Relief Window & Family Stretch — soothing 4yo & 1yo (reflected in event copy, comfort kit modifier, and result family status note) until lifelines/aid stabilize.
 - **Deterministic Rules (100% pure TypeScript, unit-tested)**:
-  - Each gauge starts at `100` (0–100 scale) and changes deterministically based on:
+  - Each of the 4 physical gauges (`warmth`, `water`, `sanitation`, `power`) starts at `100` (0–100 scale) and changes deterministically based on:
     1. Household baseline drain per 12h (e.g., detached house winter night drains Warmth `-28` without insulation vs `-10` with 1-room tent/foil blankets + gas heater; 2 adults + 4yo + 1yo drain Sanitation `-30` per turn without portable toilets/extra diapers vs `-10` with stocked kit).
     2. Player's selected tactical choice on the Turn Event card.
     3. Local area modifiers (winter low temperature & shelter walking minutes fetched via AgentCore Web Search).

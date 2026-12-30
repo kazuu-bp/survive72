@@ -70,14 +70,12 @@ describe("timelineEvents", () => {
       water: 100,
       sanitation: 80,
       power: 90,
-      calm: 50,
     };
     const end: Gauges = {
       warmth: 60,
       water: 80,
       sanitation: 0,
       power: 100,
-      calm: 10,
     };
 
     expect(interpolateGauges(start, end, 0)).toEqual(start);
@@ -89,7 +87,6 @@ describe("timelineEvents", () => {
       water: 90,
       sanitation: 40,
       power: 95,
-      calm: 30,
     });
   });
 });

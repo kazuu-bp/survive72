@@ -1,21 +1,30 @@
-import type { GaugeKey, Locale } from "./types";
+import type { CitationLink, GaugeKey, Locale } from "./types";
 
 export const GAUGE_LABELS: Record<Locale, Record<GaugeKey, string>> = {
   en: {
     warmth: "Warmth",
-    water: "Water",
+    water: "Water & Food",
     sanitation: "Sanitation",
     power: "Power",
-    calm: "Calm",
   },
   ja: {
     warmth: "暖かさ",
     water: "水・食料",
     sanitation: "衛生",
     power: "電力",
-    calm: "安心",
   },
 };
+
+export interface TurnCopy {
+  title: string;
+  prompt: string;
+  choiceA: string;
+  choiceB: string;
+  choiceC: string;
+  noteA?: string;
+  warningB?: string;
+  warningC?: string;
+}
 
 export interface Dictionary {
   appName: string;
@@ -40,8 +49,11 @@ export interface Dictionary {
     areaPiiStripped: string;
     areaRateLimited: string;
     areaGuestRateLimited: string;
+    postalNotFoundNotice: string;
+    coarseFacilityNote: string;
     sourcePreset: string;
     sourceAgentCore: string;
+    sourceRefreshing: string;
     shelterLabel: string;
     waterLabel: string;
     winterLowLabel: string;
@@ -58,6 +70,7 @@ export interface Dictionary {
     autoMatchedBadge: string;
     manualOverrideBadge: string;
     profileHeading: string;
+    profileFocusNote: string;
     profileChips: {
       housing: string;
       season: string;
@@ -88,6 +101,7 @@ export interface Dictionary {
     beyond72hLabel: string;
     officialContextLabel: string;
     willFailBadge: string;
+    depletedLabel: string;
     previewBadge: string;
     previewFailSuffix: string;
     previewLockedSuffix: string;
@@ -97,7 +111,9 @@ export interface Dictionary {
     confirmChoiceBtn: string;
     confirmChoiceFailBtn: string;
     confirmChoiceLockedBtn: string;
-    fastForwardLabel: string;
+    fastForwardOn: string;
+    fastForwardOff: string;
+    fastForwardHint: string;
     nextBeatBtn: string;
     toNextTurnBtn: string;
     toResultBtn: string;
@@ -114,48 +130,42 @@ export interface Dictionary {
     movesToShelterTag: string;
     returnsHomeTag: string;
     phase: Record<number, string>;
-    turn: Record<
-      number,
-      {
-        title: string;
-        prompt: string;
-        choiceA: string;
-        choiceB: string;
-        choiceC: string;
-      }
-    >;
-    shelterTurn: Record<
-      number,
-      {
-        title: string;
-        prompt: string;
-        choiceA: string;
-        choiceB: string;
-        choiceC: string;
-      }
-    >;
+    turn: Record<number, TurnCopy>;
+    shelterTurn: Record<number, TurnCopy>;
     outcome: {
       failedBadge: string;
       survivedBadge: string;
       rankLabel: string;
       rootCauseLabel: string;
       recommendedLabel: string;
+      missingImpactHeading: string;
+      readyForPlanNote: string;
       fixAndRetry: string;
       goToPlan: string;
+      goToPlanDirect: string;
       retrySame: string;
       savedRunNote: string;
+      familyNoteLabel: string;
+      familyNote: {
+        homeWithComfort: string;
+        homeWithoutComfort: string;
+        shelterWin: string;
+        failed: string;
+      };
       cause: Record<GaugeKey, string>;
     };
   };
   plan: {
     title: string;
     noWinBadge: string;
+    rankBadge: string;
     scenarioBannerLabel: string;
     scalingNotePrefix: string;
     cardScenarioLabel: string;
     savePlanBtn: string;
     savingBtn: string;
     savedBadge: string;
+    saveFailed: string;
     signInToSave: string;
     shoppingHeading: string;
     shoppingEmpty: string;
@@ -175,6 +185,15 @@ export interface Dictionary {
     openShareBtn: string;
     shareActiveBadge: string;
     shareDisabledBadge: string;
+    demoShareBtn: string;
+    demoModalTitle: string;
+    demoBanner: string;
+    demoBlockedTitle: string;
+    demoBlockedNotes: string;
+    demoBlockedAccount: string;
+    demoBlockedLocal: string;
+    demoRedactedTag: string;
+    demoCloseBtn: string;
     printHeading: string;
     zeroServerBadge: string;
     localStreetLabel: string;
@@ -222,6 +241,7 @@ export interface Dictionary {
     submitSignUp: string;
     submitting: string;
     guestNote: string;
+    closeLabel: string;
     errors: {
       invalidCreds: string;
       passwordShort: string;
@@ -229,6 +249,12 @@ export interface Dictionary {
       unreachable: string;
       generic: string;
     };
+  };
+  footer: {
+    disclaimer: string;
+    privacy: string;
+    githubLabel: string;
+    licenseLabel: string;
   };
 }
 
@@ -256,8 +282,13 @@ export const DICT: Record<Locale, Dictionary> = {
       areaPiiStripped: "Street details stripped",
       areaRateLimited: "Quota reached · Preset",
       areaGuestRateLimited: "Daily guest limit (30) · Sign in or use preset",
+      postalNotFoundNotice:
+        "Could not match that postal code — using a coarse estimate (try a city name or preset).",
+      coarseFacilityNote:
+        "Coarse municipal estimate (no street address sent)",
       sourcePreset: "Preset",
       sourceAgentCore: "Live",
+      sourceRefreshing: "Updating…",
       shelterLabel: "Shelter",
       waterLabel: "Water",
       winterLowLabel: "Low",
@@ -274,6 +305,8 @@ export const DICT: Record<Locale, Dictionary> = {
       autoMatchedBadge: "Auto",
       manualOverrideBadge: "Manual",
       profileHeading: "2. Family",
+      profileFocusNote:
+        "Focused baseline: modeled on the highest-load household (2 toddlers + mid-winter house).",
       profileChips: {
         housing: "House",
         season: "Winter",
@@ -304,16 +337,20 @@ export const DICT: Record<Locale, Dictionary> = {
       beyond72hLabel: "Beyond 72h",
       officialContextLabel: "Official context",
       willFailBadge: "Depletes {gauge}",
+      depletedLabel: "Depleted",
       previewBadge: "Choice {choice}",
       previewFailSuffix: "Depleted",
       previewLockedSuffix: "If equipped: {card}",
       gaugeLossLegend: "Drop",
       gaugeGainLegend: "Gain",
-      selectHint: "Select a choice to preview gauge drop",
+      selectHint: "Select a choice to preview exact gauge changes",
       confirmChoiceBtn: "Proceed with Choice {choice}",
       confirmChoiceFailBtn: "Proceed with {choice} ({gauge} depletes)",
       confirmChoiceLockedBtn: "Locked · Needs {card}",
-      fastForwardLabel: "FF",
+      fastForwardOn: "Auto-advance ON",
+      fastForwardOff: "Auto-advance OFF",
+      fastForwardHint:
+        "Automatically advances 1–2h timeline beats when ON",
       nextBeatBtn: "Next (+{hours}h)",
       toNextTurnBtn: "Next Decision",
       toResultBtn: "See Result",
@@ -346,13 +383,15 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "Power & Water Out",
           prompt: "Aftershocks hit. 1yo needs milk; 4yo needs dinner.",
           choiceA: "Cassette stove: warm meal",
+          noteA: "Tip: Ventilate regularly indoors to prevent CO buildup.",
           choiceB: "Cold snacks in the dark",
-          choiceC: "Electric kettle on battery",
+          choiceC: "Heavy USB warmer & lights on power bank",
         },
         1: {
           title: "Freezing Night 1",
           prompt: "Drops to {temp}°C. 1yo wakes crying.",
           choiceA: "1-room tent + foil blankets",
+          noteA: "Tip: Prioritize floor insulation against condensation & chill.",
           choiceB: "Normal comforters",
           choiceC: "Evacuate on foot to {shelter} ({walk}m)",
         },
@@ -360,6 +399,7 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "No Flush Toilets",
           prompt: "Pipes shut. Diapers & 4yo toilet.",
           choiceA: "Portable toilets + odor bags",
+          noteA: "Tip: Seal odor bags tightly and store waste outdoors.",
           choiceB: "Trash bags & newspaper",
           choiceC: "Evacuate to {shelter} for toilets ({walk}m)",
         },
@@ -367,6 +407,7 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "Water Truck Opens",
           prompt: "{water} ({walk}m walk) with 4yo & 1yo.",
           choiceA: "Split run with Neighbor Buddy",
+          noteA: "Tip: Carry only safe loads and share check-in times only.",
           choiceB: "Fetch water alone with kids",
           choiceC: "Stay inside & ration",
         },
@@ -374,14 +415,22 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "Night 2 · Low Battery",
           prompt: "Phones at 20%, {temp}°C outside.",
           choiceA: "Daytime car charge + tent",
+          noteA: "Tip: Keep the exhaust pipe clear when charging from the car.",
           choiceB: "Car heater overnight",
+          warningB:
+            "CO poisoning, fuel & DVT risk: clear exhaust, ventilate & run intermittently",
           choiceC: "Phones off in the cold",
+          warningC:
+            "Alert blackout & dark cold heighten toddler distress and chill",
         },
         5: {
           title: "Final 12 Hours",
           prompt: "4yo anxious after tremor. Aid arrives soon.",
           choiceA: "Books, snacks & calm talk",
+          noteA: "Tip: Pre-check age-appropriate, allergy-safe snacks.",
           choiceB: "Endure quietly with rations",
+          warningB:
+            "Restless toddlers after tremors increase cold & battery strain",
           choiceC: "Line up early at {shelter}",
         },
       },
@@ -390,6 +439,7 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "Crowded Shelter Toilets",
           prompt: "Long toilet lines at {shelter}. 1yo diaper change in a packed gym.",
           choiceA: "Use packed portable toilets in privacy stall",
+          noteA: "Tip: Seal odor bags tightly and dispose in designated bins.",
           choiceB: "Wait in long shelter toilet lines with kids",
           choiceC: "Walk back home for toilets & kit ({walk}m)",
         },
@@ -397,6 +447,7 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "Shelter Water Rationing",
           prompt: "Strict water limits at {shelter}; huge lines at {water}.",
           choiceA: "Split {water} run & diapers with Neighbor Buddy",
+          noteA: "Tip: Agree on return times only without sharing private details.",
           choiceB: "Keep queuing with kids for limited rations",
           choiceC: "Skip lines & stretch small shelter rations",
         },
@@ -404,14 +455,22 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "Shelter Night 2 · Cold Gym Floor",
           prompt: "Gym floor near {temp}°C. Outlets full; 1yo crying near strangers.",
           choiceA: "Set up 1-room privacy tent + ration power bank",
+          noteA: "Tip: Keep the privacy tent clear of shelter walkways.",
           choiceB: "Queue for shared gym outlets on thin blankets",
+          warningB:
+            "Cold floor & shared crowds increase illness and hygiene fatigue.",
           choiceC: "Wait in freezing hallway to avoid waking others",
+          warningC:
+            "Exposure to icy drafts raises hypothermia risk for 1yo.",
         },
         5: {
           title: "Shelter Fatigue Peak (Final 12h)",
           prompt: "Day 3 on gym floor. 4yo begs to go home; aid arrives soon.",
           choiceA: "Build calm corner with packed books & snacks",
+          noteA: "Tip: Pre-check allergy-safe snacks for crowded shelters.",
           choiceB: "Line up early for supply handouts while kids wait",
+          warningB:
+            "Long waits exhaust young children and drain remaining battery.",
           choiceC: "Verify home safety & return home ({walk}m)",
         },
       },
@@ -421,28 +480,44 @@ export const DICT: Record<Locale, Dictionary> = {
         rankLabel: "RANK",
         rootCauseLabel: "Cause",
         recommendedLabel: "Add",
+        missingImpactHeading: "Adding these items prevents the next collapse",
+        readyForPlanNote:
+          "Next step: turn your upgrades into a shopping list & 0-byte printable fridge card.",
         fixAndRetry: "Fix & Retry",
         goToPlan: "Plan & Card",
+        goToPlanDirect: "View Plan & Fridge Card",
         retrySame: "Retry",
         savedRunNote: "Saved",
+        familyNoteLabel: "Family status",
+        familyNote: {
+          homeWithComfort:
+            "Stayed warm at home; books & snacks kept 4yo and 1yo settled through aftershocks.",
+          homeWithoutComfort:
+            "Made it 72h at home, though dark nights and aftershocks wore down both kids.",
+          shelterWin:
+            "Survived at the shelter; crowding and cold gym floors took extra effort with toddlers.",
+          failed:
+            "Young kids faced severe cold, hygiene, or blackout stress before relief arrived.",
+        },
         cause: {
           sanitation: "18 toilet uses/day + 7 diapers/day depleted your kit.",
           warmth: "Night cold outpaced indoor warmth without tent & stove.",
           water: "Drinking, formula & meals exhausted stored water.",
           power: "Battery ran out before relief arrived.",
-          calm: "Dark, cold & tremors overwhelmed 4yo & 1yo.",
         },
       },
     },
     plan: {
       title: "72h Plan",
       noWinBadge: "Blueprint",
+      rankBadge: "RANK",
       scenarioBannerLabel: "Scenario",
       scalingNotePrefix: "Official target",
       cardScenarioLabel: "Scenario",
       savePlanBtn: "Save",
       savingBtn: "Saving…",
       savedBadge: "Saved",
+      saveFailed: "Save failed. Please try again.",
       signInToSave: "Sign In",
       shoppingHeading: "1. Shopping List",
       shoppingEmpty: "All set.",
@@ -462,6 +537,18 @@ export const DICT: Record<Locale, Dictionary> = {
       openShareBtn: "Open",
       shareActiveBadge: "Active",
       shareDisabledBadge: "Off",
+      demoShareBtn: "Preview Shared View (Demo)",
+      demoModalTitle: "Sample Buddy View (RLS Boundary Demo)",
+      demoBanner:
+        "DEMO PREVIEW · No sign-in needed · Shows the exact public-only fields returned by PostgreSQL RPC get_buddy_plan()",
+      demoBlockedTitle: "Strictly Hidden by RLS & Client Isolation",
+      demoBlockedNotes: "Private notes (blocked from anon & RPC)",
+      demoBlockedAccount:
+        "Owner email & user ID (zero anon grant on household_plans)",
+      demoBlockedLocal:
+        "Fridge card memos (0B sent — browser memory only)",
+      demoRedactedTag: "Hidden",
+      demoCloseBtn: "Close Demo",
       printHeading: "3. Fridge Card",
       zeroServerBadge: "0B sent · Local only",
       localStreetLabel: "Home memo",
@@ -509,6 +596,7 @@ export const DICT: Record<Locale, Dictionary> = {
       submitSignUp: "Create Account",
       submitting: "Working…",
       guestNote: "Play & print need no account.",
+      closeLabel: "Close sign-in dialog",
       errors: {
         invalidCreds: "Incorrect email or password.",
         passwordShort: "Min 8 characters.",
@@ -516,6 +604,13 @@ export const DICT: Record<Locale, Dictionary> = {
         unreachable: "Backend unreachable.",
         generic: "Authentication failed.",
       },
+    },
+    footer: {
+      disclaimer:
+        "Preparedness simulation only — always follow official municipal instructions in a real emergency.",
+      privacy: "Zero-PII: street numbers stripped; fridge card memos stay in your browser (0B sent).",
+      githubLabel: "GitHub",
+      licenseLabel: "MIT License",
     },
   },
   ja: {
@@ -541,8 +636,13 @@ export const DICT: Record<Locale, Dictionary> = {
       areaPiiStripped: "番地を自動除去",
       areaRateLimited: "上限到達 · 標準表示",
       areaGuestRateLimited: "ゲスト上限（30回/日）· ログインまたは標準表示",
+      postalNotFoundNotice:
+        "該当する郵便番号が見つかりませんでした。概算データで体験できます（市区町村名やプリセットでも切替可）。",
+      coarseFacilityNote:
+        "住所非送信の概算検索（近隣の指定拠点目安）",
       sourcePreset: "標準",
       sourceAgentCore: "実検索",
+      sourceRefreshing: "実検索中…",
       shelterLabel: "避難所",
       waterLabel: "給水",
       winterLowLabel: "最低",
@@ -559,6 +659,8 @@ export const DICT: Record<Locale, Dictionary> = {
       autoMatchedBadge: "自動判定",
       manualOverrideBadge: "手動切替",
       profileHeading: "2. 家族構成",
+      profileFocusNote:
+        "標準シナリオ固定：判断負荷と災害関連死リスクが最も高い「乳幼児2人＋真冬・戸建て」に特化",
       profileChips: {
         housing: "戸建て",
         season: "真冬",
@@ -589,17 +691,21 @@ export const DICT: Record<Locale, Dictionary> = {
       beyond72hLabel: "72時間以降",
       officialContextLabel: "公式想定",
       willFailBadge: "{gauge}枯渇",
+      depletedLabel: "枯渇",
       previewBadge: "選択肢 {choice}",
       previewFailSuffix: "枯渇",
       previewLockedSuffix: "所持時目安: {card}",
       gaugeLossLegend: "減少分",
       gaugeGainLegend: "回復",
-      selectHint: "選択肢を選ぶと上のゲージ減少分が変化します",
+      selectHint: "選択肢を選ぶと上のゲージ変動（数値・減少後）が変化します",
       confirmChoiceBtn: "選択肢 {choice} で進む",
       confirmChoiceFailBtn: "選択肢 {choice} で進む（{gauge}枯渇）",
       confirmChoiceLockedBtn: "選択不可 · 必要: {card}",
-      fastForwardLabel: "早送り",
-      nextBeatBtn: "確認・次へ（+{hours}h）",
+      fastForwardOn: "自動進行 ON",
+      fastForwardOff: "自動進行 OFF",
+      fastForwardHint:
+        "ONにすると1〜2時間ごとのイベントを自動で進めます",
+      nextBeatBtn: "確認・次へ（+{hours}時間）",
       toNextTurnBtn: "次の判断へ",
       toResultBtn: "結果を見る",
       skipBlockBtn: "スキップ",
@@ -631,13 +737,15 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "停電・断水の夕暮れ",
           prompt: "余震の中、1歳のミルクと4歳の夕食。",
           choiceA: "カセットコンロで温かい食事",
+          noteA: "※室内では一酸化炭素中毒を防ぐため定期換気",
           choiceB: "暗い中で乾き物のみ",
-          choiceC: "電池で電気ケトルを使う",
+          choiceC: "モバイルバッテリーでUSB保温・ライトを多用する",
         },
         1: {
           title: "真冬1日目の夜",
           prompt: "室内{temp}℃付近。1歳が夜泣き。",
           choiceA: "1室テント＋アルミシート",
+          noteA: "※結露や冷え込みに備え床からの断熱を優先",
           choiceB: "普段の布団だけ重ねる",
           choiceC: "{shelter}へ徒歩避難（{walk}分）",
         },
@@ -645,6 +753,7 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "トイレ停止",
           prompt: "断水。おむつ替えと4歳のトイレ。",
           choiceA: "簡易トイレ＋防臭袋",
+          noteA: "※使用後は防臭袋を密閉し、ゴミは屋外の指定場所へ",
           choiceB: "ゴミ袋と新聞紙で代用",
           choiceC: "{shelter}へ避難して仮設トイレを使う（{walk}分）",
         },
@@ -652,6 +761,7 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "応急給水が開始",
           prompt: "{water}（徒歩{walk}分）。",
           choiceA: "近隣バディと分担給水",
+          noteA: "※持ち歩くのは必要量に絞り、連絡時間だけ共有",
           choiceB: "子ども連れで単独往復",
           choiceC: "残りの水を節約",
         },
@@ -659,14 +769,22 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "2日目の夜・電池低下",
           prompt: "スマホ20%、外気{temp}℃。",
           choiceA: "日中車充電＋夜はテント",
+          noteA: "※車での充電時は排気口周辺が塞がっていないか確認",
           choiceB: "一晩中、車の暖房",
+          warningB:
+            "CO中毒・燃料枯渇・エコノミークラス症候群に注意：排気口確認と換気・間欠運転",
           choiceC: "電源オフで我慢",
+          warningC:
+            "情報遮断と暗闇で子どもが怯え、寒さの負担が増大",
         },
         5: {
           title: "支援まであと12時間",
           prompt: "余震に4歳が不安。",
           choiceA: "絵本・おやつで安心させる",
+          noteA: "※アレルギーや年齢に合うおやつを事前に確認",
           choiceB: "静かに耐える",
+          warningB:
+            "余震と退屈で4歳・1歳が落ち着かず、体調・電池の消耗が増大",
           choiceC: "{shelter}へ早めに並ぶ",
         },
       },
@@ -675,6 +793,7 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "避難所のトイレ長蛇の列",
           prompt: "{shelter}は仮設トイレ不足で長蛇の列。1歳のおむつ替えも人目が気になる。",
           choiceA: "持参の簡易トイレ＋防臭袋で個室対応",
+          noteA: "※使用後は防臭袋を密閉し、指定の収集場所へ",
           choiceB: "子ども2人と仮設トイレの列に並び続ける",
           choiceC: "自宅へ一時帰宅してトイレ・備蓄を取りに行く（{walk}分）",
         },
@@ -682,6 +801,7 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "避難所の配給水・おむつ不足",
           prompt: "{shelter}の配給は1人少量制限。{water}の給水車も大行列。",
           choiceA: "近隣バディと連携し{water}で分担給水・おむつ補充",
+          noteA: "※個人情報は送らず連絡時間と持ち帰り量だけ共有",
           choiceB: "避難所の配給列に子ども連れで並び続ける",
           choiceC: "列を諦め配給の少量のみで我慢する",
         },
@@ -689,45 +809,69 @@ export const DICT: Record<Locale, Dictionary> = {
           title: "避難所2日目の夜・体育館の底冷え",
           prompt: "体育館は{temp}℃級の底冷え。電源は満員、1歳の夜泣きに周囲の視線。",
           choiceA: "持参テントで仕切り＋バッテリー節約運用",
+          noteA: "※避難所では周囲の通路を塞がない位置に設置",
           choiceB: "共有コンセントに並び毛布だけで夜を明かす",
+          warningB:
+            "床からの冷えと混雑で体調悪化・衛生消耗のリスク上昇",
           choiceC: "夜泣きを避け寒い廊下・玄関で過ごす",
+          warningC:
+            "すきま風と底冷えにより1歳の低体温リスクが急上昇",
         },
         5: {
           title: "避難所生活の疲労ピーク（残り12時間）",
           prompt: "雑魚寝3日目。4歳が「おうちに帰りたい」と限界寸前。物資到着は間近。",
           choiceA: "持参の絵本・おやつで隅に安心スペースを作る",
+          noteA: "※周囲への配慮とアレルギー確認を忘れずに",
           choiceB: "物資配給の列に早朝から並び子どもに我慢してもらう",
+          warningB:
+            "長時間の待機で子どもが消耗し、電池・保温ロスが増加",
           choiceC: "自宅の安全を確認し在宅避難へ戻る（{walk}分）",
         },
       },
       outcome: {
         failedBadge: "時間目で失敗",
         survivedBadge: "72時間クリア",
-        rankLabel: "RANK",
+        rankLabel: "ランク",
         rootCauseLabel: "原因",
         recommendedLabel: "補強",
+        missingImpactHeading: "次の備蓄を追加するとリスクを回避できます",
+        readyForPlanNote:
+          "買い足しリストと送信0Bの冷蔵庫カードにすぐ反映できます。",
         fixAndRetry: "補強してリトライ",
         goToPlan: "計画・カードへ",
+        goToPlanDirect: "計画・冷蔵庫カードを見る",
         retrySame: "やり直す",
         savedRunNote: "保存済",
+        familyNoteLabel: "家族の様子",
+        familyNote: {
+          homeWithComfort:
+            "在宅で温かさを保ち、絵本・おやつのおかげで余震中も4歳・1歳が落ち着いて過ごせました。",
+          homeWithoutComfort:
+            "72時間を乗り切りましたが、暗闇と余震で子どもの疲労が溜まりやすい状況でした。",
+          shelterWin:
+            "避難所で完走しましたが、体育館の冷えと混雑は乳幼児連れには大きな負担です。",
+          failed:
+            "支援到達前に、寒さ・衛生・停電のいずれかで乳幼児の安全維持が限界に達しました。",
+        },
         cause: {
           sanitation: "1日約18回トイレ＋おむつ7枚で枯渇。",
           warmth: "夜間の急冷にテント・コンロが不足。",
           water: "飲料・ミルク・調理の水が枯渇。",
           power: "支援到着前に電池が枯渇。",
-          calm: "暗さ・寒さ・余震で子どもが限界に。",
         },
       },
     },
     plan: {
       title: "72時間防災計画",
       noWinBadge: "推奨",
+      rankBadge: "ランク",
       scenarioBannerLabel: "想定災害",
       scalingNotePrefix: "公式目安",
       cardScenarioLabel: "想定災害",
       savePlanBtn: "保存",
       savingBtn: "保存中…",
       savedBadge: "保存済",
+      saveFailed: "保存に失敗しました。再試行してください。",
       signInToSave: "ログインして保存",
       shoppingHeading: "1. 買い足し",
       shoppingEmpty: "すべて揃っています。",
@@ -747,6 +891,18 @@ export const DICT: Record<Locale, Dictionary> = {
       openShareBtn: "開く",
       shareActiveBadge: "共有中",
       shareDisabledBadge: "無効",
+      demoShareBtn: "共有ビューのサンプルを見る（デモ）",
+      demoModalTitle: "バディ共有ビュー サンプル（RLS分離デモ）",
+      demoBanner:
+        "デモ表示・ログイン不要｜PostgreSQL RLS＋get_buddy_plan() が公開する最小項目のみ表示",
+      demoBlockedTitle: "RLS・端末内分離によりバディへ絶対に渡らない項目",
+      demoBlockedNotes: "非公開メモ（RLSにより未認証・RPCから遮断）",
+      demoBlockedAccount:
+        "メール・アカウントID（household_plans に anon 権限なし）",
+      demoBlockedLocal:
+        "冷蔵庫カードの自宅メモ・電話・アレルギー（送信 0B・端末内のみ）",
+      demoRedactedTag: "非公開（遮断済）",
+      demoCloseBtn: "閉じる",
       printHeading: "3. 冷蔵庫カード",
       zeroServerBadge: "送信 0B・端末内のみ",
       localStreetLabel: "自宅メモ",
@@ -794,6 +950,7 @@ export const DICT: Record<Locale, Dictionary> = {
       submitSignUp: "アカウント作成",
       submitting: "処理中…",
       guestNote: "プレイ・印刷はログイン不要",
+      closeLabel: "ログイン画面を閉じる",
       errors: {
         invalidCreds: "メールまたはパスワードが違います。",
         passwordShort: "8文字以上で入力してください。",
@@ -801,6 +958,13 @@ export const DICT: Record<Locale, Dictionary> = {
         unreachable: "接続できません。",
         generic: "認証に失敗しました。",
       },
+    },
+    footer: {
+      disclaimer:
+        "防災シミュレーション用であり、実際の災害時は自治体・公的機関の公式指示を優先してください。",
+      privacy: "Zero-PII：番地は自動除去、冷蔵庫カード入力は端末内完結（送信 0B）。",
+      githubLabel: "GitHub",
+      licenseLabel: "MIT ライセンス",
     },
   },
 };
@@ -812,4 +976,31 @@ export function interpolate(
   return template.replace(/\{(\w+)\}/g, (_, key: string) =>
     key in vars ? String(vars[key]) : `{${key}}`,
   );
+}
+
+export function formatSourceDisplay(
+  title: string | undefined,
+  url: string | undefined,
+  lang: Locale,
+): string {
+  const cleaned = (title ?? "").trim();
+  if (cleaned && !/^https?:\/\//i.test(cleaned)) {
+    return cleaned;
+  }
+  if (url) {
+    try {
+      return new URL(url).hostname.replace(/^www\./i, "");
+    } catch {
+      // fall through to localized fallback
+    }
+  }
+  return lang === "ja" ? "公式出典" : "Official Source";
+}
+
+export function getCitationLabel(cite: CitationLink, lang: Locale): string {
+  const localized =
+    lang === "ja"
+      ? (cite.titleJa ?? cite.title)
+      : (cite.titleEn ?? cite.title);
+  return formatSourceDisplay(localized, cite.url, lang);
 }

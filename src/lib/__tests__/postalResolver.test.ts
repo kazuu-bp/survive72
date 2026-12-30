@@ -96,6 +96,7 @@ describe("resolvePostalCode", () => {
       estimatedWinterLowC: 1,
       prefectureBousai: {
         title: "東京都防災マップ（東京都総務局総合防災部）",
+        titleEn: "Tokyo Metropolitan Disaster Prevention Map",
         url: "https://map.bosai.metro.tokyo.lg.jp/",
         queryHint: "東京都防災マップ",
       },

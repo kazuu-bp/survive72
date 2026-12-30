@@ -122,18 +122,16 @@ export const DISASTER_SCENARIOS: Record<
         en: "Grid imbalance can trigger wide blackouts even outside quake zones; mobile traffic congests early.",
         ja: "未被災地域でも電力需給崩壊の恐れがあり、通信輻輳と停電が同時発生します。",
       },
-      calm: {
-        en: "Half-rupture afterquake alerts (1 week) and ~12.3M evacuees prolong stress on young children.",
-        ja: "時間差発生への1週間警戒と約1,230万人避難が長期化し、子どもへの負担が増大します。",
-      },
     },
     officialCitations: [
       {
-        title: "JMA: Nankai Trough Earthquake Assumptions (気象庁)",
+        title: "JMA: Nankai Trough Earthquake Assumptions",
+        titleJa: "気象庁：南海トラフ地震の想定",
         url: "https://www.jma.go.jp/jma/kishou/know/jishin/nteq/assumption.html",
       },
       {
-        title: "Cabinet Office: Nankai Trough Temporary Info (内閣府)",
+        title: "Cabinet Office: Nankai Trough Temporary Info",
+        titleJa: "内閣府：南海トラフ地震臨時情報",
         url: "https://www.bousai.go.jp/jishin/nankai/rinji/",
       },
     ],
@@ -216,18 +214,16 @@ export const DISASTER_SCENARIOS: Record<
         en: "FEMA Region X plans for multi-week regional grid paralysis before full Cascadia Rising relief scales.",
         ja: "主要都市のインフラ麻痺により、FEMA広域支援本格化まで電力復旧に時間がかかります。",
       },
-      calm: {
-        en: "Minutes-long shaking and 12–24h repeated tsunami surges create severe stress for young children.",
-        ja: "数分間続く激しい揺れと12〜24時間の津波反復襲来で子どもの不安が極度に高まります。",
-      },
     },
     officialCitations: [
       {
         title: "FEMA: Cascadia Subduction Zone Response Plan",
+        titleJa: "FEMA：カスケード沈み込み帯対応計画",
         url: "https://mil.wa.gov/asset/68404ea51bc02/FEMA-Region-X-CSZ-Earthquake-and-Tsunami-Plan.pdf",
       },
       {
         title: "Ready.gov: Earthquakes",
+        titleJa: "Ready.gov：地震への備え",
         url: "https://www.ready.gov/earthquakes",
       },
     ],
@@ -244,7 +240,7 @@ export const DISASTER_SCENARIOS: Record<
     },
     authority: {
       en: "USGS ShakeOut / FEMA",
-      ja: "USGS ShakeOut / FEMA",
+      ja: "米国地質調査所（USGS）/ FEMA",
     },
     magnitude: "M7.8",
     probabilityOrCycle: {
@@ -310,18 +306,16 @@ export const DISASTER_SCENARIOS: Record<
         en: "Severed power corridors and ~1-month utility restoration strain mobile devices and lighting.",
         ja: "送電線寸断と約1ヶ月規模の復旧見込みにより、長期の電源確保が必須です。",
       },
-      calm: {
-        en: "M7.0–7.2 aftershocks, simultaneous fires, and unrest rumors sharply increase family panic.",
-        ja: "M7.0〜7.2の大型余震・同時多発火災・社会的混乱が子どもの不安を急増させます。",
-      },
     },
     officialCitations: [
       {
-        title: "USGS: The ShakeOut Earthquake Scenario (OFR 2008-1150)",
+        title: "USGS: The ShakeOut Earthquake Scenario",
+        titleJa: "USGS：ShakeOut 地震シナリオ",
         url: "https://pubs.usgs.gov/publication/ofr20081150",
       },
       {
         title: "Ready.gov: Earthquakes",
+        titleJa: "Ready.gov：地震への備え",
         url: "https://www.ready.gov/earthquakes",
       },
     ],
@@ -404,18 +398,16 @@ export const DISASTER_SCENARIOS: Record<
         en: "FEMA's 8-state scenario projects ~2.6M blackouts and severed east-west energy corridors.",
         ja: "8州規模の約260万世帯停電と東西エネルギー網寸断により長期停電が続きます。",
       },
-      calm: {
-        en: "7.2M displaced, ~130 damaged hospitals, and Memphis/St. Louis gridlock heighten family stress.",
-        ja: "避難720万人・病院130箇所被災・交通麻痺により、乳幼児の安心維持が困難になります。",
-      },
     },
     officialCitations: [
       {
         title: "FEMA: New Madrid Seismic Zone",
+        titleJa: "FEMA：ニューマドリッド地震帯",
         url: "https://www.fema.gov/emergency-managers/risk-management/earthquake/new-madrid-seismic-zone",
       },
       {
         title: "Ready.gov: Earthquakes",
+        titleJa: "Ready.gov：地震への備え",
         url: "https://www.ready.gov/earthquakes",
       },
     ],
@@ -929,36 +921,36 @@ const SCENARIO_TURN_MODIFIERS: Record<
   Record<number, Partial<Gauges>>
 > = {
   nankai_trough: {
-    0: { calm: -2 },
+    0: { power: -2 },
     1: { power: -2 },
     2: { sanitation: -4, water: -2 },
     3: { water: -2, sanitation: -2 },
     4: { power: -2 },
-    5: { calm: -2 },
+    5: { water: -1, power: -1 },
   },
   cascadia_csz: {
-    0: { calm: -3, power: -2 },
+    0: { power: -3 },
     1: { power: -3, warmth: -2 },
     2: { water: -3, sanitation: -2 },
     3: { water: -4, power: -2 },
-    4: { power: -3, calm: -2 },
-    5: { water: -3, calm: -3 },
+    4: { power: -3, warmth: -2 },
+    5: { water: -3, power: -2 },
   },
   san_andreas_shakeout: {
-    0: { water: -4, calm: -4 },
-    1: { calm: -5, water: -3 },
-    2: { water: -4, sanitation: -3 },
-    3: { water: -4, calm: -4 },
-    4: { calm: -4, power: -2 },
-    5: { water: -3, calm: -4 },
+    0: { water: -5 },
+    1: { water: -4, power: -2 },
+    2: { water: -5, sanitation: -4 },
+    3: { water: -5 },
+    4: { power: -3, water: -2 },
+    5: { water: -4, sanitation: -2 },
   },
   new_madrid_nmsz: {
-    0: { power: -3, calm: -2 },
+    0: { power: -3, warmth: -1 },
     1: { power: -3, warmth: -2 },
     2: { sanitation: -4, water: -3 },
-    3: { water: -3, sanitation: -3, calm: -3 },
+    3: { water: -3, sanitation: -3 },
     4: { power: -4, warmth: -2 },
-    5: { calm: -3, water: -2 },
+    5: { power: -2, water: -2 },
   },
 };
 
@@ -974,7 +966,8 @@ export function getScenarioTurnModifier(
     const band =
       area.tsunamiBand ?? inferAreaDisasterProfile(area).tsunamiBand;
     if (band === "pacific_extreme" && (turnIndex === 0 || turnIndex === 1)) {
-      result.calm = (result.calm ?? 0) - 2;
+      result.power = (result.power ?? 0) - 1;
+      result.warmth = (result.warmth ?? 0) - 1;
     }
   }
 

@@ -27,5 +27,4 @@ export const GAUGE_ICONS: Record<GaugeKey, LucideIcon> = {
   water: Droplets,
   sanitation: ShieldAlert,
   power: BatteryCharging,
-  calm: BookOpen,
 };

@@ -143,6 +143,7 @@ export interface SurvivalGaugesProps {
   previewBadgeText: string | null;
   previewLossLegend: string;
   previewGainLegend: string;
+  depletedLabel?: string;
 }
 
 export function SurvivalGauges({
@@ -155,8 +156,11 @@ export function SurvivalGauges({
   previewBadgeText,
   previewLossLegend,
   previewGainLegend,
+  depletedLabel,
 }: SurvivalGaugesProps) {
   const labels = labelsProp ?? GAUGE_LABELS[lang];
+  const resolvedDepletedLabel =
+    depletedLabel ?? (lang === "ja" ? "枯渇" : "Depleted");
   const badgeClass = !preview
     ? ""
     : preview.available && preview.willFail
@@ -200,7 +204,7 @@ export function SurvivalGauges({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {GAUGE_KEYS.map((key: GaugeKey) => {
           const val = gauges[key];
           const Icon = GAUGE_ICONS[key];
@@ -226,6 +230,17 @@ export function SurvivalGauges({
                 ? targetVisual.container
                 : visual.container;
           const ariaValue = preview ? (targetVal ?? val) : val;
+          const netDelta = preview ? preview.netDelta[key] : 0;
+          const deltaStr =
+            netDelta > 0 ? `+${netDelta}` : netDelta < 0 ? `${netDelta}` : "±0";
+          const isDepleted = effectiveVisualVal === 0;
+          const numericColor = isDepleted || effectiveVisualVal < 25
+            ? "text-red-700 font-bold"
+            : preview && netDelta < 0
+              ? "text-amber-800 font-semibold"
+              : preview && netDelta > 0
+                ? "text-[#0f766e] font-semibold"
+                : "text-[#3f3f46] font-semibold";
 
           return (
             <div
@@ -233,7 +248,7 @@ export function SurvivalGauges({
               data-testid={`gauge-${key}`}
               data-value={val}
               data-preview-value={preview ? (targetVal ?? "") : ""}
-              data-delta={preview ? preview.netDelta[key] : ""}
+              data-delta={preview ? netDelta : ""}
               className={`rounded-xl border p-2.5 transition-colors duration-200 ${activeContainer}`}
             >
               <div className="flex items-center justify-between gap-1.5">
@@ -249,15 +264,32 @@ export function SurvivalGauges({
                     {labels[key]}
                   </span>
                 </div>
-                {effectiveVisualVal < 25 && (
+                {isDepleted ? (
+                  <span className="shrink-0 rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                    {resolvedDepletedLabel}
+                  </span>
+                ) : effectiveVisualVal < 25 ? (
                   <AlertTriangle
                     className="h-3.5 w-3.5 shrink-0 text-red-600"
                     aria-hidden="true"
                   />
+                ) : null}
+              </div>
+
+              <div
+                className={`mt-1.5 font-mono text-[11px] leading-tight tabular-nums ${numericColor}`}
+              >
+                {preview && targetVal !== null ? (
+                  <span>
+                    {val} → {targetVal} ({deltaStr})
+                  </span>
+                ) : (
+                  <span>{val}</span>
                 )}
               </div>
+
               <div
-                className="mt-2"
+                className="mt-1.5"
                 role="progressbar"
                 aria-label={labels[key]}
                 aria-valuemin={0}
@@ -271,8 +303,10 @@ export function SurvivalGauges({
                 />
                 <span className="sr-only">
                   {preview && targetVal !== null
-                    ? `${labels[key]} ${val}% → ${targetVal}%`
-                    : `${labels[key]} ${val}%`}
+                    ? `${labels[key]} ${val} → ${targetVal} (${deltaStr})${
+                        targetVal === 0 ? ` ${resolvedDepletedLabel}` : ""
+                      }`
+                    : `${labels[key]} ${val}`}
                 </span>
               </div>
             </div>

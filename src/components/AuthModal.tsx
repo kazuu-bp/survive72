@@ -100,7 +100,7 @@ export function AuthModal() {
           <button
             type="button"
             onClick={closeAuthModal}
-            aria-label="Close sign in dialog"
+            aria-label={t.auth.closeLabel}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-[#52525b] hover:bg-[#f4f4f1] hover:text-[#111827]"
           >
             <X className="h-4 w-4" aria-hidden="true" />

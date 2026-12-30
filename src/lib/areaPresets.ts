@@ -6,27 +6,33 @@ export const DEFAULT_PRESET_KEY = "182-0026";
 
 export const CHOFU_OFFICIAL_CITATIONS: CitationLink[] = [
   {
-    title: "震災時の避難所一覧 - 調布市",
+    title: "Chofu City — Earthquake Evacuation Shelters",
+    titleJa: "調布市：震災時の避難所一覧",
     url: "https://www.city.chofu.lg.jp/020090/p013113.html",
   },
   {
-    title: "災害時の飲料水の備蓄・供給(災害時給水ステーション) - 調布市",
+    title: "Chofu City — Emergency Water Stations",
+    titleJa: "調布市：災害時の飲料水の備蓄・供給（災害時給水ステーション）",
     url: "https://www.city.chofu.lg.jp/020090/p013116.html",
   },
   {
-    title: "風水害時の避難所一覧 - 調布市",
+    title: "Chofu City — Flood Evacuation Shelters",
+    titleJa: "調布市：風水害時の避難所一覧",
     url: "https://www.city.chofu.lg.jp/020090/p013107.html",
   },
   {
-    title: "調布市防災マップ - 調布市",
+    title: "Chofu City — Disaster Prevention Map",
+    titleJa: "調布市：調布市防災マップ",
     url: "https://www.city.chofu.lg.jp/020090/p013022.html",
   },
   {
-    title: "調布市洪水・内水ハザードマップ - 調布市",
+    title: "Chofu City — Flood Hazard Map",
+    titleJa: "調布市：洪水・内水ハザードマップ",
     url: "https://www.city.chofu.lg.jp/020090/p013021.html",
   },
   {
-    title: "東京都防災マップ（東京都総務局総合防災部）",
+    title: "Tokyo Metropolitan Disaster Prevention Map",
+    titleJa: "東京都防災マップ（東京都総務局総合防災部）",
     url: "https://map.bosai.metro.tokyo.lg.jp/",
   },
 ];
@@ -81,14 +87,17 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
     citations: [
       {
         title: "Osaka City — Disaster Preparedness",
+        titleJa: "大阪市 危機管理・防災情報",
         url: "https://www.city.osaka.lg.jp/kikikanrishitsu/",
       },
       {
-        title: "JMA: Nankai Trough Earthquake Assumptions (気象庁)",
+        title: "JMA: Nankai Trough Earthquake Assumptions",
+        titleJa: "気象庁：南海トラフ地震の想定",
         url: "https://www.jma.go.jp/jma/kishou/know/jishin/nteq/assumption.html",
       },
       {
-        title: "Cabinet Office: Nankai Trough Temporary Info (内閣府)",
+        title: "Cabinet Office: Nankai Trough Temporary Info",
+        titleJa: "内閣府：南海トラフ地震臨時情報",
         url: "https://www.bousai.go.jp/jishin/nankai/rinji/",
       },
     ],
@@ -120,15 +129,18 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
     sourceMode: "preset",
     citations: [
       {
-        title: "静岡市 防災・危機管理情報",
+        title: "Shizuoka City — Disaster & Crisis Info",
+        titleJa: "静岡市 防災・危機管理情報",
         url: "https://www.city.shizuoka.lg.jp/",
       },
       {
-        title: "静岡県 防災・緊急情報",
+        title: "Shizuoka Prefecture — Emergency Info",
+        titleJa: "静岡県 防災・緊急情報",
         url: "https://www.pref.shizuoka.jp/bosaikinkyu/index.html",
       },
       {
-        title: "JMA: Nankai Trough Earthquake Assumptions (気象庁)",
+        title: "JMA: Nankai Trough Earthquake Assumptions",
+        titleJa: "気象庁：南海トラフ地震の想定",
         url: "https://www.jma.go.jp/jma/kishou/know/jishin/nteq/assumption.html",
       },
     ],
@@ -161,10 +173,12 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
     citations: [
       {
         title: "Seattle Emergency Management — Hubs",
+        titleJa: "シアトル市危機管理局（防災拠点）",
         url: "https://www.seattle.gov/emergency-management",
       },
       {
         title: "FEMA: Cascadia Subduction Zone Response Plan",
+        titleJa: "FEMA：カスケード沈み込み帯対応計画",
         url: "https://mil.wa.gov/asset/68404ea51bc02/FEMA-Region-X-CSZ-Earthquake-and-Tsunami-Plan.pdf",
       },
     ],
@@ -197,14 +211,17 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
     citations: [
       {
         title: "LA Emergency Management Department",
+        titleJa: "ロサンゼルス市危機管理局",
         url: "https://emergency.lacity.gov/",
       },
       {
-        title: "USGS: The ShakeOut Earthquake Scenario (OFR 2008-1150)",
+        title: "USGS: The ShakeOut Earthquake Scenario",
+        titleJa: "USGS：ShakeOut 地震シナリオ",
         url: "https://pubs.usgs.gov/publication/ofr20081150",
       },
       {
         title: "Ready.gov: Earthquakes",
+        titleJa: "Ready.gov：地震への備え",
         url: "https://www.ready.gov/earthquakes",
       },
     ],
@@ -237,14 +254,17 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
     citations: [
       {
         title: "Shelby County Emergency Preparedness",
+        titleJa: "シェルビー郡 防災・危機管理情報",
         url: "https://www.staysafeshelby.us/",
       },
       {
         title: "FEMA: New Madrid Seismic Zone",
+        titleJa: "FEMA：ニューマドリッド地震帯",
         url: "https://www.fema.gov/emergency-managers/risk-management/earthquake/new-madrid-seismic-zone",
       },
       {
         title: "Ready.gov: Earthquakes",
+        titleJa: "Ready.gov：地震への備え",
         url: "https://www.ready.gov/earthquakes",
       },
     ],
@@ -277,6 +297,7 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
     citations: [
       {
         title: "Sapporo City — Disaster Prevention",
+        titleJa: "札幌市 危機管理・防災情報",
         url: "https://www.city.sapporo.jp/kikikanri/",
       },
     ],
@@ -489,7 +510,10 @@ export function resolvePresetArea(
     const citations: CitationLink[] = [];
     if (resolvedPostal.prefectureBousai) {
       citations.push({
-        title: resolvedPostal.prefectureBousai.title,
+        title:
+          resolvedPostal.prefectureBousai.titleEn ??
+          resolvedPostal.prefectureBousai.title,
+        titleJa: resolvedPostal.prefectureBousai.title,
         url: resolvedPostal.prefectureBousai.url,
       });
     }
@@ -497,10 +521,12 @@ export function resolvePresetArea(
       isJapan
         ? {
             title: "Cabinet Office of Japan — Disaster Preparedness",
+            titleJa: "内閣府 防災情報のページ",
             url: "https://www.bousai.go.jp/",
           }
         : {
             title: "Ready.gov — Emergency Preparedness",
+            titleJa: "Ready.gov：防災・備蓄ガイド",
             url: "https://www.ready.gov/kit",
           },
     );
@@ -519,12 +545,12 @@ export function resolvePresetArea(
       postalArea: postalCode,
       areaLabel,
       meetingShelter: {
-        en: `${shortEn} Elementary School Shelter`,
-        ja: `${shortJa} 近隣小学校（指定避難所目安）`,
+        en: `${shortEn} — Nearest Designated Shelter (coarse area lookup)`,
+        ja: `${shortJa} 近隣の指定避難所（住所非送信の概算検索）`,
       },
       waterStation: {
-        en: `${shortEn} Civic Water Station`,
-        ja: `${shortJa} 応急給水拠点目安`,
+        en: `${shortEn} — Emergency Water Station (coarse area lookup)`,
+        ja: `${shortJa} 応急給水拠点（概算検索）`,
       },
       winterLowC,
       walkMinutes: 12,
@@ -555,12 +581,12 @@ export function resolvePresetArea(
     postalArea: display,
     areaLabel,
     meetingShelter: {
-      en: `${display} Elementary School Shelter`,
-      ja: `${display} 近隣小学校（指定避難所目安）`,
+      en: `${display} — Nearest Designated Shelter (coarse area lookup)`,
+      ja: `${display} 近隣の指定避難所（住所非送信の概算検索）`,
     },
     waterStation: {
-      en: `${display} Civic Water Station`,
-      ja: `${display} 応急給水拠点目安`,
+      en: `${display} — Emergency Water Station (coarse area lookup)`,
+      ja: `${display} 応急給水拠点（概算検索）`,
     },
     winterLowC: 1,
     walkMinutes: 12,
@@ -570,12 +596,14 @@ export function resolvePresetArea(
       ? [
           {
             title: "Cabinet Office of Japan — Disaster Preparedness",
+            titleJa: "内閣府 防災情報のページ",
             url: "https://www.bousai.go.jp/",
           },
         ]
       : [
           {
             title: "Ready.gov — Emergency Preparedness",
+            titleJa: "Ready.gov：防災・備蓄ガイド",
             url: "https://www.ready.gov/kit",
           },
         ],

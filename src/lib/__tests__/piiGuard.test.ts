@@ -81,6 +81,26 @@ describe("sanitizeAreaInput", () => {
     const long = "Chofu ".repeat(20);
     expect(sanitizeAreaInput(long).sanitized.length).toBeLessThanOrEqual(64);
   });
+
+  it("handles no-hyphen JP postal, full-width US ZIP, non-existent postal, and symbol-only inputs", () => {
+    const jpNoHyphen = sanitizeAreaInput("1820026");
+    expect(jpNoHyphen.sanitized).toBe("182-0026");
+    expect(jpNoHyphen.isPostalCode).toBe(true);
+    expect(jpNoHyphen.countryHint).toBe("JP");
+
+    const usFullWidth = sanitizeAreaInput("９８１０９");
+    expect(usFullWidth.sanitized).toBe("98109");
+    expect(usFullWidth.isPostalCode).toBe(true);
+    expect(usFullWidth.countryHint).toBe("US");
+
+    const nonexistent = sanitizeAreaInput("999-9999");
+    expect(nonexistent.sanitized).toBe("999-9999");
+    expect(nonexistent.isPostalCode).toBe(true);
+    expect(nonexistent.countryHint).toBe("JP");
+
+    const symbolsOnly = sanitizeAreaInput("/// --- ...");
+    expect(symbolsOnly.sanitized).toBe("");
+  });
 });
 
 describe("sanitizeSearchQuery", () => {

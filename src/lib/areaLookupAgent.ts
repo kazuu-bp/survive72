@@ -55,6 +55,47 @@ const PLACEHOLDER_EXACT = new Set([
   "なし",
 ]);
 
+const GENERIC_FACILITY_EXACT = new Set([
+  "shelter",
+  "evacuation shelter",
+  "emergency shelter",
+  "public shelter",
+  "community shelter",
+  "local shelter",
+  "designated shelter",
+  "designated evacuation shelter",
+  "water station",
+  "water point",
+  "emergency water",
+  "emergency water station",
+  "emergency water point",
+  "local water station",
+  "distribution center",
+  "シェルター",
+  "避難所",
+  "指定避難所",
+  "一次避難所",
+  "避難場所",
+  "給水所",
+  "給水拠点",
+  "応急給水",
+  "応急給水所",
+  "応急給水拠点",
+  "災害時給水ステーション",
+  "配水所",
+]);
+
+export function isGenericFacilityLabel(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const normalized = value
+    .replace(/（[^）]*）/g, "")
+    .replace(/\([^)]*\)/g, "")
+    .replace(/[・\-–—/:,.;!?'"\s]+/g, " ")
+    .trim()
+    .toLowerCase();
+  return GENERIC_FACILITY_EXACT.has(normalized);
+}
+
 export interface AreaLookupDeps {
   bedrock?: Pick<BedrockRuntimeClient, "send">;
   agentCore?: Pick<BedrockAgentCoreClient, "send">;
@@ -317,6 +358,20 @@ function sanitizeShortText(value: unknown, fallback: string, maxLen = 80): strin
   return cleaned || fallback;
 }
 
+function sanitizeFacilityText(value: unknown, fallback: string, maxLen = 80): string {
+  if (isPlaceholderText(value) || isGenericFacilityLabel(value)) return fallback;
+  const cleaned = (value as string).trim().slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+function hostnameFromUrl(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./i, "") || "Official Source";
+  } catch {
+    return "Official Source";
+  }
+}
+
 function normalizeCountryCode(
   rawCountry: unknown,
   countryHint: "JP" | "US" | "GLOBAL",
@@ -454,9 +509,9 @@ function buildInitialUserPrompt(
   return (
     `Find official disaster-preparedness information for coarse area "${usContext}" ` +
     `(country hint: ${countryHint}). Use 2-3 parallel web_search calls targeting official .gov or municipal pages to identify: ` +
-    `1) municipality name, 2) one designated public evacuation shelter or emergency hub, ` +
-    `3) one emergency water distribution station, and 4) typical January nighttime low temperature (°C). ` +
-    `Never include street addresses, personal info, or placeholders (Unknown, N/A). ` +
+    `1) municipality name, 2) one SPECIFIC NAMED public evacuation shelter, school, community center, or emergency hub (e.g., Seattle Emergency Communication Hub / Community Center), ` +
+    `3) one SPECIFIC NAMED municipal water utility or emergency water distribution site, and 4) typical January nighttime low temperature (°C). ` +
+    `Never return generic labels like "Shelter", "Water Station", "シェルター", or "給水所", and never include street addresses, personal info, or placeholders (Unknown, N/A). ` +
     jsonSpec
   );
 }
@@ -589,7 +644,11 @@ export async function lookupAreaWithAgent(
       .map((item) => {
         const url = typeof item.url === "string" ? item.url.trim() : "";
         const rawText = typeof item.text === "string" ? item.text : "";
-        const title = sanitizeShortText(item.title, url || "Official Source", 120);
+        const title = sanitizeShortText(
+          item.title,
+          url ? hostnameFromUrl(url) : "Official Source",
+          120,
+        );
         const official = isOfficialDomain(url);
         const score = scoreSearchResult({ url, title, text: rawText }, relevanceContext);
         return { url, title, rawText, official, score };
@@ -645,6 +704,7 @@ export async function lookupAreaWithAgent(
             tools: [WEB_SEARCH_TOOL],
           },
         }),
+        { abortSignal: AbortSignal.timeout(10_000) },
       );
 
       lastStopReason = response.stopReason ?? "none";
@@ -729,6 +789,7 @@ export async function lookupAreaWithAgent(
                   maxResults: MAX_RESULTS_PER_SEARCH,
                   ...(call.country ? { userLocation: { country: call.country } } : {}),
                 }),
+                { abortSignal: AbortSignal.timeout(10_000) },
               );
               return { call, ok: true as const, results: searchResp.results ?? [] };
             } catch (error) {
@@ -840,6 +901,7 @@ export async function lookupAreaWithAgent(
                     maxResults: MAX_RESULTS_PER_SEARCH,
                     userLocation: { country: "JP" },
                   }),
+                  { abortSignal: AbortSignal.timeout(10_000) },
                 );
                 return { ok: true as const, results: resp.results ?? [] };
               } catch (error) {
@@ -871,7 +933,11 @@ export async function lookupAreaWithAgent(
       !parsed ||
       rescueTriggered ||
       isPlaceholderText(parsed.meetingShelterJa) ||
-      isPlaceholderText(parsed.waterStationJa);
+      isPlaceholderText(parsed.waterStationJa) ||
+      isGenericFacilityLabel(parsed.meetingShelterJa) ||
+      isGenericFacilityLabel(parsed.waterStationJa) ||
+      isGenericFacilityLabel(parsed.meetingShelterEn) ||
+      isGenericFacilityLabel(parsed.waterStationEn);
 
     if (needsSynthesis && evidenceMap.size > 0) {
       // Run a fresh tool-free synthesis turn so Nova Lite grounds cleanly on ranked evidence.
@@ -905,7 +971,7 @@ export async function lookupAreaWithAgent(
           modelId,
           system: [
             {
-              text: "You output ONLY a single valid JSON object grounded strictly in the provided evidence. Prioritize official (.lg.jp / .go.jp / .gov) municipal pages. Do not output thinking tags, markdown commentary, placeholders (不明, N/A, Unknown), or extra prose.",
+              text: "You output ONLY a single valid JSON object grounded strictly in the provided evidence. Prioritize official (.lg.jp / .go.jp / .gov) municipal pages. Do not output thinking tags, markdown commentary, placeholders (不明, N/A, Unknown), generic facility words (Shelter, Water Station, シェルター, 給水所), or extra prose.",
             },
           ],
           messages: [
@@ -931,6 +997,7 @@ export async function lookupAreaWithAgent(
             temperature: 0,
           },
         }),
+        { abortSignal: AbortSignal.timeout(10_000) },
       );
       lastStopReason = synthResponse.stopReason ?? "none";
       finalText =
@@ -1044,12 +1111,12 @@ export async function lookupAreaWithAgent(
         ja: areaLabelJa,
       },
       meetingShelter: {
-        en: sanitizeShortText(parsed.meetingShelterEn, fallback.meetingShelter.en),
-        ja: sanitizeShortText(parsed.meetingShelterJa, fallback.meetingShelter.ja),
+        en: sanitizeFacilityText(parsed.meetingShelterEn, fallback.meetingShelter.en),
+        ja: sanitizeFacilityText(parsed.meetingShelterJa, fallback.meetingShelter.ja),
       },
       waterStation: {
-        en: sanitizeShortText(parsed.waterStationEn, fallback.waterStation.en),
-        ja: sanitizeShortText(parsed.waterStationJa, fallback.waterStation.ja),
+        en: sanitizeFacilityText(parsed.waterStationEn, fallback.waterStation.en),
+        ja: sanitizeFacilityText(parsed.waterStationJa, fallback.waterStation.ja),
       },
       winterLowC,
       walkMinutes,

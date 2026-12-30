@@ -80,11 +80,18 @@ export async function POST(req: NextRequest) {
   }
 
   const area = await lookupAreaWithAgent(check.sanitized, check.countryHint);
+  const postalNotFound =
+    check.isPostalCode &&
+    area.sourceMode === "preset" &&
+    (area.areaLabel.en.includes("offline estimate") ||
+      area.areaLabel.ja.includes("オフライン推定"));
+
   return NextResponse.json({
     sanitizedQuery: check.sanitized,
     piiDetected: check.piiDetected,
     piiReason: check.reason,
     rateLimited: false,
+    postalNotFound,
     authMode: quota.authMode,
     sourceMode: area.sourceMode,
     area,
