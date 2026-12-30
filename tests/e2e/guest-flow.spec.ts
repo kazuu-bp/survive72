@@ -24,14 +24,26 @@ test.describe("Survive72 E2E", () => {
     await expect(page.locator("#area-summary")).toContainText("Chofu Daiichi");
     await expect(page.locator("#area-input")).toHaveValue("182-0026");
 
-    // Quick Start Starter Deck -> fails at Hour 36 on Sanitation
+    // Quick Start Starter Deck -> Turn 1 triggers 1-2h timeline confirmation flow
     await page.click("#quick-start-btn");
     await expect(page).toHaveURL(/\/play/);
-    await page.click("#choice-B"); // Turn 1 (12h)
+    await page.click("#choice-B"); // Turn 1 (0 -> 12h)
+    await expect(page.locator("#timeline-event-card")).toBeVisible();
+    await expect(page.locator("#timeline-event-card")).toContainText("+1h");
+    await page.click("#timeline-next-btn"); // +1h -> +2h wide-area tsunami alert
+    await expect(page.locator("#timeline-event-card")).toContainText("+2h");
+    await expect(page.locator("#timeline-event-card")).toContainText(/3m/);
+
+    // Enable Fast-Forward -> auto-advances through Turns 1-3 to Hour 36 failure
+    await page.click("#fast-forward-btn");
+    await expect(page.locator("#choice-B")).toBeVisible({ timeout: 10_000 });
     await page.click("#choice-B"); // Turn 2 (24h)
+    await expect(page.locator("#choice-B")).toBeVisible({ timeout: 10_000 });
     await page.click("#choice-B"); // Turn 3 (36h) -> Failure!
 
-    await expect(page.locator("#outcome-failure-card")).toBeVisible();
+    await expect(page.locator("#outcome-failure-card")).toBeVisible({
+      timeout: 10_000,
+    });
     await expect(page.locator("#outcome-failure-card")).toContainText("36");
 
     // Fix missing items & retry
@@ -41,11 +53,15 @@ test.describe("Survive72 E2E", () => {
     await page.click("#start-challenge-btn");
     await expect(page).toHaveURL(/\/play/);
 
-    // Complete 6 turns with upgraded deck -> RANK S
+    // Re-enable Fast-Forward after route remount & complete 6 turns -> RANK S
+    await page.click("#fast-forward-btn");
     for (let i = 0; i < 6; i++) {
+      await expect(page.locator("#choice-A")).toBeVisible({ timeout: 10_000 });
       await page.click("#choice-A");
     }
-    await expect(page.locator("#outcome-victory-card")).toBeVisible();
+    await expect(page.locator("#outcome-victory-card")).toBeVisible({
+      timeout: 10_000,
+    });
     await expect(page.locator("#victory-rank-badge")).toContainText("RANK S");
 
     // Open Real Plan & Printable Card

@@ -20,6 +20,28 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+:where(a:any-link, button, summary):focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+@keyframes play-turn-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .play-turn-enter {
+    animation: play-turn-enter 280ms ease-out both;
+  }
+}
+
 @media print {
   @page {
     size: A4 portrait;

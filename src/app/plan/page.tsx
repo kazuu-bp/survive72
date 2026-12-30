@@ -232,9 +232,6 @@ export default function PlanPage() {
           <h2 className="text-sm font-bold text-[#111827]">
             {t.plan.shoppingHeading}
           </h2>
-          <span className="font-mono text-[11px] text-[#52525b]">
-            {t.plan.shoppingSub}
-          </span>
         </div>
 
         {shoppingGap.length === 0 ? (

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Noto_Sans_JP, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthModal } from "@/components/AuthModal";
-import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { Survive72Provider } from "@/components/Survive72Provider";
 import "./globals.css";
@@ -49,7 +48,6 @@ export default function RootLayout({
             <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 sm:px-6 sm:py-7 print-only-root">
               {children}
             </main>
-            <Footer />
           </div>
           <AuthModal />
         </Survive72Provider>
