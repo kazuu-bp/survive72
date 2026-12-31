@@ -17,6 +17,27 @@ test.describe("Survive72 E2E", () => {
       "72 winter hours",
     );
 
+    // Instant preset switching keeps #area-input synced with selected city
+    // and restricts scenario selector options to the selected country
+    await page.click("#preset-btn-98109");
+    await expect(page.locator("#area-input")).toHaveValue("98109");
+    await expect(page.locator("#area-summary")).toContainText("Queen Anne");
+    await expect(page.locator("#scenario-btn-cascadia_csz")).toBeVisible();
+    await expect(
+      page.locator("#scenario-btn-san_andreas_shakeout"),
+    ).toBeVisible();
+    await expect(page.locator("#scenario-btn-new_madrid_nmsz")).toBeVisible();
+    await expect(page.locator("#scenario-btn-nankai_trough")).toHaveCount(0);
+
+    await page.click("#preset-btn-182-0026");
+    await expect(page.locator("#area-input")).toHaveValue("182-0026");
+    await expect(page.locator("#scenario-btn-nankai_trough")).toBeVisible();
+    await expect(page.locator("#scenario-btn-cascadia_csz")).toHaveCount(0);
+    await expect(
+      page.locator("#scenario-btn-san_andreas_shakeout"),
+    ).toHaveCount(0);
+    await expect(page.locator("#scenario-btn-new_madrid_nmsz")).toHaveCount(0);
+
     // Zero-PII guard strips street numbers before lookup leaves browser
     await page.fill("#area-input", "182-0026 Chofu 1-2-3");
     await expect(page.locator("#pii-guard-notice")).toBeVisible();
@@ -24,22 +45,56 @@ test.describe("Survive72 E2E", () => {
     await expect(page.locator("#area-summary")).toContainText("Chofu Daiichi");
     await expect(page.locator("#area-input")).toHaveValue("182-0026");
 
-    // Quick Start Starter Deck -> Turn 1 triggers 1-2h timeline confirmation flow
+    // Setup supplies footer omits checked-count fraction like 3/7
+    await expect(
+      page.locator("#start-challenge-btn").locator(".."),
+    ).not.toContainText("/7");
+
+    // Quick Start Starter Deck -> verify 4 shared gauges (no calm, no per-choice duplicates)
     await page.click("#quick-start-btn");
     await expect(page).toHaveURL(/\/play/);
-    await page.click("#choice-B"); // Turn 1 (0 -> 12h)
+    await expect(page.locator('[data-testid="choice-B-forecast"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="gauge-"]')).toHaveCount(4);
+    await expect(page.locator('[data-testid="gauge-calm"]')).toHaveCount(0);
+
+    // Switching selected choice updates the shared gauge preview dynamically with numeric deltas
+    await page.click("#choice-B");
+    await expect(page.locator("#gauge-preview-badge")).toContainText("Choice B");
+    await expect(page.locator('[data-testid="gauge-power"]')).toContainText("→");
+    const powerBefore = await page
+      .locator('[data-testid="gauge-power"]')
+      .getAttribute("data-preview-value");
+    await page.click("#choice-C");
+    await expect(page.locator("#gauge-preview-badge")).toContainText("Choice C");
+    const powerAfterC = await page
+      .locator('[data-testid="gauge-power"]')
+      .getAttribute("data-preview-value");
+    expect(Number(powerAfterC)).toBeLessThan(Number(powerBefore));
+
+    // Confirm Choice B -> Turn 1 triggers 1-2h timeline confirmation flow
+    await page.click("#choice-B");
+    await page.click("#confirm-choice-btn");
     await expect(page.locator("#timeline-event-card")).toBeVisible();
     await expect(page.locator("#timeline-event-card")).toContainText("+1h");
     await page.click("#timeline-next-btn"); // +1h -> +2h wide-area tsunami alert
     await expect(page.locator("#timeline-event-card")).toContainText("+2h");
     await expect(page.locator("#timeline-event-card")).toContainText(/3m/);
 
-    // Enable Fast-Forward -> auto-advances through Turns 1-3 to Hour 36 failure
+    // Enable Auto-advance (1.5s/beat) -> verify +2h auto-advances to +4h, then skip blocks
     await page.click("#fast-forward-btn");
+    await expect(page.locator("#fast-forward-btn")).toContainText(/Auto-advance ON|自動進行 ON/);
+    await expect(page.locator("#timeline-event-card")).toContainText("+4h", {
+      timeout: 4_000,
+    });
+    await page.click("#timeline-skip-btn");
     await expect(page.locator("#choice-B")).toBeVisible({ timeout: 10_000 });
     await page.click("#choice-B"); // Turn 2 (24h)
+    await page.click("#confirm-choice-btn");
+    await page.click("#timeline-skip-btn");
     await expect(page.locator("#choice-B")).toBeVisible({ timeout: 10_000 });
     await page.click("#choice-B"); // Turn 3 (36h) -> Failure!
+    await page.click("#confirm-choice-btn");
+    await page.click("#timeline-skip-btn");
 
     await expect(page.locator("#outcome-failure-card")).toBeVisible({
       timeout: 10_000,
@@ -53,11 +108,12 @@ test.describe("Survive72 E2E", () => {
     await page.click("#start-challenge-btn");
     await expect(page).toHaveURL(/\/play/);
 
-    // Re-enable Fast-Forward after route remount & complete 6 turns -> RANK S
-    await page.click("#fast-forward-btn");
+    // Complete 6 turns using skip -> RANK S
     for (let i = 0; i < 6; i++) {
       await expect(page.locator("#choice-A")).toBeVisible({ timeout: 10_000 });
       await page.click("#choice-A");
+      await page.click("#confirm-choice-btn");
+      await page.click("#timeline-skip-btn");
     }
     await expect(page.locator("#outcome-victory-card")).toBeVisible({
       timeout: 10_000,
@@ -69,12 +125,34 @@ test.describe("Survive72 E2E", () => {
     await expect(page).toHaveURL(/\/plan/);
     await expect(page.locator("#zero-server-badge")).toBeVisible();
 
+    // Guest Buddy Demo <dialog> shows public-only fields and hides private notes
+    await page.fill("#private-notes-input", "SECRET_GUEST_NOTE");
+    await page.click("#buddy-demo-btn");
+    await expect(page.locator("#buddy-demo-dialog")).toBeVisible();
+    const demoText = await page.locator("#buddy-demo-dialog").textContent();
+    expect(demoText).toContain("Chofu Daiichi");
+    expect(demoText).not.toContain("SECRET_GUEST_NOTE");
+    await page.click("#buddy-demo-close-btn");
+    await expect(page.locator("#buddy-demo-dialog")).not.toBeVisible();
+
+    // Switch to Japanese and confirm buddy role & fridge card have zero English default leakage
+    await page.click("#lang-toggle-btn");
+    await expect(page.locator("#buddy-role-input")).toHaveValue(/給水拠点/);
+    await expect(page.locator("#printable-fridge-card")).not.toContainText(
+      "Water-station run",
+    );
+    await expect(page.locator("#printable-fridge-card")).not.toContainText(
+      "~12 min",
+    );
+    await page.click("#lang-toggle-btn");
+
     // Verify typing local-only card fields triggers ZERO network requests
     const outgoing: string[] = [];
     const listener = (req: { url: () => string }) => {
       outgoing.push(req.url());
     };
     page.on("request", listener);
+    await page.fill("#local-meeting-place-input", "Main gate of local park");
     await page.fill("#local-street-input", "Near corner red mailbox");
     await page.fill("#local-phone-input", "090-0000-1111");
     await page.fill("#local-allergies-input", "1yo egg allergy");
@@ -82,6 +160,9 @@ test.describe("Survive72 E2E", () => {
     page.off("request", listener);
 
     expect(outgoing).toEqual([]);
+    await expect(page.locator("#printable-fridge-card")).toContainText(
+      "Main gate of local park",
+    );
     await expect(page.locator("#printable-fridge-card")).toContainText(
       "090-0000-1111",
     );

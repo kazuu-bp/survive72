@@ -831,4 +831,172 @@ describe("lookupAreaWithAgent", () => {
     expect(central.citations).toEqual(CHOFU_OFFICIAL_CITATIONS);
     expect(central.citations).toHaveLength(6);
   });
+
+  it("rejects bare generic facility labels (Shelter / シェルター / 給水所) and falls back to named facilities", async () => {
+    const { isGenericFacilityLabel } = await import("../areaLookupAgent");
+    expect(isGenericFacilityLabel("Shelter")).toBe(true);
+    expect(isGenericFacilityLabel("water station")).toBe(true);
+    expect(isGenericFacilityLabel("シェルター")).toBe(true);
+    expect(isGenericFacilityLabel("給水所")).toBe(true);
+    expect(isGenericFacilityLabel("Queen Anne Community Center Hub")).toBe(false);
+    expect(isGenericFacilityLabel("調布市立第一小学校")).toBe(false);
+
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    let turn = 0;
+    const bedrockSend = vi.fn(async () => {
+      turn++;
+      if (turn === 1) {
+        return {
+          stopReason: "tool_use",
+          output: {
+            message: {
+              role: "assistant",
+              content: [
+                {
+                  toolUse: {
+                    toolUseId: "us-1",
+                    name: "web_search",
+                    input: { searchQuery: "Seattle WA emergency shelter hub", country: "US" },
+                  },
+                },
+              ],
+            },
+          },
+        };
+      }
+      return {
+        stopReason: "end_turn",
+        output: {
+          message: {
+            role: "assistant",
+            content: [
+              {
+                text: JSON.stringify({
+                  areaLabelEn: "Seattle, WA (98109)",
+                  areaLabelJa: "米国 シアトル市（98109）",
+                  meetingShelterEn: "Shelter",
+                  meetingShelterJa: "シェルター",
+                  waterStationEn: "Water Station",
+                  waterStationJa: "給水所",
+                  winterLowC: 2,
+                  walkMinutes: 16,
+                  citationUrls: ["https://www.seattle.gov/emergency-management"],
+                }),
+              },
+            ],
+          },
+        },
+      };
+    });
+
+    const agentCoreSend = vi.fn(async () => ({
+      results: [
+        {
+          title: "Seattle Emergency Management",
+          url: "https://www.seattle.gov/emergency-management",
+          text: "Seattle Emergency Communication Hubs.",
+        },
+      ],
+    }));
+
+    const res = await lookupAreaWithAgent("98109", "US", {
+      bedrock: { send: bedrockSend },
+      agentCore: { send: agentCoreSend },
+      forceLive: true,
+    });
+
+    expect(turn).toBe(3); // generic facility output triggers synthesis retry
+    expect(res.meetingShelter.en).toBe("Queen Anne Community Center Hub");
+    expect(res.meetingShelter.ja).toBe("クイーンアン地域防災拠点");
+    expect(res.waterStation.en).toBe("SPU Emergency Water Station");
+    expect(res.waterStation.ja).toBe("SPU 応急給水ポイント");
+  });
+
+  it("marks unknown offline queries as estimates without offline-estimate wording", async () => {
+    const { resolvePresetArea } = await import("../areaPresets");
+    for (const query of ["Yokohama", "999-9999"]) {
+      const area = resolvePresetArea(query);
+      expect(area.isEstimate).toBe(true);
+      const combined = [
+        area.areaLabel.en,
+        area.areaLabel.ja,
+        area.meetingShelter.en,
+        area.meetingShelter.ja,
+        area.waterStation.en,
+        area.waterStation.ja,
+      ].join(" ");
+      expect(combined).not.toMatch(/offline estimate|coarse area lookup/i);
+      expect(combined).not.toContain("オフライン推定");
+      expect(combined).not.toContain("概算検索");
+    }
+  });
+
+  it("marks live lookup results as estimates when shelter stays unconfirmed on an unknown area", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    let turn = 0;
+    const bedrockSend = vi.fn(async () => {
+      turn++;
+      if (turn === 1) {
+        return {
+          stopReason: "tool_use",
+          output: {
+            message: {
+              role: "assistant",
+              content: [
+                {
+                  toolUse: {
+                    toolUseId: "unk-1",
+                    name: "web_search",
+                    input: { searchQuery: "999-9999 指定避難所", country: "JP" },
+                  },
+                },
+              ],
+            },
+          },
+        };
+      }
+      return {
+        stopReason: "end_turn",
+        output: {
+          message: {
+            role: "assistant",
+            content: [
+              {
+                text: JSON.stringify({
+                  areaLabelEn: "Unknown Area",
+                  areaLabelJa: "不明エリア",
+                  meetingShelterEn: "Shelter",
+                  meetingShelterJa: "不明",
+                  waterStationEn: "Water Station",
+                  waterStationJa: "不明",
+                  winterLowC: 1,
+                  walkMinutes: 12,
+                  citationUrls: ["https://www.bousai.go.jp/"],
+                }),
+              },
+            ],
+          },
+        },
+      };
+    });
+
+    const agentCoreSend = vi.fn(async () => ({
+      results: [
+        {
+          title: "内閣府 防災情報のページ",
+          url: "https://www.bousai.go.jp/",
+          text: "防災情報ポータル。",
+        },
+      ],
+    }));
+
+    const res = await lookupAreaWithAgent("999-9999", "JP", {
+      bedrock: { send: bedrockSend },
+      agentCore: { send: agentCoreSend },
+      forceLive: true,
+    });
+
+    expect(res.sourceMode).toBe("agentcore");
+    expect(res.isEstimate).toBe(true);
+  });
 });

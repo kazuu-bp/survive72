@@ -14,13 +14,17 @@ import {
   ShieldCheck,
   ShieldOff,
 } from "lucide-react";
+import { BuddyDemoModal } from "@/components/BuddyDemoModal";
 import { useSurvive72 } from "@/components/Survive72Provider";
 import { getBackendClient } from "@/lib/backendClient";
+import { DISASTER_SCENARIOS } from "@/lib/disasterScenarios";
+import { getCitationLabel } from "@/lib/i18n";
 import { buildGoogleMapsSearchUrl } from "@/lib/mapsLink";
 import {
   DECK_CARD_MAP,
   RECOMMENDED_DECK_IDS,
   computeShoppingGap,
+  normalizeDeckIds,
 } from "@/lib/simulation";
 import type { HouseholdPlanRecord } from "@/lib/types";
 
@@ -29,14 +33,17 @@ export default function PlanPage() {
     lang,
     t,
     area,
+    scenarioId,
     starterDeckIds,
     winningRun,
     user,
     openAuthModal,
   } = useSurvive72();
 
+  const activeScenario = DISASTER_SCENARIOS[scenarioId];
+
   const effectiveWinningDeck = useMemo(
-    () => winningRun?.deckIds ?? RECOMMENDED_DECK_IDS,
+    () => normalizeDeckIds(winningRun?.deckIds ?? RECOMMENDED_DECK_IDS),
     [winningRun],
   );
   const rank = winningRun?.rank ?? "S";
@@ -53,13 +60,16 @@ export default function PlanPage() {
 
   // Cloud-persisted household plan fields (RLS protected)
   const [savedPlan, setSavedPlan] = useState<HouseholdPlanRecord | null>(null);
-  const [buddyRole, setBuddyRole] = useState(t.plan.buddyRoleDefault);
+  const [buddyRoleCustom, setBuddyRoleCustom] = useState<string | null>(null);
+  const buddyRole = buddyRoleCustom ?? t.plan.buddyRoleDefault;
   const [privateNotes, setPrivateNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
 
   // Zero-Server printable refrigerator card fields (browser React state ONLY — 0 bytes sent to server)
+  const [localMeetingPlace, setLocalMeetingPlace] = useState("");
   const [localStreetMemo, setLocalStreetMemo] = useState("");
   const [localPhone, setLocalPhone] = useState("");
   const [localAllergies, setLocalAllergies] = useState("");
@@ -83,7 +93,7 @@ export default function PlanPage() {
       if (!active || !data) return;
       const record = data as HouseholdPlanRecord;
       setSavedPlan(record);
-      if (record.buddy_role) setBuddyRole(record.buddy_role);
+      if (record.buddy_role) setBuddyRoleCustom(record.buddy_role);
       if (typeof record.private_notes === "string") {
         setPrivateNotes(record.private_notes);
       }
@@ -115,7 +125,9 @@ export default function PlanPage() {
       postal_area: area.postalArea,
       meeting_shelter: area.meetingShelter[lang],
       shelter_source_url: primaryCitation?.url ?? "",
-      shelter_source_title: primaryCitation?.title ?? "",
+      shelter_source_title: primaryCitation
+        ? getCitationLabel(primaryCitation, lang)
+        : "",
       water_station: area.waterStation[lang],
       winter_low_c: area.winterLowC,
       walk_minutes: area.walkMinutes,
@@ -144,7 +156,7 @@ export default function PlanPage() {
             .single();
 
       if (res.error || !res.data) {
-        setSaveMessage(res.error?.message ?? "Save failed");
+        setSaveMessage(res.error?.message ?? t.plan.saveFailed);
         return null;
       }
       const updated = res.data as HouseholdPlanRecord;
@@ -200,7 +212,14 @@ export default function PlanPage() {
           </h1>
           <span className="inline-flex items-center gap-1 rounded-lg bg-[#111827] px-2.5 py-1 font-mono text-xs font-bold text-white">
             <Award className="h-3.5 w-3.5" aria-hidden="true" />
-            {winningRun ? `RANK ${rank}` : t.plan.noWinBadge}
+            {winningRun ? `${t.plan.rankBadge} ${rank}` : t.plan.noWinBadge}
+          </span>
+          <span
+            id="plan-scenario-badge"
+            className="inline-flex items-center rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-teal-900"
+          >
+            {activeScenario.shortLabel[lang]} ·{" "}
+            {activeScenario.selfSufficiencyBadge[lang]}
           </span>
           {saveMessage && (
             <span className="rounded-md bg-teal-50 px-2 py-0.5 font-mono text-xs font-semibold text-teal-800">
@@ -233,7 +252,14 @@ export default function PlanPage() {
           <h2 className="text-sm font-bold text-[#111827]">
             {t.plan.shoppingHeading}
           </h2>
+          <span className="rounded-md border border-[var(--color-line)] bg-[#fafaf8] px-2 py-0.5 text-[11px] font-medium text-[#52525b]">
+            {t.plan.scalingNotePrefix}:{" "}
+            {activeScenario.selfSufficiencyBadge[lang]}
+          </span>
         </div>
+        <p className="mt-1.5 text-xs text-[#52525b]">
+          {activeScenario.beyond72hGuidance[lang]}
+        </p>
 
         {shoppingGap.length === 0 ? (
           <p className="mt-3 text-sm text-[#52525b]">{t.plan.shoppingEmpty}</p>
@@ -322,7 +348,7 @@ export default function PlanPage() {
               id="buddy-role-input"
               type="text"
               value={buddyRole}
-              onChange={(e) => setBuddyRole(e.target.value)}
+              onChange={(e) => setBuddyRoleCustom(e.target.value)}
               className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
             />
           </div>
@@ -346,6 +372,16 @@ export default function PlanPage() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="buddy-demo-btn"
+            onClick={() => setDemoModalOpen(true)}
+            className="flex min-h-11 items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-4 text-sm font-semibold text-teal-900 transition-colors hover:bg-teal-100"
+          >
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            <span>{t.plan.demoShareBtn}</span>
+          </button>
+
           {!user ? (
             <button
               type="button"
@@ -435,7 +471,24 @@ export default function PlanPage() {
             </span>
           </div>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="local-meeting-place-input"
+                className="mb-1 block text-xs font-semibold text-[#3f3f46]"
+              >
+                {t.plan.localMeetingPlaceLabel}
+              </label>
+              <input
+                id="local-meeting-place-input"
+                type="text"
+                value={localMeetingPlace}
+                onChange={(e) => setLocalMeetingPlace(e.target.value)}
+                placeholder={t.plan.localMeetingPlacePlaceholder}
+                className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
+              />
+            </div>
+
             <div>
               <label
                 htmlFor="local-street-input"
@@ -514,6 +567,10 @@ export default function PlanPage() {
               <p className="text-xs font-medium text-[#52525b]">
                 {t.plan.cardSubtitle}
               </p>
+              <p className="mt-0.5 font-mono text-[10px] font-semibold text-[#3f3f46]">
+                {t.plan.cardScenarioLabel}: {activeScenario.shortLabel[lang]} ·{" "}
+                {activeScenario.selfSufficiencyBadge[lang]}
+              </p>
             </div>
             <span className="rounded border border-[#111827] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#111827]">
               {t.plan.cardLocalOnlyTag}
@@ -525,11 +582,15 @@ export default function PlanPage() {
               <div className="font-mono text-[10px] font-bold uppercase text-[#52525b]">
                 {t.plan.cardShelter}
               </div>
-              <div className="mt-0.5 text-sm font-bold text-[#111827]">
+              <div className="mt-0.5 break-words text-sm font-bold text-[#111827]">
                 {area.meetingShelter[lang]}
               </div>
               <div className="text-xs text-[#52525b]">
-                {area.areaLabel[lang]} · ~{area.walkMinutes} min · {area.winterLowC}°C
+                {area.areaLabel[lang]} ·{" "}
+                {lang === "ja"
+                  ? `徒歩約${area.walkMinutes}分`
+                  : `~${area.walkMinutes} min`}{" "}
+                · {area.winterLowC}°C
               </div>
               {(() => {
                 const shelterMapUrl = buildGoogleMapsSearchUrl(
@@ -555,7 +616,7 @@ export default function PlanPage() {
               <div className="font-mono text-[10px] font-bold uppercase text-[#52525b]">
                 {t.plan.cardWater}
               </div>
-              <div className="mt-0.5 text-sm font-bold text-[#111827]">
+              <div className="mt-0.5 break-words text-sm font-bold text-[#111827]">
                 {area.waterStation[lang]}
               </div>
               <div className="mt-1 text-xs font-semibold text-[#3f3f46]">
@@ -604,9 +665,17 @@ export default function PlanPage() {
               <dl className="space-y-2 text-xs">
                 <div>
                   <dt className="font-semibold text-[#52525b]">
+                    {t.plan.localMeetingPlaceLabel}
+                  </dt>
+                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
+                    {localMeetingPlace || " "}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-[#52525b]">
                     {t.plan.localStreetLabel}
                   </dt>
-                  <dd className="min-h-[18px] border-b border-dashed border-zinc-400 font-medium text-[#111827]">
+                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
                     {localStreetMemo || " "}
                   </dd>
                 </div>
@@ -614,7 +683,7 @@ export default function PlanPage() {
                   <dt className="font-semibold text-[#52525b]">
                     {t.plan.localPhoneLabel}
                   </dt>
-                  <dd className="min-h-[18px] border-b border-dashed border-zinc-400 font-mono font-medium text-[#111827]">
+                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-mono font-medium text-[#111827]">
                     {localPhone || " "}
                   </dd>
                 </div>
@@ -622,7 +691,7 @@ export default function PlanPage() {
                   <dt className="font-semibold text-[#52525b]">
                     {t.plan.localAllergiesLabel}
                   </dt>
-                  <dd className="min-h-[18px] border-b border-dashed border-zinc-400 font-medium text-[#111827]">
+                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
                     {localAllergies || " "}
                   </dd>
                 </div>
@@ -630,14 +699,24 @@ export default function PlanPage() {
             </div>
           </div>
 
-          <footer className="mt-4 flex items-center justify-between border-t border-[#e4e4df] pt-2 text-[10px] text-[#52525b]">
+          <footer className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#e4e4df] pt-2 text-[10px] text-[#52525b]">
             <span>{t.plan.cardFooter}</span>
             {area.citations[0] && (
-              <span className="truncate font-mono">{area.citations[0].url}</span>
+              <span className="font-medium text-[#3f3f46]">
+                {getCitationLabel(area.citations[0], lang)}
+              </span>
             )}
           </footer>
         </article>
       </section>
+
+      <BuddyDemoModal
+        open={demoModalOpen}
+        onClose={() => setDemoModalOpen(false)}
+        area={area}
+        buddyRole={buddyRole}
+        sharedChecklist={sharedChecklist}
+      />
     </div>
   );
 }

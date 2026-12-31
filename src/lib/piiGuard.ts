@@ -148,7 +148,7 @@ export function sanitizeAreaInput(raw: string): SanitizedAreaInput {
   // Clean stray punctuation left by stripping
   working = working
     .replace(/[,、;:|/]+/g, " ")
-    .replace(/(?:^|\s)[-.]+(?:\s|$)/g, " ")
+    .replace(/(?:^|\s)[-.]+(?=\s|$)/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 

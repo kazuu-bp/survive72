@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useSurvive72 } from "@/components/Survive72Provider";
 import { getBackendClient } from "@/lib/backendClient";
+import { formatSourceDisplay } from "@/lib/i18n";
 import { buildGoogleMapsSearchUrl } from "@/lib/mapsLink";
 import type { BuddyPlanPublic } from "@/lib/types";
 
@@ -23,7 +24,7 @@ const UUID_RE =
 
 export default function ShareBuddyPage() {
   const params = useParams<{ token: string }>();
-  const { t } = useSurvive72();
+  const { lang, t } = useSurvive72();
   const token = typeof params?.token === "string" ? params.token : "";
 
   const [loading, setLoading] = useState(true);
@@ -137,7 +138,9 @@ export default function ShareBuddyPage() {
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-[#52525b] tabular-nums">
             <span>
-              ~{plan.walk_minutes} {t.share.walkLabel}
+              {lang === "ja"
+                ? `約${plan.walk_minutes}${t.share.walkLabel}`
+                : `~${plan.walk_minutes} ${t.share.walkLabel}`}
             </span>
             <span className="inline-flex items-center gap-1">
               <ThermometerSnowflake className="h-3.5 w-3.5" aria-hidden="true" />
@@ -165,7 +168,13 @@ export default function ShareBuddyPage() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
                 >
-                  <span>{plan.shelter_source_title || plan.shelter_source_url}</span>
+                  <span>
+                    {formatSourceDisplay(
+                      plan.shelter_source_title,
+                      plan.shelter_source_url,
+                      lang,
+                    )}
+                  </span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               )}

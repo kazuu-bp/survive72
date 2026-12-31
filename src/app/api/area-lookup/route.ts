@@ -66,7 +66,9 @@ export async function POST(req: NextRequest) {
   const userId = await resolveAuthenticatedUserId(req);
   const quota = await consumeAreaLookupQuota(extractClientIp(req), { userId });
   if (!quota.allowed) {
+    // Only curated presets may be shown when the live search is unavailable.
     const preset = resolvePresetArea(check.sanitized);
+    const curated = preset.isEstimate ? null : preset;
     return NextResponse.json({
       sanitizedQuery: check.sanitized,
       piiDetected: check.piiDetected,
@@ -75,16 +77,32 @@ export async function POST(req: NextRequest) {
       rateLimitReason: quota.reason,
       authMode: quota.authMode,
       sourceMode: "preset" as const,
-      area: preset,
+      needsPresetSelection: curated === null,
+      ...(curated ? { area: curated } : {}),
     });
   }
 
   const area = await lookupAreaWithAgent(check.sanitized, check.countryHint);
+  if (area.isEstimate) {
+    // Facility names could not be confirmed: ask the user to pick a preset
+    // instead of presenting generic guesses as real shelters.
+    return NextResponse.json({
+      sanitizedQuery: check.sanitized,
+      piiDetected: check.piiDetected,
+      piiReason: check.reason,
+      rateLimited: false,
+      needsPresetSelection: true,
+      authMode: quota.authMode,
+      sourceMode: area.sourceMode,
+    });
+  }
+
   return NextResponse.json({
     sanitizedQuery: check.sanitized,
     piiDetected: check.piiDetected,
     piiReason: check.reason,
     rateLimited: false,
+    needsPresetSelection: false,
     authMode: quota.authMode,
     sourceMode: area.sourceMode,
     area,

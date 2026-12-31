@@ -1,6 +1,6 @@
 export type Locale = "en" | "ja";
 
-export type GaugeKey = "warmth" | "water" | "sanitation" | "power" | "calm";
+export type GaugeKey = "warmth" | "water" | "sanitation" | "power";
 
 export type Gauges = Record<GaugeKey, number>;
 
@@ -11,7 +11,6 @@ export type DeckCardId =
   | "portable_toilets"
   | "cassette_stove"
   | "thermal_kit"
-  | "kids_comfort"
   | "neighbor_buddy";
 
 export type DeckCardCategory =
@@ -19,7 +18,6 @@ export type DeckCardCategory =
   | "sanitation"
   | "power"
   | "warmth"
-  | "calm"
   | "community";
 
 export interface DeckCard {
@@ -39,6 +37,10 @@ export interface DeckCard {
     en: string;
     ja: string;
   };
+  impactTip: {
+    en: string;
+    ja: string;
+  };
   shoppingNote: {
     en: string;
     ja: string;
@@ -47,12 +49,31 @@ export interface DeckCard {
 
 export interface CitationLink {
   title: string;
+  titleEn?: string;
+  titleJa?: string;
   url: string;
 }
+
+export type AreaCountry = "JP" | "US";
+
+export type DisasterScenarioId =
+  | "nankai_trough"
+  | "cascadia_csz"
+  | "san_andreas_shakeout"
+  | "new_madrid_nmsz";
+
+export type RegionalTsunamiBand =
+  | "pacific_extreme"
+  | "pacific_major"
+  | "bay_inland"
+  | "distant_national"
+  | "cascadia_coast"
+  | "inland_fault";
 
 export interface AreaLookupResult {
   queryKey: string;
   postalArea: string;
+  country?: AreaCountry;
   areaLabel: {
     en: string;
     ja: string;
@@ -70,9 +91,23 @@ export interface AreaLookupResult {
   heatLossRisk: "HIGH" | "EXTREME" | "MODERATE";
   sourceMode: "preset" | "agentcore";
   citations: CitationLink[];
+  defaultScenarioId?: DisasterScenarioId;
+  tsunamiBand?: RegionalTsunamiBand;
+  tsunamiSummary?: {
+    en: string;
+    ja: string;
+  };
+  /**
+   * True when concrete shelter / water-station names could not be confirmed
+   * (generic fallback). The UI must not present these as real facilities and
+   * asks the user to pick a preset area instead.
+   */
+  isEstimate?: boolean;
 }
 
 export type ChoiceId = "A" | "B" | "C";
+
+export type ShelterLocation = "home" | "shelter";
 
 export interface TurnChoiceDefinition {
   id: ChoiceId;
@@ -86,6 +121,8 @@ export interface TurnChoiceDefinition {
     card: DeckCardId;
     extraDelta: Partial<Gauges>;
   };
+  /** Optional location transition applied after choosing this action. */
+  nextLocation?: ShelterLocation;
   summaryTagKey: string;
 }
 
@@ -105,6 +142,7 @@ export interface SimulationStepLog {
   hourReached: number;
   choiceId: ChoiceId;
   choiceLabelKey: string;
+  location: ShelterLocation;
   baseDrain: Partial<Gauges>;
   choiceDelta: Partial<Gauges>;
   gaugesAfter: Gauges;
@@ -113,6 +151,7 @@ export interface SimulationStepLog {
 export interface FailureDiagnosis {
   failedHour: number;
   failedGauge: GaugeKey;
+  failedGauges?: GaugeKey[];
   rootCauseKey: string;
   recommendedCards: DeckCardId[];
 }
@@ -135,6 +174,8 @@ export type SurvivalRank = "S" | "A" | "B";
 export interface SimulationState {
   deckIds: DeckCardId[];
   area: AreaLookupResult;
+  scenarioId: DisasterScenarioId;
+  location: ShelterLocation;
   turnIndex: number;
   hour: number;
   gauges: Gauges;
@@ -148,6 +189,8 @@ export interface SimulationState {
 export interface SimulationResult {
   deckIds: DeckCardId[];
   areaLabel: string;
+  scenarioId: DisasterScenarioId;
+  finalLocation: ShelterLocation;
   survived: boolean;
   rank: SurvivalRank | null;
   failedHour: number | null;

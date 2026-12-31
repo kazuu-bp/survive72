@@ -48,23 +48,23 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
 +-------------------------------------------------------------------+
 | HOUR 24 / 72 (Turn 2 of 6 — Night 1, 2°C)   [Reset] [Edit Deck]   |
 +-------------------------------------------------------------------+
-| SURVIVAL GAUGES (Status-linked color: Neutral / Amber / Red)      |
-|  Warmth      [######....] 58%   Water/Feed [#######...] 72%       |
-|  Sanitation  [##........] 18%!  Power/Info [######....] 62%       |
-|  Kids Calm   [#####.....] 50%                                     |
+| SURVIVAL GAUGES (4 physical pillars: Neutral / Amber / Red)         |
+|  Warmth      [######....] 58  (72 -> 58, -14)                     |
+|  Water/Food  [#######...] 72  Sanitation [##........] 18!         |
+|  Power       [######....] 62                                      |
 +-------------------------------------------------------------------+
 | EVENT CARD: "Water pipes shut off; 1yo needs diaper change & 4yo  |
 | needs the toilet in the dark."                                    |
 |                                                                   |
 | Choose your family's response:                                    |
-|  (A) Use portable toilets + odor-seal bags  (Sanitation -10, OK)  |
-|  (B) Improvise with trash bags & newspaper  (Sanitation -35,      |
-|                                              Kids Calm -15)       |
-|  (C) Walk to Chofu Daiichi Shelter in 2°C   (Warmth -25,          |
-|                                              Kids Calm -20)       |
+|  (A) Use portable toilets + odor-seal bags                        |
+|      Tip: Seal odor bags tightly and store waste outdoors.        |
+|  (B) Improvise with trash bags & newspaper  (Sanitation -52)      |
+|  (C) Evacuate to shelter for portable toilets (Sanitation -20,    |
+|                                                Warmth -25)        |
 +-------------------------------------------------------------------+
 | OUTCOME / FAILURE DIAGNOSIS (when any gauge hits 0 or Hour 72)    |
-|  [!] FAILED AT HOUR 36: Sanitation & Diapers depleted!            |
+|  [!] FAILED AT HOUR 36: Sanitation depleted!                      |
 |  Root cause: Detached home water shutoff -> 18 toilet uses/day    |
 |  + 7 diapers/day exceeded your starter deck.                      |
 |  [ Fix Missing Items & Retry -> ]  (highlights exact cards!)      |
@@ -86,11 +86,12 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
 |   Shared publicly via token ONLY: Area, Meeting Shelter,          |
 |   Buddy Role ("Water-station run / spare diapers").               |
 |   NEVER exposed: Private family notes, child details, email.      |
+|   [ Preview Shared View (Demo) ] (native <dialog>, no sign-in!)   |
 |   [ Generate / Copy Share Link ]  [ Revoke Link ]                 |
 +-------------------------------------------------------------------+
 | 3. ZERO-SERVER PRINTABLE REFRIGERATOR CARD (Browser-Only!)        |
 |   Badge: [ 0 bytes sent to server — merged locally in browser ]   |
-|   Optional local-only fields: Street memo / Phone / Allergies     |
+|   Optional local-only fields: Family reunion spot / Street memo / Phone / Allergies |
 |   [ Print / Save PDF Refrigerator Card ]                          |
 +-------------------------------------------------------------------+
 ```
@@ -103,10 +104,10 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
   - Turn 2 (12–24h): First Freezing Night (Detached House 1–3°C) — cold floor/walls, 1yo waking/crying.
   - Turn 3 (24–36h): Sanitation & Diaper Crunch — flush toilets unusable, odor/hygiene crisis.
   - Turn 4 (36–48h): Water Truck & Local Shelter Run — walking with 4yo + 1yo vs Neighbor Buddy help.
-  - Turn 5 (48–60h): Second Freezing Night & Power/Car Dilemma — battery drain, car charging vs CO/fuel risks.
-  - Turn 6 (60–72h): Relief Window & Morale Stretch — keeping 4yo calm & 1yo fed until lifelines/aid stabilize.
+  - Turn 5 (48–60h): Second Freezing Night & Power/Car Dilemma — battery drain, car charging vs CO/fuel/DVT warnings.
+  - Turn 6 (60–72h): Relief Window & Family Stretch — checking aid updates with Neighbor Buddy & reassuring kids until lifelines/aid stabilize.
 - **Deterministic Rules (100% pure TypeScript, unit-tested)**:
-  - Each gauge starts at `100` (0–100 scale) and changes deterministically based on:
+  - Each of the 4 physical gauges (`warmth`, `water`, `sanitation`, `power`) starts at `100` (0–100 scale) and changes deterministically based on:
     1. Household baseline drain per 12h (e.g., detached house winter night drains Warmth `-28` without insulation vs `-10` with 1-room tent/foil blankets + gas heater; 2 adults + 4yo + 1yo drain Sanitation `-30` per turn without portable toilets/extra diapers vs `-10` with stocked kit).
     2. Player's selected tactical choice on the Turn Event card.
     3. Local area modifiers (winter low temperature & shelter walking minutes fetched via AgentCore Web Search).
@@ -115,6 +116,10 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
   - **Guaranteed Demo Arc**:
     - Default **Starter Deck** (realistic typical home: 12L water, 10 diapers, small powerbank, flashlight) reliably fails around **Hour 24–36** (Sanitation or Warmth).
     - Adding the recommended missing cards + Neighbor Buddy reliably clears **72h at RANK S**!
+- **Official Government Disaster Scenarios (`src/lib/disasterScenarios.ts` & `src/lib/timelineEvents.ts`)**:
+  - Auto-inferred from area/postal code and strictly filtered by country (JP addresses can select **Nankai Trough 2025** only; US addresses can select only the 3 US scenarios): **Nankai Trough 2025** (Cabinet Office Mar 31, 2025 max-class estimate with regional tsunami height/arrival bands), **Cascadia Subduction Zone M8.7–9.2** (FEMA Region X / USGS, "2 Weeks Ready"), **San Andreas Fault M7.8** (USGS ShakeOut), and **New Madrid Seismic Zone M7.7** (FEMA / MAE Center 8-State).
+  - 7 quick-select presets: Chofu (`182-0026`), Osaka (`530-0001`), Shizuoka (`420-0853`), Sapporo (`060-0001`), Seattle (`98109`), Los Angeles (`90012`), and Memphis (`38103`).
+  - Each scenario drives its own location-aware (Home vs. Shelter) 37-beat 1–2h timeline, deterministic gauge hazard modifiers, collapsible official figures & government citations, failure context notes, and post-72h supply scaling guidance on Victory / `/plan` / printable card.
 
 ---
 
@@ -144,7 +149,7 @@ All migrations live in `migrations/`, explicitly enable RLS, grant only required
    - Runs a lightweight **Amazon Bedrock Converse API** tool-use loop (`amazon.nova-lite` inference profile, explicit `maxTokens: 1024`, capped at **max 3 iterations / up to 4 queries**) inside the Next.js server route—**no AgentCore Runtime needed**.
    - Exposes `bedrock-agentcore` **`InvokeWebSearch`** (`web-search.v1`, 5,000 free queries/month) as a tool so Nova Lite can refine keywords across postal code → municipality, designated evacuation shelters, emergency water stations, and January low temperatures.
    - Discards raw search text extracts after extraction and returns minimal structured JSON (`area_label`, shelters, water stations, winter low temp) plus **mandatory clickable official citation URLs** (kept in browser session state in MVP; shared DB caching deferred to MVP2+).
-5. **Graceful Offline/Local Fallback**: If AWS credentials are absent (local Docker emulator or CI) or rate limit is hit, returns curated deterministic shelter data for built-in presets (e.g., Chofu/Tokyo, Osaka, Seattle) with a clear `sourceMode: "preset" | "agentcore"` badge.
+5. **Graceful Offline/Local Fallback & Preset Selection**: If AWS credentials are absent (local Docker emulator or CI) or the rate limit is hit, curated built-in presets return deterministic shelter data (`sourceMode: "preset" | "agentcore"`). When concrete shelters cannot be confirmed for a non-preset query, `/api/area-lookup` returns `needsPresetSelection: true` without guessed facilities so the UI prompts picking a preset instead of displaying generic estimates, and rate-limited responses render explicit quota/sign-in/reset guidance (`guest`, `user`, or `global`).
 
 ---
 
