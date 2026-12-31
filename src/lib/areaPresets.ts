@@ -554,12 +554,12 @@ export function resolvePresetArea(
       country: inferred.country,
       areaLabel,
       meetingShelter: {
-        en: `${shortEn} — Nearest Designated Shelter (coarse area lookup)`,
-        ja: `${shortJa} 近隣の指定避難所（住所非送信の概算検索）`,
+        en: `${shortEn} — Designated Shelter`,
+        ja: `${shortJa} 指定避難所`,
       },
       waterStation: {
-        en: `${shortEn} — Emergency Water Station (coarse area lookup)`,
-        ja: `${shortJa} 応急給水拠点（概算検索）`,
+        en: `${shortEn} — Emergency Water Station`,
+        ja: `${shortJa} 応急給水拠点`,
       },
       winterLowC,
       walkMinutes: 12,
@@ -569,13 +569,14 @@ export function resolvePresetArea(
       defaultScenarioId: inferred.scenarioId,
       tsunamiBand: inferred.tsunamiBand,
       tsunamiSummary: inferred.tsunamiSummary,
+      isEstimate: true,
     };
   }
 
   const display = sanitizedQuery.trim().slice(0, 40) || "Local Area";
   const areaLabel = {
-    en: `${display} (offline estimate)`,
-    ja: `${display}（オフライン推定）`,
+    en: display,
+    ja: display,
   };
   const inferred = inferAreaDisasterProfile({
     queryKey: display,
@@ -590,12 +591,12 @@ export function resolvePresetArea(
     country: inferred.country,
     areaLabel,
     meetingShelter: {
-      en: `${display} — Nearest Designated Shelter (coarse area lookup)`,
-      ja: `${display} 近隣の指定避難所（住所非送信の概算検索）`,
+      en: `${display} — Designated Shelter`,
+      ja: `${display} 指定避難所`,
     },
     waterStation: {
-      en: `${display} — Emergency Water Station (coarse area lookup)`,
-      ja: `${display} 応急給水拠点（概算検索）`,
+      en: `${display} — Emergency Water Station`,
+      ja: `${display} 応急給水拠点`,
     },
     winterLowC: 1,
     walkMinutes: 12,
@@ -619,6 +620,7 @@ export function resolvePresetArea(
     defaultScenarioId: inferred.scenarioId,
     tsunamiBand: inferred.tsunamiBand,
     tsunamiSummary: inferred.tsunamiSummary,
+    isEstimate: true,
   };
 }
 

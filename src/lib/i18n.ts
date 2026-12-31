@@ -46,10 +46,15 @@ export interface Dictionary {
     areaLookingUp: string;
     areaPrivacyCue: string;
     areaPiiStripped: string;
-    areaRateLimited: string;
-    areaGuestRateLimited: string;
-    postalNotFoundNotice: string;
-    coarseFacilityNote: string;
+    areaSearchingOverlay: string;
+    presetSelectTitle: string;
+    presetSelectBody: string;
+    rateLimitTitle: string;
+    rateLimitGuestBody: string;
+    rateLimitUserBody: string;
+    rateLimitGlobalBody: string;
+    rateLimitSignInBtn: string;
+    rateLimitPresetHint: string;
     sourcePreset: string;
     sourceAgentCore: string;
     sourceRefreshing: string;
@@ -283,12 +288,19 @@ export const DICT: Record<Locale, Dictionary> = {
       areaLookingUp: "…",
       areaPrivacyCue: "No street numbers",
       areaPiiStripped: "Street details stripped",
-      areaRateLimited: "Quota reached · Preset",
-      areaGuestRateLimited: "Daily guest limit (30) · Sign in or use preset",
-      postalNotFoundNotice:
-        "Could not match that postal code — using a coarse estimate (try a city name or preset).",
-      coarseFacilityNote:
-        "Coarse municipal estimate (no street address sent)",
+      areaSearchingOverlay: "Searching shelters & water stations…",
+      presetSelectTitle: "Couldn't confirm shelters for this area",
+      presetSelectBody:
+        "Pick one of the preset areas above, or try a different city name or postal code.",
+      rateLimitTitle: "Today's search limit has been reached",
+      rateLimitGuestBody:
+        "Without sign-in, live search is limited to 10 per device and 30 for all guests per day. Sign in to keep searching (up to 30 per day).",
+      rateLimitUserBody:
+        "You've used all 30 searches for today. The limit resets at 00:00 UTC.",
+      rateLimitGlobalBody:
+        "Live search is paused for today because the service-wide limit was reached. Please try again tomorrow (resets 00:00 UTC).",
+      rateLimitSignInBtn: "Sign in to keep searching",
+      rateLimitPresetHint: "You can still play now by picking a preset area above.",
       sourcePreset: "Preset",
       sourceAgentCore: "Live",
       sourceRefreshing: "Updating…",
@@ -652,12 +664,19 @@ export const DICT: Record<Locale, Dictionary> = {
       areaLookingUp: "…",
       areaPrivacyCue: "番地は自動除去",
       areaPiiStripped: "番地を自動除去",
-      areaRateLimited: "上限到達 · 標準表示",
-      areaGuestRateLimited: "ゲスト上限（30回/日）· ログインまたは標準表示",
-      postalNotFoundNotice:
-        "該当する郵便番号が見つかりませんでした。概算データで体験できます（市区町村名やプリセットでも切替可）。",
-      coarseFacilityNote:
-        "住所非送信の概算検索（近隣の指定拠点目安）",
+      areaSearchingOverlay: "避難所・給水拠点を検索中…",
+      presetSelectTitle: "このエリアの避難所を特定できませんでした",
+      presetSelectBody:
+        "上のプリセットからエリアを選ぶか、別の市区町村名・郵便番号で検索してください。",
+      rateLimitTitle: "本日の検索上限に達しました",
+      rateLimitGuestBody:
+        "ログインしていない場合、実検索は1端末あたり1日10回（ゲスト全体で1日30回）までです。ログインすると1日30回まで検索を続けられます。",
+      rateLimitUserBody:
+        "本日分の30回をすべて使用しました。上限は日本時間 午前9時（UTC 0時）にリセットされます。",
+      rateLimitGlobalBody:
+        "サービス全体の1日の上限に達したため、本日の実検索は停止中です。明日（日本時間 午前9時以降）に再度お試しください。",
+      rateLimitSignInBtn: "ログインして検索を続ける",
+      rateLimitPresetHint: "上のプリセットからエリアを選べば、このまま体験できます。",
       sourcePreset: "標準",
       sourceAgentCore: "実検索",
       sourceRefreshing: "実検索中…",

@@ -1104,6 +1104,19 @@ export async function lookupAreaWithAgent(
       resolvedPostal,
     );
 
+    const meetingShelter = {
+      en: sanitizeFacilityText(parsed.meetingShelterEn, fallback.meetingShelter.en),
+      ja: sanitizeFacilityText(parsed.meetingShelterJa, fallback.meetingShelter.ja),
+    };
+    const waterStation = {
+      en: sanitizeFacilityText(parsed.waterStationEn, fallback.waterStation.en),
+      ja: sanitizeFacilityText(parsed.waterStationJa, fallback.waterStation.ja),
+    };
+    const shelterUnconfirmed =
+      fallback.isEstimate === true &&
+      meetingShelter.en === fallback.meetingShelter.en &&
+      meetingShelter.ja === fallback.meetingShelter.ja;
+
     return {
       queryKey: sanitizedArea,
       postalArea,
@@ -1112,14 +1125,8 @@ export async function lookupAreaWithAgent(
         en: areaLabelEn,
         ja: areaLabelJa,
       },
-      meetingShelter: {
-        en: sanitizeFacilityText(parsed.meetingShelterEn, fallback.meetingShelter.en),
-        ja: sanitizeFacilityText(parsed.meetingShelterJa, fallback.meetingShelter.ja),
-      },
-      waterStation: {
-        en: sanitizeFacilityText(parsed.waterStationEn, fallback.waterStation.en),
-        ja: sanitizeFacilityText(parsed.waterStationJa, fallback.waterStation.ja),
-      },
+      meetingShelter,
+      waterStation,
       winterLowC,
       walkMinutes,
       heatLossRisk: getHeatLossRisk(winterLowC),
@@ -1128,6 +1135,7 @@ export async function lookupAreaWithAgent(
       defaultScenarioId: inferredProfile.scenarioId,
       tsunamiBand: inferredProfile.tsunamiBand,
       tsunamiSummary: inferredProfile.tsunamiSummary,
+      ...(shelterUnconfirmed ? { isEstimate: true } : {}),
     };
   } catch (err) {
     const errorName =

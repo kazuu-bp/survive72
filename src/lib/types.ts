@@ -97,6 +97,12 @@ export interface AreaLookupResult {
     en: string;
     ja: string;
   };
+  /**
+   * True when concrete shelter / water-station names could not be confirmed
+   * (generic fallback). The UI must not present these as real facilities and
+   * asks the user to pick a preset area instead.
+   */
+  isEstimate?: boolean;
 }
 
 export type ChoiceId = "A" | "B" | "C";

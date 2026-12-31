@@ -149,7 +149,7 @@ All migrations live in `migrations/`, explicitly enable RLS, grant only required
    - Runs a lightweight **Amazon Bedrock Converse API** tool-use loop (`amazon.nova-lite` inference profile, explicit `maxTokens: 1024`, capped at **max 3 iterations / up to 4 queries**) inside the Next.js server route—**no AgentCore Runtime needed**.
    - Exposes `bedrock-agentcore` **`InvokeWebSearch`** (`web-search.v1`, 5,000 free queries/month) as a tool so Nova Lite can refine keywords across postal code → municipality, designated evacuation shelters, emergency water stations, and January low temperatures.
    - Discards raw search text extracts after extraction and returns minimal structured JSON (`area_label`, shelters, water stations, winter low temp) plus **mandatory clickable official citation URLs** (kept in browser session state in MVP; shared DB caching deferred to MVP2+).
-5. **Graceful Offline/Local Fallback**: If AWS credentials are absent (local Docker emulator or CI) or rate limit is hit, returns curated deterministic shelter data for built-in presets (e.g., Chofu/Tokyo, Osaka, Seattle) with a clear `sourceMode: "preset" | "agentcore"` badge.
+5. **Graceful Offline/Local Fallback & Preset Selection**: If AWS credentials are absent (local Docker emulator or CI) or the rate limit is hit, curated built-in presets return deterministic shelter data (`sourceMode: "preset" | "agentcore"`). When concrete shelters cannot be confirmed for a non-preset query, `/api/area-lookup` returns `needsPresetSelection: true` without guessed facilities so the UI prompts picking a preset instead of displaying generic estimates, and rate-limited responses render explicit quota/sign-in/reset guidance (`guest`, `user`, or `global`).
 
 ---
 

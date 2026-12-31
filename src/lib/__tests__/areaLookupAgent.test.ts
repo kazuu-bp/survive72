@@ -911,4 +911,92 @@ describe("lookupAreaWithAgent", () => {
     expect(res.waterStation.en).toBe("SPU Emergency Water Station");
     expect(res.waterStation.ja).toBe("SPU 応急給水ポイント");
   });
+
+  it("marks unknown offline queries as estimates without offline-estimate wording", async () => {
+    const { resolvePresetArea } = await import("../areaPresets");
+    for (const query of ["Yokohama", "999-9999"]) {
+      const area = resolvePresetArea(query);
+      expect(area.isEstimate).toBe(true);
+      const combined = [
+        area.areaLabel.en,
+        area.areaLabel.ja,
+        area.meetingShelter.en,
+        area.meetingShelter.ja,
+        area.waterStation.en,
+        area.waterStation.ja,
+      ].join(" ");
+      expect(combined).not.toMatch(/offline estimate|coarse area lookup/i);
+      expect(combined).not.toContain("オフライン推定");
+      expect(combined).not.toContain("概算検索");
+    }
+  });
+
+  it("marks live lookup results as estimates when shelter stays unconfirmed on an unknown area", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    let turn = 0;
+    const bedrockSend = vi.fn(async () => {
+      turn++;
+      if (turn === 1) {
+        return {
+          stopReason: "tool_use",
+          output: {
+            message: {
+              role: "assistant",
+              content: [
+                {
+                  toolUse: {
+                    toolUseId: "unk-1",
+                    name: "web_search",
+                    input: { searchQuery: "999-9999 指定避難所", country: "JP" },
+                  },
+                },
+              ],
+            },
+          },
+        };
+      }
+      return {
+        stopReason: "end_turn",
+        output: {
+          message: {
+            role: "assistant",
+            content: [
+              {
+                text: JSON.stringify({
+                  areaLabelEn: "Unknown Area",
+                  areaLabelJa: "不明エリア",
+                  meetingShelterEn: "Shelter",
+                  meetingShelterJa: "不明",
+                  waterStationEn: "Water Station",
+                  waterStationJa: "不明",
+                  winterLowC: 1,
+                  walkMinutes: 12,
+                  citationUrls: ["https://www.bousai.go.jp/"],
+                }),
+              },
+            ],
+          },
+        },
+      };
+    });
+
+    const agentCoreSend = vi.fn(async () => ({
+      results: [
+        {
+          title: "内閣府 防災情報のページ",
+          url: "https://www.bousai.go.jp/",
+          text: "防災情報ポータル。",
+        },
+      ],
+    }));
+
+    const res = await lookupAreaWithAgent("999-9999", "JP", {
+      bedrock: { send: bedrockSend },
+      agentCore: { send: agentCoreSend },
+      forceLive: true,
+    });
+
+    expect(res.sourceMode).toBe("agentcore");
+    expect(res.isEstimate).toBe(true);
+  });
 });

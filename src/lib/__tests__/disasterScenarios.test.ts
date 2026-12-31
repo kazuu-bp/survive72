@@ -222,5 +222,16 @@ describe("disasterScenarios catalog & inference", () => {
     expect(ny.country).toBe("US");
     expect(ny.defaultScenarioId).toBe("new_madrid_nmsz");
     expect(ny.citations[0]?.url).toContain("ready.gov");
+    expect(ny.isEstimate).toBe(true);
+    expect(ny.areaLabel.en).not.toMatch(/offline estimate/i);
+    expect(ny.areaLabel.ja).not.toContain("オフライン推定");
+
+    for (const curated of [
+      AREA_PRESETS["182-0026"],
+      resolvePresetArea("182-0011"),
+      resolvePresetArea("98109"),
+    ]) {
+      expect(curated.isEstimate).toBeFalsy();
+    }
   });
 });

@@ -11,6 +11,8 @@ import {
   Droplets,
   ExternalLink,
   Home,
+  Loader2,
+  LogIn,
   MapPin,
   Play,
   Search,
@@ -54,6 +56,8 @@ function SetupContent() {
     currentDeckIds,
     setCurrentDeckIds,
     toggleDeckCard,
+    user,
+    openAuthModal,
   } = useSurvive72();
 
   const activeScenario = DISASTER_SCENARIOS[scenarioId];
@@ -84,10 +88,17 @@ function SetupContent() {
   const [backgroundRefreshing, setBackgroundRefreshing] = useState(false);
   const [piiStrippedNotice, setPiiStrippedNotice] = useState<string | null>(null);
   const [rateLimitedNotice, setRateLimitedNotice] = useState<
-    "none" | "guest" | "general"
+    "none" | "guest" | "user" | "global"
   >("none");
-  const [postalNotFoundNotice, setPostalNotFoundNotice] = useState(false);
+  const [rateLimitedNeedsPreset, setRateLimitedNeedsPreset] = useState(false);
+  const [presetSelectNotice, setPresetSelectNotice] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+
+  const effectiveRateLimitNotice =
+    rateLimitedNotice === "guest" && user ? "none" : rateLimitedNotice;
+  const highlightPresets =
+    presetSelectNotice ||
+    (effectiveRateLimitNotice !== "none" && rateLimitedNeedsPreset);
 
   const lookupAbortRef = useRef<AbortController | null>(null);
   const lookupSeqRef = useRef(0);
@@ -118,7 +129,8 @@ function SetupContent() {
     if (!background) {
       setLookupError(null);
       setRateLimitedNotice("none");
-      setPostalNotFoundNotice(false);
+      setRateLimitedNeedsPreset(false);
+      setPresetSelectNotice(false);
     }
 
     const check = sanitizeAreaInput(rawInput);
@@ -170,39 +182,65 @@ function SetupContent() {
       if (seq !== lookupSeqRef.current) return;
       if (!resp.ok) {
         if (!background) {
-          setLookupError(t.setup.areaPrivacyCue);
+          if (resp.status === 400) {
+            setLookupError(t.setup.areaPrivacyCue);
+          } else {
+            const fallback = resolvePresetArea(check.sanitized);
+            if (!fallback.isEstimate) {
+              setArea(fallback);
+              setQueryDraft(null);
+            } else {
+              setPresetSelectNotice(true);
+            }
+          }
         }
         return;
       }
       const data = (await resp.json()) as {
-        area: AreaLookupResult;
+        area?: AreaLookupResult;
         rateLimited?: boolean;
         rateLimitReason?: string;
-        postalNotFound?: boolean;
+        needsPresetSelection?: boolean;
         piiDetected?: boolean;
         sanitizedQuery?: string;
       };
       if (seq !== lookupSeqRef.current) return;
-      // Only let background refresh overwrite preset if it brought live AgentCore data
-      if (!background || data.area.sourceMode === "agentcore") {
+
+      if (data.rateLimited) {
+        if (!background) {
+          const mode =
+            data.rateLimitReason === "guest_daily_limit" ||
+            data.rateLimitReason === "guest_ip_limit"
+              ? "guest"
+              : data.rateLimitReason === "user_daily_limit"
+                ? "user"
+                : "global";
+          setRateLimitedNotice(mode);
+          setRateLimitedNeedsPreset(
+            Boolean(data.needsPresetSelection || !data.area),
+          );
+          if (data.area && !data.area.isEstimate) {
+            setArea(data.area);
+            setQueryDraft(null);
+          }
+        }
+      } else if (
+        data.needsPresetSelection ||
+        !data.area ||
+        data.area.isEstimate
+      ) {
+        if (!background) {
+          setPresetSelectNotice(true);
+        }
+      } else if (!background || data.area.sourceMode === "agentcore") {
         setArea(data.area);
         setQueryDraft(null);
       }
-      if (!background) {
-        if (data.rateLimited) {
-          const isGuestCap =
-            data.rateLimitReason === "guest_daily_limit" ||
-            data.rateLimitReason === "guest_ip_limit";
-          setRateLimitedNotice(isGuestCap ? "guest" : "general");
-        }
-        if (data.postalNotFound) {
-          setPostalNotFoundNotice(true);
-        }
-        if (data.piiDetected && !check.piiDetected) {
-          setPiiStrippedNotice(
-            `${t.setup.areaPiiStripped} (${data.sanitizedQuery ?? data.area.postalArea})`,
-          );
-        }
+
+      if (!background && data.piiDetected && !check.piiDetected) {
+        setPiiStrippedNotice(
+          `${t.setup.areaPiiStripped} (${data.sanitizedQuery ?? data.area?.postalArea ?? check.sanitized})`,
+        );
       }
     } catch (err) {
       if (seq !== lookupSeqRef.current) return;
@@ -210,14 +248,11 @@ function SetupContent() {
         err instanceof DOMException && err.name === "AbortError";
       if (!background && (!isAbort || timedOut)) {
         const fallback = resolvePresetArea(check.sanitized);
-        setArea(fallback);
-        setQueryDraft(null);
-        if (
-          check.isPostalCode &&
-          (fallback.areaLabel.en.includes("offline estimate") ||
-            fallback.areaLabel.ja.includes("オフライン推定"))
-        ) {
-          setPostalNotFoundNotice(true);
+        if (!fallback.isEstimate) {
+          setArea(fallback);
+          setQueryDraft(null);
+        } else {
+          setPresetSelectNotice(true);
         }
       }
     } finally {
@@ -241,7 +276,8 @@ function SetupContent() {
     setLookupError(null);
     setPiiStrippedNotice(null);
     setRateLimitedNotice("none");
-    setPostalNotFoundNotice(false);
+    setRateLimitedNeedsPreset(false);
+    setPresetSelectNotice(false);
     void runAreaLookup(code, { background: true });
   }
 
@@ -318,8 +354,9 @@ function SetupContent() {
                 : t.setup.sourcePreset}
             </span>
             {backgroundRefreshing && (
-              <span className="text-[10px] font-medium opacity-80">
-                · {t.setup.sourceRefreshing}
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium opacity-80">
+                <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
+                <span>· {t.setup.sourceRefreshing}</span>
               </span>
             )}
           </span>
@@ -343,7 +380,7 @@ function SetupContent() {
               onChange={(e) => {
                 setQueryDraft({ base: area.postalArea, value: e.target.value });
                 setLookupError(null);
-                setPostalNotFoundNotice(false);
+                setPresetSelectNotice(false);
               }}
               placeholder={t.setup.areaPlaceholder}
               className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3.5 text-sm text-[#111827] placeholder:text-[#71717a] focus:border-[#111827] focus:outline-none"
@@ -355,7 +392,11 @@ function SetupContent() {
             disabled={lookingUp}
             className="flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#111827] bg-white px-4 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#111827] hover:text-white disabled:opacity-60"
           >
-            <Search className="h-4 w-4" aria-hidden="true" />
+            {lookingUp ? (
+              <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+            ) : (
+              <Search className="h-4 w-4" aria-hidden="true" />
+            )}
             <span>
               {lookingUp ? t.setup.areaLookingUp : t.setup.areaLookupBtn}
             </span>
@@ -363,7 +404,14 @@ function SetupContent() {
         </form>
 
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div
+            id="preset-area-group"
+            className={`flex flex-wrap items-center gap-1.5 transition-colors ${
+              highlightPresets
+                ? "rounded-xl border border-amber-300 bg-amber-50/70 p-1.5 ring-2 ring-amber-200/80"
+                : ""
+            }`}
+          >
             {PRESET_QUICK_LIST.map((preset) => (
               <button
                 key={preset.code}
@@ -401,22 +449,60 @@ function SetupContent() {
           </div>
         )}
 
-        {postalNotFoundNotice && (
-          <p
-            id="postal-not-found-notice"
+        {presetSelectNotice && effectiveRateLimitNotice === "none" && (
+          <div
+            id="preset-select-notice"
             role="status"
-            className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-xs font-medium text-amber-900"
+            className="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950"
           >
-            {t.setup.postalNotFoundNotice}
-          </p>
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-bold">{t.setup.presetSelectTitle}</p>
+              <p className="text-xs leading-relaxed text-amber-900">
+                {t.setup.presetSelectBody}
+              </p>
+            </div>
+          </div>
         )}
 
-        {rateLimitedNotice !== "none" && (
-          <p className="mt-2 text-xs font-medium text-amber-800">
-            {rateLimitedNotice === "guest"
-              ? t.setup.areaGuestRateLimited
-              : t.setup.areaRateLimited}
-          </p>
+        {effectiveRateLimitNotice !== "none" && (
+          <div
+            id="rate-limit-notice"
+            role="alert"
+            className="mt-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-amber-950"
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+                aria-hidden="true"
+              />
+              <p className="text-sm font-bold">{t.setup.rateLimitTitle}</p>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-amber-900">
+              {effectiveRateLimitNotice === "guest"
+                ? t.setup.rateLimitGuestBody
+                : effectiveRateLimitNotice === "user"
+                  ? t.setup.rateLimitUserBody
+                  : t.setup.rateLimitGlobalBody}
+            </p>
+            <p className="mt-1 text-xs font-medium text-amber-900">
+              {t.setup.rateLimitPresetHint}
+            </p>
+            {effectiveRateLimitNotice === "guest" && (
+              <button
+                id="rate-limit-signin-btn"
+                type="button"
+                onClick={openAuthModal}
+                className="mt-2.5 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#115e59]"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t.setup.rateLimitSignInBtn}</span>
+              </button>
+            )}
+          </div>
         )}
         {lookupError && (
           <p className="mt-2 text-xs font-medium text-red-700">{lookupError}</p>
@@ -432,18 +518,21 @@ function SetupContent() {
             area.waterStation[lang],
             area.areaLabel[lang],
           );
-          const isCoarseEstimate =
-            area.meetingShelter.en.includes("coarse area lookup") ||
-            area.meetingShelter.ja.includes("概算検索");
           const walkDisplay =
             lang === "ja"
               ? `約${area.walkMinutes}${t.setup.walkMinLabel}`
               : `~${area.walkMinutes} ${t.setup.walkMinLabel}`;
           return (
-            <div
-              id="area-summary"
-              className="mt-3.5 grid gap-3 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 sm:grid-cols-3"
-            >
+            <div className="relative mt-3.5" aria-busy={lookingUp}>
+              <div
+                id="area-summary"
+                inert={lookingUp || undefined}
+                className={`grid gap-3 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 transition-[opacity,filter] duration-150 sm:grid-cols-3 ${
+                  lookingUp
+                    ? "pointer-events-none select-none opacity-45 grayscale"
+                    : ""
+                }`}
+              >
               <div className="min-w-0">
                 <div className="text-[11px] font-medium text-[#52525b]">
                   {t.setup.shelterLabel}
@@ -471,11 +560,6 @@ function SetupContent() {
                     </a>
                   )}
                 </div>
-                {isCoarseEstimate && (
-                  <p className="mt-1 text-[10px] font-medium text-[#52525b]">
-                    {t.setup.coarseFacilityNote}
-                  </p>
-                )}
               </div>
 
               <div className="min-w-0">
@@ -533,6 +617,23 @@ function SetupContent() {
                   </span>
                 </div>
               </div>
+              </div>
+              {lookingUp && (
+                <div
+                  id="area-loading-overlay"
+                  role="status"
+                  aria-live="polite"
+                  className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-white/60 backdrop-blur-[1px]"
+                >
+                  <div className="flex items-center gap-2.5 rounded-full border border-[var(--color-line)] bg-white/95 px-4 py-2 text-xs font-semibold text-[#111827] shadow-sm">
+                    <progress
+                      aria-label={t.setup.areaSearchingOverlay}
+                      className="loading-spinner"
+                    />
+                    <span>{t.setup.areaSearchingOverlay}</span>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })()}
@@ -540,7 +641,11 @@ function SetupContent() {
         {/* Official Disaster Scenario Selector & Regional Hazard Bar */}
         <div
           id="scenario-selector-box"
-          className="mt-3 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3"
+          aria-busy={lookingUp}
+          inert={lookingUp || undefined}
+          className={`mt-3 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 transition-[opacity,filter] duration-150 ${
+            lookingUp ? "pointer-events-none select-none opacity-45 grayscale" : ""
+          }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-[#52525b]">

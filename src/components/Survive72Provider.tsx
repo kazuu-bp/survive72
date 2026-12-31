@@ -127,10 +127,17 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
         const raw = window.sessionStorage.getItem(SESSION_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<PersistedSessionState>;
-          const hydratedArea = parsed.area?.areaLabel?.en
-            ? parsed.area
-            : AREA_PRESETS[DEFAULT_PRESET_KEY];
-          if (parsed.area?.areaLabel?.en) setAreaState(parsed.area);
+          const isStaleEstimate =
+            parsed.area?.isEstimate === true ||
+            Boolean(parsed.area?.areaLabel?.en?.includes("offline estimate")) ||
+            Boolean(parsed.area?.areaLabel?.ja?.includes("オフライン推定"));
+          const hydratedArea =
+            parsed.area?.areaLabel?.en && !isStaleEstimate
+              ? parsed.area
+              : AREA_PRESETS[DEFAULT_PRESET_KEY];
+          if (parsed.area?.areaLabel?.en && !isStaleEstimate) {
+            setAreaState(parsed.area);
+          }
           setScenarioIdState(
             getEffectiveScenarioId(
               hydratedArea,
