@@ -1,5 +1,6 @@
 import type { ResolvedPostalArea } from "./postalResolver";
 import type {
+  AreaCountry,
   AreaLookupResult,
   CitationLink,
   DisasterScenarioId,
@@ -10,6 +11,16 @@ import type {
 
 export const DISASTER_SCENARIO_IDS = [
   "nankai_trough",
+  "cascadia_csz",
+  "san_andreas_shakeout",
+  "new_madrid_nmsz",
+] as const satisfies readonly DisasterScenarioId[];
+
+export const JP_DISASTER_SCENARIO_IDS = [
+  "nankai_trough",
+] as const satisfies readonly DisasterScenarioId[];
+
+export const US_DISASTER_SCENARIO_IDS = [
   "cascadia_csz",
   "san_andreas_shakeout",
   "new_madrid_nmsz",
@@ -27,6 +38,7 @@ export interface ScenarioStat {
 
 export interface DisasterScenarioProfile {
   id: DisasterScenarioId;
+  country: AreaCountry;
   shortLabel: LocalizedText;
   title: LocalizedText;
   authority: LocalizedText;
@@ -46,6 +58,7 @@ export const DISASTER_SCENARIOS: Record<
 > = {
   nankai_trough: {
     id: "nankai_trough",
+    country: "JP",
     shortLabel: {
       en: "Nankai Trough 2025",
       ja: "南海トラフ 2025",
@@ -138,6 +151,7 @@ export const DISASTER_SCENARIOS: Record<
   },
   cascadia_csz: {
     id: "cascadia_csz",
+    country: "US",
     shortLabel: {
       en: "Cascadia M9",
       ja: "カスケード M9",
@@ -230,6 +244,7 @@ export const DISASTER_SCENARIOS: Record<
   },
   san_andreas_shakeout: {
     id: "san_andreas_shakeout",
+    country: "US",
     shortLabel: {
       en: "San Andreas M7.8",
       ja: "サンアンドレアス M7.8",
@@ -322,6 +337,7 @@ export const DISASTER_SCENARIOS: Record<
   },
   new_madrid_nmsz: {
     id: "new_madrid_nmsz",
+    country: "US",
     shortLabel: {
       en: "New Madrid M7.7",
       ja: "ニューマドリッド M7.7",
@@ -392,7 +408,7 @@ export const DISASTER_SCENARIOS: Record<
       },
       warmth: {
         en: "2.6M households lose power across hard-rock midwestern states where winter lows dip near freezing.",
-        ja: "260万世帯の停電と冬季の冷え込みが重なり、防寒なしでは室内温度を維持できません。",
+        ja: "260万世帯の停電と冬季の冷え込みが重なり、防寒なしでは体温・室温を維持できません。",
       },
       power: {
         en: "FEMA's 8-state scenario projects ~2.6M blackouts and severed east-west energy corridors.",
@@ -415,6 +431,7 @@ export const DISASTER_SCENARIOS: Record<
 };
 
 export interface InferredDisasterProfile {
+  country: AreaCountry;
   scenarioId: DisasterScenarioId;
   tsunamiBand: RegionalTsunamiBand;
   tsunamiSummary: LocalizedText;
@@ -525,6 +542,7 @@ function makeNankaiExtreme(entry: {
   labelEn: string;
 }): InferredDisasterProfile {
   return {
+    country: "JP",
     scenarioId: "nankai_trough",
     tsunamiBand: "pacific_extreme",
     tsunamiSummary: {
@@ -546,6 +564,7 @@ function makeNankaiMajor(entry: {
   labelEn: string;
 }): InferredDisasterProfile {
   return {
+    country: "JP",
     scenarioId: "nankai_trough",
     tsunamiBand: "pacific_major",
     tsunamiSummary: {
@@ -561,6 +580,7 @@ function makeNankaiMajor(entry: {
 
 function makeOsakaSetoProfile(): InferredDisasterProfile {
   return {
+    country: "JP",
     scenarioId: "nankai_trough",
     tsunamiBand: "bay_inland",
     tsunamiSummary: {
@@ -576,6 +596,7 @@ function makeOsakaSetoProfile(): InferredDisasterProfile {
 
 function makeTokyoBayProfile(): InferredDisasterProfile {
   return {
+    country: "JP",
     scenarioId: "nankai_trough",
     tsunamiBand: "bay_inland",
     tsunamiSummary: {
@@ -591,6 +612,7 @@ function makeTokyoBayProfile(): InferredDisasterProfile {
 
 function makeDistantNationalProfile(): InferredDisasterProfile {
   return {
+    country: "JP",
     scenarioId: "nankai_trough",
     tsunamiBand: "distant_national",
     tsunamiSummary: {
@@ -606,6 +628,7 @@ function makeDistantNationalProfile(): InferredDisasterProfile {
 
 function makeCascadiaProfile(): InferredDisasterProfile {
   return {
+    country: "US",
     scenarioId: "cascadia_csz",
     tsunamiBand: "cascadia_coast",
     tsunamiSummary: {
@@ -621,6 +644,7 @@ function makeCascadiaProfile(): InferredDisasterProfile {
 
 function makeSanAndreasProfile(): InferredDisasterProfile {
   return {
+    country: "US",
     scenarioId: "san_andreas_shakeout",
     tsunamiBand: "inland_fault",
     tsunamiSummary: {
@@ -636,6 +660,7 @@ function makeSanAndreasProfile(): InferredDisasterProfile {
 
 function makeNewMadridProfile(): InferredDisasterProfile {
   return {
+    country: "US",
     scenarioId: "new_madrid_nmsz",
     tsunamiBand: "inland_fault",
     tsunamiSummary: {
@@ -757,6 +782,8 @@ export function inferAreaDisasterProfile(
   areaLike: {
     queryKey?: string;
     postalArea?: string;
+    country?: AreaCountry;
+    countryHint?: "JP" | "US" | "GLOBAL";
     areaLabel?: { en: string; ja: string };
   },
   resolvedPostal?: ResolvedPostalArea | null,
@@ -789,70 +816,116 @@ export function inferAreaDisasterProfile(
       ? Number(resolvedPostal.postalCode)
       : NaN;
 
-  // 1. Explicit US keywords / states / ZIP ranges
-  if (resolvedPostal?.country === "US") {
-    const st = (resolvedPostal.prefectureEn ?? "").toUpperCase();
+  // 1. Japan resolved postal short-circuits before US keyword heuristics
+  if (resolvedPostal?.country !== "JP") {
+    if (resolvedPostal?.country === "US") {
+      const st = (resolvedPostal.prefectureEn ?? "").toUpperCase();
+      if (
+        ["WA", "OR", "AK", "ID", "WASHINGTON", "OREGON"].includes(st) ||
+        (st === "CA" &&
+          Number.isFinite(usZipNum) &&
+          ((usZipNum >= 95500 && usZipNum <= 95599) ||
+            (usZipNum >= 96000 && usZipNum <= 96199)))
+      ) {
+        return makeCascadiaProfile();
+      }
+      if (["CA", "NV", "AZ", "CALIFORNIA"].includes(st)) {
+        return makeSanAndreasProfile();
+      }
+      return makeNewMadridProfile();
+    }
+
+    // Check Washington, D.C. BEFORE Washington state
     if (
-      ["WA", "OR", "AK", "ID", "WASHINGTON", "OREGON"].includes(st) ||
-      (st === "CA" &&
-        Number.isFinite(usZipNum) &&
-        ((usZipNum >= 95500 && usZipNum <= 95599) ||
-          (usZipNum >= 96000 && usZipNum <= 96199)))
+      /\bwashington,?\s*d\.?c\.?(?!\w)/.test(lower) ||
+      /ワシントン\s*d\.?c/.test(lower)
+    ) {
+      return makeNewMadridProfile();
+    }
+
+    if (
+      /\b(?:seattle|portland|tacoma|spokane|eugene|olympia|anchorage|cascadia|washington|oregon|alaska|idaho)\b/.test(
+        lower,
+      ) ||
+      /,\s*(?:wa|or|ak|id)\b/.test(lower) ||
+      lower.includes("シアトル") ||
+      lower.includes("ポートランド") ||
+      lower.includes("タコマ") ||
+      lower.includes("アンカレッジ") ||
+      lower.includes("カスケード") ||
+      lower.includes("ワシントン州") ||
+      lower.includes("オレゴン州") ||
+      lower.includes("アラスカ")
     ) {
       return makeCascadiaProfile();
     }
-    if (["CA", "NV", "AZ", "CALIFORNIA"].includes(st)) {
-      return makeSanAndreasProfile();
-    }
-    return makeNewMadridProfile();
-  }
 
-  if (
-    /\b(?:seattle|portland|cascadia|washington|oregon)\b/.test(lower) ||
-    lower.includes("シアトル") ||
-    lower.includes("ポートランド") ||
-    lower.includes("カスケード")
-  ) {
-    return makeCascadiaProfile();
-  }
-
-  if (
-    /\b(?:los angeles|san francisco|san diego|california|san andreas|socal|la)\b/.test(
-      lower,
-    ) ||
-    lower.includes("ロサンゼルス") ||
-    lower.includes("サンフランシスコ") ||
-    lower.includes("サンアンドレアス")
-  ) {
-    return makeSanAndreasProfile();
-  }
-
-  if (
-    /\b(?:memphis|st\.?\s*louis|little rock|nashville|new madrid)\b/.test(
-      lower,
-    ) ||
-    lower.includes("メンフィス") ||
-    lower.includes("セントルイス") ||
-    lower.includes("ニューマドリッド")
-  ) {
-    return makeNewMadridProfile();
-  }
-
-  if (Number.isFinite(usZipNum) && !jpPostal) {
     if (
-      (usZipNum >= 97000 && usZipNum <= 99499) ||
-      (usZipNum >= 95500 && usZipNum <= 95599) ||
-      (usZipNum >= 96000 && usZipNum <= 96199)
-    ) {
-      return makeCascadiaProfile();
-    }
-    if (
-      (usZipNum >= 90000 && usZipNum <= 95499) ||
-      (usZipNum >= 95600 && usZipNum <= 95999)
+      /\b(?:los angeles|san francisco|san diego|san jose|oakland|sacramento|fresno|las vegas|phoenix|california|nevada|arizona|san andreas|socal|bay area|la)\b/.test(
+        lower,
+      ) ||
+      /,\s*(?:ca|nv|az)\b/.test(lower) ||
+      lower.includes("ロサンゼルス") ||
+      lower.includes("サンフランシスコ") ||
+      lower.includes("サンディエゴ") ||
+      lower.includes("サンノゼ") ||
+      lower.includes("ラスベガス") ||
+      lower.includes("カリフォルニア") ||
+      lower.includes("サンアンドレアス")
     ) {
       return makeSanAndreasProfile();
     }
-    if (usZipNum >= 501 && usZipNum <= 89999) {
+
+    if (
+      /\b(?:memphis|st\.?\s*louis|little rock|nashville|new madrid|chicago|new york|nyc|boston|miami|houston|dallas|austin|atlanta|denver|philadelphia|detroit|minneapolis|new orleans|charleston|united states|usa|america)\b/.test(
+        lower,
+      ) ||
+      /(?:^|[\s,(])u\.s\.a?\.?(?=$|[\s,)])/.test(lower) ||
+      /,\s*(?:tn|mo|il|ar|ky|in|ms|al|ny|ma|fl|tx|ga|co|pa|oh|mi|mn|sc|nc|va|md|nj|ct|wi|ia|ks|ne|ok|ut|nm|hi|dc)\b/.test(
+        lower,
+      ) ||
+      lower.includes("メンフィス") ||
+      lower.includes("セントルイス") ||
+      lower.includes("ニューマドリッド") ||
+      lower.includes("ニューヨーク") ||
+      lower.includes("シカゴ") ||
+      lower.includes("ボストン") ||
+      lower.includes("マイアミ") ||
+      lower.includes("ヒューストン") ||
+      lower.includes("ダラス") ||
+      lower.includes("オースティン") ||
+      lower.includes("アトランタ") ||
+      lower.includes("デンバー") ||
+      lower.includes("フィラデルフィア") ||
+      lower.includes("米国") ||
+      lower.includes("アメリカ")
+    ) {
+      return makeNewMadridProfile();
+    }
+
+    if (Number.isFinite(usZipNum) && !jpPostal) {
+      if (
+        (usZipNum >= 97000 && usZipNum <= 99499) ||
+        (usZipNum >= 95500 && usZipNum <= 95599) ||
+        (usZipNum >= 96000 && usZipNum <= 96199)
+      ) {
+        return makeCascadiaProfile();
+      }
+      if (
+        (usZipNum >= 90000 && usZipNum <= 95499) ||
+        (usZipNum >= 95600 && usZipNum <= 95999)
+      ) {
+        return makeSanAndreasProfile();
+      }
+      if (usZipNum >= 501 && usZipNum <= 89999) {
+        return makeNewMadridProfile();
+      }
+    }
+
+    if (
+      (areaLike.country === "US" || areaLike.countryHint === "US") &&
+      !jpPostal
+    ) {
       return makeNewMadridProfile();
     }
   }
@@ -900,17 +973,68 @@ export function inferAreaDisasterProfile(
   return makeTokyoBayProfile();
 }
 
+export function getAreaCountry(
+  areaLike: {
+    country?: AreaCountry;
+    defaultScenarioId?: DisasterScenarioId;
+    queryKey?: string;
+    postalArea?: string;
+    areaLabel?: { en: string; ja: string };
+  },
+  resolvedPostal?: ResolvedPostalArea | null,
+): AreaCountry {
+  if (areaLike.country === "JP" || areaLike.country === "US") {
+    return areaLike.country;
+  }
+  if (resolvedPostal?.country === "JP" || resolvedPostal?.country === "US") {
+    return resolvedPostal.country;
+  }
+  if (
+    areaLike.defaultScenarioId &&
+    DISASTER_SCENARIO_IDS.includes(areaLike.defaultScenarioId)
+  ) {
+    return DISASTER_SCENARIOS[areaLike.defaultScenarioId].country;
+  }
+  return inferAreaDisasterProfile(areaLike, resolvedPostal).country;
+}
+
+export function getAllowedScenarioIdsForArea(
+  areaLike: {
+    country?: AreaCountry;
+    defaultScenarioId?: DisasterScenarioId;
+    queryKey?: string;
+    postalArea?: string;
+    areaLabel?: { en: string; ja: string };
+  },
+  resolvedPostal?: ResolvedPostalArea | null,
+): readonly DisasterScenarioId[] {
+  return getAreaCountry(areaLike, resolvedPostal) === "US"
+    ? US_DISASTER_SCENARIO_IDS
+    : JP_DISASTER_SCENARIO_IDS;
+}
+
+export function isScenarioAllowedForArea(
+  areaLike: {
+    country?: AreaCountry;
+    defaultScenarioId?: DisasterScenarioId;
+    queryKey?: string;
+    postalArea?: string;
+    areaLabel?: { en: string; ja: string };
+  },
+  scenarioId: DisasterScenarioId,
+): boolean {
+  return getAllowedScenarioIdsForArea(areaLike).includes(scenarioId);
+}
+
 export function getEffectiveScenarioId(
   area: AreaLookupResult,
   override?: DisasterScenarioId | null,
 ): DisasterScenarioId {
-  if (override && DISASTER_SCENARIO_IDS.includes(override)) {
+  const allowed = getAllowedScenarioIdsForArea(area);
+  if (override && allowed.includes(override)) {
     return override;
   }
-  if (
-    area.defaultScenarioId &&
-    DISASTER_SCENARIO_IDS.includes(area.defaultScenarioId)
-  ) {
+  if (area.defaultScenarioId && allowed.includes(area.defaultScenarioId)) {
     return area.defaultScenarioId;
   }
   return inferAreaDisasterProfile(area).scenarioId;

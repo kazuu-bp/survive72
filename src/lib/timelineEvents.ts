@@ -1,5 +1,5 @@
 import { GAUGE_KEYS } from "./simulation";
-import type { DisasterScenarioId, Gauges } from "./types";
+import type { DisasterScenarioId, Gauges, ShelterLocation } from "./types";
 
 export type TimelineCategory =
   | "tsunami"
@@ -7,6 +7,7 @@ export type TimelineCategory =
   | "infra"
   | "weather"
   | "home"
+  | "shelter"
   | "relief";
 
 export interface TimelineBeat {
@@ -1419,11 +1420,386 @@ export const TIMELINE_BEATS_BY_SCENARIO: Record<
 export const TIMELINE_BEATS_BY_TURN: Record<number, TimelineBeat[]> =
   TIMELINE_BEATS_BY_SCENARIO.nankai_trough;
 
+export const SHELTER_TIMELINE_OVERRIDES: Record<
+  DisasterScenarioId,
+  Partial<
+    Record<
+      number,
+      Partial<Record<number, Pick<TimelineBeat, "category" | "headline">>>
+    >
+  >
+> = {
+  nankai_trough: {
+    1: {
+      14: {
+        category: "weather",
+        headline: {
+          en: "Cold walk to {shelter}; icy gym floor wakes 1yo crying",
+          ja: "{shelter}への避難移動と体育館の底冷えで1歳が夜泣き",
+        },
+      },
+      24: {
+        category: "shelter",
+        headline: {
+          en: "24h elapsed at {shelter} — 35.7M sewer outage strains toilets",
+          ja: "24時間経過（{shelter}）・最大3,570万人の下水停止でトイレ逼迫",
+        },
+      },
+    },
+    2: {
+      26: {
+        category: "shelter",
+        headline: {
+          en: "Sewer shutoffs persist; long queues at {shelter} portable toilets",
+          ja: "下水道停止が継続・{shelter}の仮設トイレに長蛇の列",
+        },
+      },
+      34: {
+        category: "shelter",
+        headline: {
+          en: "Diapers run low in crowded {shelter}; hygiene fatigue grows",
+          ja: "混雑する{shelter}で1歳のおむつ不足・衛生悪化が深刻化",
+        },
+      },
+    },
+    3: {
+      44: {
+        category: "shelter",
+        headline: {
+          en: "Queue & shelter fatigue build at {shelter}; dusk approaches",
+          ja: "{shelter}での待機と給水列の疲労が蓄積・夕暮れ前に防寒準備",
+        },
+      },
+      46: {
+        category: "weather",
+        headline: {
+          en: "Cold surge hits; {shelter} gym floor drops toward {temp}°C",
+          ja: "強い寒気流入・今夜も{shelter}の体育館は{temp}℃級の底冷え",
+        },
+      },
+      48: {
+        category: "shelter",
+        headline: {
+          en: "48h elapsed — Night 2 at {shelter} with charging outlets full",
+          ja: "48時間経過・電源満員のまま{shelter}で2日目の夜へ",
+        },
+      },
+    },
+    4: {
+      50: {
+        category: "shelter",
+        headline: {
+          en: "Phones at 20%; {shelter} outlets full — conserve for alerts",
+          ja: "スマホ残量20%・{shelter}の電源は満員、情報受信に温存必須",
+        },
+      },
+      56: {
+        category: "quake",
+        headline: {
+          en: "Late-night tremor shakes {shelter} gym; follow-on quake watch",
+          ja: "深夜の余震で{shelter}の体育館が大きく揺れる・後発地震に警戒",
+        },
+      },
+    },
+    5: {
+      64: {
+        category: "shelter",
+        headline: {
+          en: "Day 3 in crowded {shelter} wears down 4yo; calm care is critical",
+          ja: "発災3日目の混雑する{shelter}で4歳が疲弊・心のケアが鍵",
+        },
+      },
+      68: {
+        category: "relief",
+        headline: {
+          en: "Aid supplies (water, blankets, diapers) arrive at {shelter}",
+          ja: "{shelter}へ救援物資（水・毛布・おむつ）が到着・配布準備",
+        },
+      },
+      70: {
+        category: "infra",
+        headline: {
+          en: "Phased power returns; check home breakers before returning home",
+          ja: "一部エリアで順次通電・帰宅前に自宅のブレーカー確認を徹底",
+        },
+      },
+    },
+  },
+  cascadia_csz: {
+    1: {
+      14: {
+        category: "weather",
+        headline: {
+          en: "Damp cold walk to {shelter}; chilly gym floor wakes 1yo",
+          ja: "冷涼湿潤な{shelter}への移動と体育館の冷えで1歳が目を覚ます",
+        },
+      },
+      24: {
+        category: "shelter",
+        headline: {
+          en: "24h elapsed at {shelter} — 13k–25k deaths estimated across CSZ",
+          ja: "24時間経過（{shelter}）・死者1.3〜2.5万人規模の被害が判明",
+        },
+      },
+    },
+    2: {
+      26: {
+        category: "shelter",
+        headline: {
+          en: "Broken water & sewer mains overwhelm {shelter} portable toilets",
+          ja: "上下水道破断により{shelter}の仮設トイレが混雑・逼迫",
+        },
+      },
+      34: {
+        category: "shelter",
+        headline: {
+          en: "Diaper & hygiene supplies tighten inside crowded {shelter}",
+          ja: "混雑する{shelter}内でおむつと衛生資材の残量が逼迫",
+        },
+      },
+    },
+    3: {
+      44: {
+        category: "shelter",
+        headline: {
+          en: "Shelter & queue fatigue build with 11+ days left in 2-week goal",
+          ja: "2週間自活目標まで残り11日+・{shelter}の列と混雑で疲労蓄積",
+        },
+      },
+      46: {
+        category: "weather",
+        headline: {
+          en: "Damp {temp}°C night chills {shelter} gym floor across Pacific NW",
+          ja: "太平洋岸北西部で再び{temp}℃前後・{shelter}の床冷えが進行",
+        },
+      },
+      48: {
+        category: "shelter",
+        headline: {
+          en: "48h elapsed — {shelter} outlets full; conserve phone battery",
+          ja: "48時間経過・{shelter}の電源は満員、電池温存が生命線",
+        },
+      },
+    },
+    4: {
+      50: {
+        category: "shelter",
+        headline: {
+          en: "Phones at 20% at {shelter}; no grid power for weeks on coast",
+          ja: "スマホ残量20%（{shelter}）・沿岸部は数週間〜数ヶ月の停電見込み",
+        },
+      },
+      56: {
+        category: "quake",
+        headline: {
+          en: "Aftershock shakes {shelter} gym; keep shelter walkways clear",
+          ja: "余震で{shelter}の体育館が揺れる・避難通路の確保を確認",
+        },
+      },
+    },
+    5: {
+      64: {
+        category: "shelter",
+        headline: {
+          en: "Day 3 in crowded {shelter} strains 4yo; calm reassurance is key",
+          ja: "発災3日目の混雑する{shelter}で4歳が不安増大・安心の声かけが鍵",
+        },
+      },
+    },
+  },
+  san_andreas_shakeout: {
+    1: {
+      16: {
+        category: "quake",
+        headline: {
+          en: "Walk to {shelter} under smoky sky; aftershock rattles gym, wakes 1yo",
+          ja: "煙霧の中{shelter}へ移動・余震で体育館が揺れ1歳が目を覚ます",
+        },
+      },
+      20: {
+        category: "shelter",
+        headline: {
+          en: "Hazy dawn at {shelter}; water rations remain strictly limited",
+          ja: "{shelter}で煙霧の朝・配給水の制限が続き備蓄消費が進行",
+        },
+      },
+      24: {
+        category: "shelter",
+        headline: {
+          en: "24h elapsed at {shelter} — water & smoke care decide survival",
+          ja: "24時間経過（{shelter}）・水確保と煙対策が明暗を分ける",
+        },
+      },
+    },
+    2: {
+      26: {
+        category: "shelter",
+        headline: {
+          en: "Dry pipes overwhelm {shelter} portable toilets & wash stations",
+          ja: "水道管破断で{shelter}の仮設トイレ・手洗い設備が逼迫",
+        },
+      },
+      34: {
+        category: "shelter",
+        headline: {
+          en: "Diaper & water rations dip fast with two kids at crowded {shelter}",
+          ja: "混雑する{shelter}で乳幼児2人のおむつ・配給水が急速に減少",
+        },
+      },
+    },
+    3: {
+      44: {
+        category: "shelter",
+        headline: {
+          en: "Ration-line fatigue peaks at {shelter}; pace drinking vs hygiene",
+          ja: "{shelter}の配給列で疲労蓄積・飲料と衛生用水の配分が鍵",
+        },
+      },
+      46: {
+        category: "weather",
+        headline: {
+          en: "Night chills {shelter} toward {temp}°C; share LED light, no flames",
+          ja: "外気は{temp}℃前後・{shelter}では裸火を避けLED照明を使用",
+        },
+      },
+      48: {
+        category: "shelter",
+        headline: {
+          en: "48h elapsed — Night 2 at {shelter} amid smoke & rumor fatigue",
+          ja: "48時間経過・煙とデマの不安の中、{shelter}で2日目の夜へ",
+        },
+      },
+    },
+    4: {
+      50: {
+        category: "shelter",
+        headline: {
+          en: "Phones at 20%; {shelter} outlets packed during fire & quake alerts",
+          ja: "スマホ残量20%・火災や余震警報の受信中、{shelter}の電源は満員",
+        },
+      },
+    },
+    5: {
+      64: {
+        category: "shelter",
+        headline: {
+          en: "Day 3 in crowded {shelter} amid sirens & smoke wears down 4yo",
+          ja: "サイレンと煙が続く{shelter}3日目・4歳が疲労し心のケアが重要",
+        },
+      },
+    },
+  },
+  new_madrid_nmsz: {
+    1: {
+      14: {
+        category: "weather",
+        headline: {
+          en: "Freezing walk to {shelter}; icy gym floor wakes 1yo from cold",
+          ja: "氷点下級の{shelter}への移動と冷たい体育館の床で1歳が目を覚ます",
+        },
+      },
+      24: {
+        category: "shelter",
+        headline: {
+          en: "24h elapsed at {shelter} — broken mains overwhelm toilets",
+          ja: "24時間経過（{shelter}）・配管破断で避難所のトイレが逼迫",
+        },
+      },
+    },
+    2: {
+      26: {
+        category: "shelter",
+        headline: {
+          en: "Broken water/sewer pipes strain {shelter} toilets & diaper area",
+          ja: "水道・排水管破損で{shelter}のトイレとおむつ替え環境が限界へ",
+        },
+      },
+      34: {
+        category: "shelter",
+        headline: {
+          en: "Diapers & clean wipes run low inside crowded {shelter}",
+          ja: "混雑する{shelter}で1歳のおむつ・衛生用品が逼迫",
+        },
+      },
+    },
+    3: {
+      44: {
+        category: "shelter",
+        headline: {
+          en: "Ration-line fatigue builds at {shelter}; insulate floor space early",
+          ja: "{shelter}の配給列で疲労蓄積・日没前に床の断熱対策を徹底",
+        },
+      },
+      46: {
+        category: "weather",
+        headline: {
+          en: "Freezing {temp}°C draft chills {shelter} gym floor overnight",
+          ja: "{temp}℃のすきま風が{shelter}の体育館の床を急速に冷やす",
+        },
+      },
+      48: {
+        category: "shelter",
+        headline: {
+          en: "48h elapsed — Night 2 at {shelter} amid ~86k casualty scale",
+          ja: "48時間経過・死傷者約8.6万人規模の中、{shelter}で2日目の夜へ",
+        },
+      },
+    },
+    4: {
+      50: {
+        category: "shelter",
+        headline: {
+          en: "Phones at 20%; {shelter} outlets full across 2.6M outages",
+          ja: "スマホ残量20%・260万世帯停電で{shelter}の充電確保が困難",
+        },
+      },
+      56: {
+        category: "quake",
+        headline: {
+          en: "Overnight aftershock rattles {shelter}; soothe startled toddlers",
+          ja: "深夜の余震で{shelter}が揺れる・驚いた乳幼児の安全確認とケア",
+        },
+      },
+    },
+    5: {
+      64: {
+        category: "shelter",
+        headline: {
+          en: "Day 3 in crowded {shelter} wears down 4yo; quiet routines help",
+          ja: "発災3日目の{shelter}で4歳が不安・いつもの遊びで安心確保",
+        },
+      },
+    },
+  },
+};
+
 export function getTurnTimelineBeats(
   turnIndex: number,
   scenarioId: DisasterScenarioId = "nankai_trough",
+  location: ShelterLocation = "home",
 ): TimelineBeat[] {
-  return TIMELINE_BEATS_BY_SCENARIO[scenarioId]?.[turnIndex] ?? [];
+  const baseBeats = TIMELINE_BEATS_BY_SCENARIO[scenarioId]?.[turnIndex] ?? [];
+  if (location !== "shelter") {
+    return baseBeats;
+  }
+  const overrides = SHELTER_TIMELINE_OVERRIDES[scenarioId]?.[turnIndex];
+  return baseBeats.map((beat) => {
+    const override = overrides?.[beat.hour];
+    if (override) {
+      return {
+        ...beat,
+        category: override.category,
+        headline: override.headline,
+      };
+    }
+    if (beat.category === "home") {
+      return {
+        ...beat,
+        category: "shelter",
+      };
+    }
+    return beat;
+  });
 }
 
 export function interpolateGauges(

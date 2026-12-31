@@ -1099,6 +1099,7 @@ export async function lookupAreaWithAgent(
         queryKey: sanitizedArea,
         postalArea,
         areaLabel: { en: areaLabelEn, ja: areaLabelJa },
+        countryHint,
       },
       resolvedPostal,
     );
@@ -1106,6 +1107,7 @@ export async function lookupAreaWithAgent(
     return {
       queryKey: sanitizedArea,
       postalArea,
+      country: inferredProfile.country,
       areaLabel: {
         en: areaLabelEn,
         ja: areaLabelJa,

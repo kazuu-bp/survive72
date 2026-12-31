@@ -18,11 +18,25 @@ test.describe("Survive72 E2E", () => {
     );
 
     // Instant preset switching keeps #area-input synced with selected city
+    // and restricts scenario selector options to the selected country
     await page.click("#preset-btn-98109");
     await expect(page.locator("#area-input")).toHaveValue("98109");
     await expect(page.locator("#area-summary")).toContainText("Queen Anne");
+    await expect(page.locator("#scenario-btn-cascadia_csz")).toBeVisible();
+    await expect(
+      page.locator("#scenario-btn-san_andreas_shakeout"),
+    ).toBeVisible();
+    await expect(page.locator("#scenario-btn-new_madrid_nmsz")).toBeVisible();
+    await expect(page.locator("#scenario-btn-nankai_trough")).toHaveCount(0);
+
     await page.click("#preset-btn-182-0026");
     await expect(page.locator("#area-input")).toHaveValue("182-0026");
+    await expect(page.locator("#scenario-btn-nankai_trough")).toBeVisible();
+    await expect(page.locator("#scenario-btn-cascadia_csz")).toHaveCount(0);
+    await expect(
+      page.locator("#scenario-btn-san_andreas_shakeout"),
+    ).toHaveCount(0);
+    await expect(page.locator("#scenario-btn-new_madrid_nmsz")).toHaveCount(0);
 
     // Zero-PII guard strips street numbers before lookup leaves browser
     await page.fill("#area-input", "182-0026 Chofu 1-2-3");

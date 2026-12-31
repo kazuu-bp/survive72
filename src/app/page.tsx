@@ -27,7 +27,8 @@ import {
 } from "@/lib/areaPresets";
 import {
   DISASTER_SCENARIOS,
-  DISASTER_SCENARIO_IDS,
+  getAllowedScenarioIdsForArea,
+  getAreaCountry,
   getEffectiveScenarioId,
 } from "@/lib/disasterScenarios";
 import { getCitationLabel } from "@/lib/i18n";
@@ -56,6 +57,8 @@ function SetupContent() {
   } = useSurvive72();
 
   const activeScenario = DISASTER_SCENARIOS[scenarioId];
+  const areaCountry = getAreaCountry(area);
+  const allowedScenarioIds = getAllowedScenarioIdsForArea(area);
   const autoScenarioId = getEffectiveScenarioId(area);
   const isManualOverride = scenarioId !== autoScenarioId;
   const hazardText =
@@ -545,7 +548,8 @@ function SetupContent() {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-[#52525b]">
-              {t.setup.scenarioLabel}
+              {t.setup.scenarioLabel} ·{" "}
+              {areaCountry === "JP" ? t.setup.regionJapan : t.setup.regionUs}
             </span>
             <span className="rounded-md border border-[var(--color-line)] bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#3f3f46]">
               {isManualOverride
@@ -555,7 +559,7 @@ function SetupContent() {
           </div>
 
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {DISASTER_SCENARIO_IDS.map((id) => {
+            {allowedScenarioIds.map((id) => {
               const profile = DISASTER_SCENARIOS[id];
               const selected = scenarioId === id;
               return (

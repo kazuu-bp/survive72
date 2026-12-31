@@ -64,6 +64,8 @@ export interface Dictionary {
     riskModerate: string;
     sourcesToggle: string;
     scenarioLabel: string;
+    regionJapan: string;
+    regionUs: string;
     targetDurationLabel: string;
     officialFactsToggle: string;
     officialSourcesLabel: string;
@@ -120,7 +122,7 @@ export interface Dictionary {
     skipBlockBtn: string;
     hourAfterFormat: string;
     timelineCategories: Record<
-      "tsunami" | "quake" | "infra" | "weather" | "home" | "relief",
+      "tsunami" | "quake" | "infra" | "weather" | "home" | "shelter" | "relief",
       string
     >;
     requiresCard: string;
@@ -130,6 +132,7 @@ export interface Dictionary {
     movesToShelterTag: string;
     returnsHomeTag: string;
     phase: Record<number, string>;
+    shelterPhase: Partial<Record<number, string>>;
     turn: Record<number, TurnCopy>;
     shelterTurn: Record<number, TurnCopy>;
     outcome: {
@@ -153,6 +156,7 @@ export interface Dictionary {
         failed: string;
       };
       cause: Record<GaugeKey, string>;
+      shelterCause: Record<GaugeKey, string>;
     };
   };
   plan: {
@@ -299,6 +303,8 @@ export const DICT: Record<Locale, Dictionary> = {
       riskModerate: "MOD",
       sourcesToggle: "Sources",
       scenarioLabel: "Scenario",
+      regionJapan: "Japan",
+      regionUs: "US",
       targetDurationLabel: "Target",
       officialFactsToggle: "Official figures",
       officialSourcesLabel: "Gov sources",
@@ -362,6 +368,7 @@ export const DICT: Record<Locale, Dictionary> = {
         infra: "INFRA",
         weather: "COLD",
         home: "HOME",
+        shelter: "SHELTER",
         relief: "RELIEF",
       },
       requiresCard: "Needs",
@@ -377,6 +384,11 @@ export const DICT: Record<Locale, Dictionary> = {
         3: "Water Run",
         4: "Night 2",
         5: "Relief Stretch",
+      },
+      shelterPhase: {
+        3: "Shelter Water & Rations",
+        4: "Shelter Night 2",
+        5: "Shelter Relief Stretch",
       },
       turn: {
         0: {
@@ -441,7 +453,7 @@ export const DICT: Record<Locale, Dictionary> = {
           choiceA: "Use packed portable toilets in privacy stall",
           noteA: "Tip: Seal odor bags tightly and dispose in designated bins.",
           choiceB: "Wait in long shelter toilet lines with kids",
-          choiceC: "Walk back home for toilets & kit ({walk}m)",
+          choiceC: "Return home to resume sheltering in place ({walk}m)",
         },
         3: {
           title: "Shelter Water Rationing",
@@ -465,7 +477,7 @@ export const DICT: Record<Locale, Dictionary> = {
         },
         5: {
           title: "Shelter Fatigue Peak (Final 12h)",
-          prompt: "Day 3 on gym floor. 4yo begs to go home; aid arrives soon.",
+          prompt: "Day 3 in crowded {shelter}. 4yo begs to go home; aid arrives soon.",
           choiceA: "Build calm corner with packed books & snacks",
           noteA: "Tip: Pre-check allergy-safe snacks for crowded shelters.",
           choiceB: "Line up early for supply handouts while kids wait",
@@ -504,6 +516,12 @@ export const DICT: Record<Locale, Dictionary> = {
           warmth: "Night cold outpaced indoor warmth without tent & stove.",
           water: "Drinking, formula & meals exhausted stored water.",
           power: "Battery ran out before relief arrived.",
+        },
+        shelterCause: {
+          sanitation: "Crowded shelter toilets + 7 diapers/day depleted your sanitation kit.",
+          warmth: "Freezing walk & cold shelter gym floor outpaced warmth without tent & foil.",
+          water: "Limited shelter water rations fell short for drinking & formula.",
+          power: "Full shelter outlets left phones & lights dead before relief arrived.",
         },
       },
     },
@@ -653,6 +671,8 @@ export const DICT: Record<Locale, Dictionary> = {
       riskModerate: "中",
       sourcesToggle: "出典",
       scenarioLabel: "想定災害",
+      regionJapan: "日本",
+      regionUs: "米国",
       targetDurationLabel: "公式目安",
       officialFactsToggle: "公式被害想定",
       officialSourcesLabel: "政府公式出典",
@@ -716,6 +736,7 @@ export const DICT: Record<Locale, Dictionary> = {
         infra: "インフラ",
         weather: "気温",
         home: "自宅",
+        shelter: "避難所",
         relief: "支援",
       },
       requiresCard: "必要",
@@ -731,6 +752,11 @@ export const DICT: Record<Locale, Dictionary> = {
         3: "給水往復",
         4: "2日目の夜",
         5: "支援到達まで",
+      },
+      shelterPhase: {
+        3: "避難所の給水・配給",
+        4: "避難所・2日目の夜",
+        5: "避難所・支援到達まで",
       },
       turn: {
         0: {
@@ -795,7 +821,7 @@ export const DICT: Record<Locale, Dictionary> = {
           choiceA: "持参の簡易トイレ＋防臭袋で個室対応",
           noteA: "※使用後は防臭袋を密閉し、指定の収集場所へ",
           choiceB: "子ども2人と仮設トイレの列に並び続ける",
-          choiceC: "自宅へ一時帰宅してトイレ・備蓄を取りに行く（{walk}分）",
+          choiceC: "自宅の安全を確認し在宅避難へ戻る（{walk}分）",
         },
         3: {
           title: "避難所の配給水・おむつ不足",
@@ -819,7 +845,7 @@ export const DICT: Record<Locale, Dictionary> = {
         },
         5: {
           title: "避難所生活の疲労ピーク（残り12時間）",
-          prompt: "雑魚寝3日目。4歳が「おうちに帰りたい」と限界寸前。物資到着は間近。",
+          prompt: "発災3日目の{shelter}。4歳が「おうちに帰りたい」と限界寸前。物資到着は間近。",
           choiceA: "持参の絵本・おやつで隅に安心スペースを作る",
           noteA: "※周囲への配慮とアレルギー確認を忘れずに",
           choiceB: "物資配給の列に早朝から並び子どもに我慢してもらう",
@@ -858,6 +884,12 @@ export const DICT: Record<Locale, Dictionary> = {
           warmth: "夜間の急冷にテント・コンロが不足。",
           water: "飲料・ミルク・調理の水が枯渇。",
           power: "支援到着前に電池が枯渇。",
+        },
+        shelterCause: {
+          sanitation: "避難所のトイレ混雑＋1日7枚のおむつ消費で衛生が枯渇。",
+          warmth: "避難移動と体育館の底冷えに対し、防寒・テント装備が不足。",
+          water: "避難所の配給制限により飲料・ミルク用の水が枯渇。",
+          power: "避難所の電源満員で充電できず、支援到着前に電池が枯渇。",
         },
       },
     },

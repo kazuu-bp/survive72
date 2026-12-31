@@ -3,16 +3,28 @@ import { AREA_PRESETS, PRESET_QUICK_LIST, resolvePresetArea } from "../areaPrese
 import {
   DISASTER_SCENARIOS,
   DISASTER_SCENARIO_IDS,
+  JP_DISASTER_SCENARIO_IDS,
+  US_DISASTER_SCENARIO_IDS,
+  getAllowedScenarioIdsForArea,
+  getAreaCountry,
+  getEffectiveScenarioId,
   inferAreaDisasterProfile,
+  isScenarioAllowedForArea,
 } from "../disasterScenarios";
 import { getCitationLabel } from "../i18n";
 import { estimateUsWinterLowC } from "../postalResolver";
 import { GAUGE_KEYS } from "../simulation";
 
 describe("disasterScenarios catalog & inference", () => {
-  it("defines complete bilingual metadata, stats, failure notes, and official https citations for all 4 scenarios", () => {
+  it("defines complete bilingual metadata, country tags, stats, failure notes, and official https citations for all 4 scenarios", () => {
     expect(DISASTER_SCENARIO_IDS).toEqual([
       "nankai_trough",
+      "cascadia_csz",
+      "san_andreas_shakeout",
+      "new_madrid_nmsz",
+    ]);
+    expect(JP_DISASTER_SCENARIO_IDS).toEqual(["nankai_trough"]);
+    expect(US_DISASTER_SCENARIO_IDS).toEqual([
       "cascadia_csz",
       "san_andreas_shakeout",
       "new_madrid_nmsz",
@@ -21,6 +33,7 @@ describe("disasterScenarios catalog & inference", () => {
     for (const id of DISASTER_SCENARIO_IDS) {
       const profile = DISASTER_SCENARIOS[id];
       expect(profile.id).toBe(id);
+      expect(profile.country).toBe(id === "nankai_trough" ? "JP" : "US");
       expect(profile.shortLabel.en.trim().length).toBeGreaterThan(0);
       expect(profile.shortLabel.ja.trim().length).toBeGreaterThan(0);
       expect(profile.title.en.trim().length).toBeGreaterThan(0);
@@ -158,5 +171,56 @@ describe("disasterScenarios catalog & inference", () => {
     expect(estimateUsWinterLowC("WA")).toBe(2);
     expect(estimateUsWinterLowC("TN")).toBe(1);
     expect(estimateUsWinterLowC("IL")).toBe(-7);
+  });
+
+  it("restricts selectable scenarios by country and clamps cross-country overrides", () => {
+    for (const jpCode of ["182-0026", "530-0001", "420-0853", "060-0001"] as const) {
+      const area = AREA_PRESETS[jpCode];
+      expect(getAreaCountry(area)).toBe("JP");
+      expect(getAllowedScenarioIdsForArea(area)).toEqual(["nankai_trough"]);
+      expect(isScenarioAllowedForArea(area, "nankai_trough")).toBe(true);
+      expect(isScenarioAllowedForArea(area, "cascadia_csz")).toBe(false);
+      expect(getEffectiveScenarioId(area, "cascadia_csz")).toBe("nankai_trough");
+    }
+
+    for (const usCode of ["98109", "90012", "38103"] as const) {
+      const area = AREA_PRESETS[usCode];
+      expect(getAreaCountry(area)).toBe("US");
+      expect(getAllowedScenarioIdsForArea(area)).toEqual([
+        "cascadia_csz",
+        "san_andreas_shakeout",
+        "new_madrid_nmsz",
+      ]);
+      expect(isScenarioAllowedForArea(area, "nankai_trough")).toBe(false);
+      expect(isScenarioAllowedForArea(area, "san_andreas_shakeout")).toBe(true);
+    }
+
+    expect(getEffectiveScenarioId(AREA_PRESETS["98109"], "nankai_trough")).toBe(
+      "cascadia_csz",
+    );
+    expect(
+      getEffectiveScenarioId(AREA_PRESETS["98109"], "san_andreas_shakeout"),
+    ).toBe("san_andreas_shakeout");
+  });
+
+  it("infers US country and US scenarios for non-preset US cities and text queries", () => {
+    for (const query of [
+      "New York",
+      "Chicago",
+      "Boston, MA",
+      "ニューヨーク",
+      "アメリカ",
+      "Washington, DC",
+    ]) {
+      const inferred = inferAreaDisasterProfile({ postalArea: query });
+      expect(inferred.country, query).toBe("US");
+      expect(inferred.scenarioId, query).not.toBe("nankai_trough");
+      expect(inferred.scenarioId, query).toBe("new_madrid_nmsz");
+    }
+
+    const ny = resolvePresetArea("New York");
+    expect(ny.country).toBe("US");
+    expect(ny.defaultScenarioId).toBe("new_madrid_nmsz");
+    expect(ny.citations[0]?.url).toContain("ready.gov");
   });
 });

@@ -41,6 +41,7 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
   "182-0026": {
     queryKey: "182-0026",
     postalArea: "182-0026",
+    country: "JP",
     areaLabel: {
       en: "Chofu, Tokyo (182-0026)",
       ja: "東京都 調布市（182-0026）",
@@ -68,6 +69,7 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
   "530-0001": {
     queryKey: "530-0001",
     postalArea: "530-0001",
+    country: "JP",
     areaLabel: {
       en: "Kita-ku, Osaka (530-0001)",
       ja: "大阪府 大阪市北区（530-0001）",
@@ -111,6 +113,7 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
   "420-0853": {
     queryKey: "420-0853",
     postalArea: "420-0853",
+    country: "JP",
     areaLabel: {
       en: "Aoi-ku, Shizuoka (420-0853)",
       ja: "静岡県 静岡市葵区（420-0853）",
@@ -154,6 +157,7 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
   "98109": {
     queryKey: "98109",
     postalArea: "98109",
+    country: "US",
     areaLabel: {
       en: "Seattle, WA (98109)",
       ja: "米国 シアトル市（98109）",
@@ -192,6 +196,7 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
   "90012": {
     queryKey: "90012",
     postalArea: "90012",
+    country: "US",
     areaLabel: {
       en: "Los Angeles, CA (90012)",
       ja: "米国 ロサンゼルス市（90012）",
@@ -235,6 +240,7 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
   "38103": {
     queryKey: "38103",
     postalArea: "38103",
+    country: "US",
     areaLabel: {
       en: "Memphis, TN (38103)",
       ja: "米国 メンフィス市（38103）",
@@ -278,6 +284,7 @@ export const AREA_PRESETS: Record<string, AreaLookupResult> = {
   "060-0001": {
     queryKey: "060-0001",
     postalArea: "060-0001",
+    country: "JP",
     areaLabel: {
       en: "Chuo-ku, Sapporo (060-0001)",
       ja: "北海道 札幌市中央区（060-0001）",
@@ -328,6 +335,7 @@ function buildChofuJindaijiPreset(
   return {
     queryKey: postalArea,
     postalArea,
+    country: "JP",
     areaLabel: {
       en: isNorthEast
         ? `Jindaiji, Chofu, Tokyo (${postalArea})`
@@ -543,6 +551,7 @@ export function resolvePresetArea(
     return {
       queryKey: postalCode,
       postalArea: postalCode,
+      country: inferred.country,
       areaLabel,
       meetingShelter: {
         en: `${shortEn} — Nearest Designated Shelter (coarse area lookup)`,
@@ -564,8 +573,6 @@ export function resolvePresetArea(
   }
 
   const display = sanitizedQuery.trim().slice(0, 40) || "Local Area";
-  const isJapan =
-    /[\u3040-\u30ff\u4e00-\u9faf]/.test(display) || /^\d{3}-\d{4}/.test(display);
   const areaLabel = {
     en: `${display} (offline estimate)`,
     ja: `${display}（オフライン推定）`,
@@ -575,10 +582,12 @@ export function resolvePresetArea(
     postalArea: display,
     areaLabel,
   });
+  const isJapan = inferred.country === "JP";
 
   return {
     queryKey: display,
     postalArea: display,
+    country: inferred.country,
     areaLabel,
     meetingShelter: {
       en: `${display} — Nearest Designated Shelter (coarse area lookup)`,

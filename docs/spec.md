@@ -117,9 +117,9 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
     - Default **Starter Deck** (realistic typical home: 12L water, 10 diapers, small powerbank, flashlight) reliably fails around **Hour 24–36** (Sanitation or Warmth).
     - Adding the recommended missing cards + Neighbor Buddy reliably clears **72h at RANK S**!
 - **Official Government Disaster Scenarios (`src/lib/disasterScenarios.ts` & `src/lib/timelineEvents.ts`)**:
-  - Auto-inferred from area/postal code and manually switchable across 4 scenarios: **Nankai Trough 2025** (Cabinet Office Mar 31, 2025 max-class estimate with regional tsunami height/arrival bands), **Cascadia Subduction Zone M8.7–9.2** (FEMA Region X / USGS, "2 Weeks Ready"), **San Andreas Fault M7.8** (USGS ShakeOut), and **New Madrid Seismic Zone M7.7** (FEMA / MAE Center 8-State).
+  - Auto-inferred from area/postal code and strictly filtered by country (JP addresses can select **Nankai Trough 2025** only; US addresses can select only the 3 US scenarios): **Nankai Trough 2025** (Cabinet Office Mar 31, 2025 max-class estimate with regional tsunami height/arrival bands), **Cascadia Subduction Zone M8.7–9.2** (FEMA Region X / USGS, "2 Weeks Ready"), **San Andreas Fault M7.8** (USGS ShakeOut), and **New Madrid Seismic Zone M7.7** (FEMA / MAE Center 8-State).
   - 7 quick-select presets: Chofu (`182-0026`), Osaka (`530-0001`), Shizuoka (`420-0853`), Sapporo (`060-0001`), Seattle (`98109`), Los Angeles (`90012`), and Memphis (`38103`).
-  - Each scenario drives its own 37-beat 1–2h timeline, deterministic gauge hazard modifiers, collapsible official figures & government citations, failure context notes, and post-72h supply scaling guidance on Victory / `/plan` / printable card.
+  - Each scenario drives its own location-aware (Home vs. Shelter) 37-beat 1–2h timeline, deterministic gauge hazard modifiers, collapsible official figures & government citations, failure context notes, and post-72h supply scaling guidance on Victory / `/plan` / printable card.
 
 ---
 

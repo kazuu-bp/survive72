@@ -62,6 +62,7 @@ const CATEGORY_BADGE_CLASSES: Record<TimelineCategory, string> = {
   infra: "bg-amber-100 text-amber-900",
   weather: "bg-sky-100 text-sky-900",
   home: "bg-zinc-200 text-zinc-900",
+  shelter: "bg-indigo-100 text-indigo-900",
   relief: "bg-[#0f766e] text-white",
 };
 
@@ -71,6 +72,7 @@ const CATEGORY_DOT_CLASSES: Record<TimelineCategory, string> = {
   infra: "bg-amber-500",
   weather: "bg-sky-500",
   home: "bg-zinc-500",
+  shelter: "bg-indigo-500",
   relief: "bg-[#0f766e]",
 };
 
@@ -197,7 +199,11 @@ export default function PlayPage() {
     setHoveredChoiceId(null);
     setSelectedChoiceByTurn(null);
     const next = applyTurnChoice(activeSim, choiceId);
-    const beats = getTurnTimelineBeats(activeSim.turnIndex, activeSim.scenarioId);
+    const beats = getTurnTimelineBeats(
+      activeSim.turnIndex,
+      activeSim.scenarioId,
+      next.location,
+    );
     if (beats.length === 0) {
       setSim(next);
       if (next.finished) {
@@ -237,10 +243,18 @@ export default function PlayPage() {
       ? t.play.shelterTurn[scenario.index]
       : t.play.turn[scenario.index]
     : null;
+  const displayLocation = transition
+    ? transition.nextState.location
+    : activeSim.location;
   const locationLabel =
-    activeSim.location === "shelter"
+    displayLocation === "shelter"
       ? t.play.locationShelter
       : t.play.locationHome;
+  const phaseLabel = scenario
+    ? activeSim.location === "shelter" && t.play.shelterPhase[scenario.index]
+      ? t.play.shelterPhase[scenario.index]!
+      : t.play.phase[scenario.index]
+    : "";
   const labels = GAUGE_LABELS[lang];
   const interpVars = {
     shelter: area.meetingShelter[lang],
@@ -347,7 +361,7 @@ export default function PlayPage() {
         : isGameStart
           ? `${t.play.startTitle}. ${turnCopy ? turnCopy.title : ""}`
           : `${t.play.turnLabel} ${activeSim.turnIndex + 1} / ${TURN_SCENARIOS.length}${
-              scenario ? ` · ${t.play.phase[scenario.index]}` : ""
+              scenario ? ` · ${phaseLabel}` : ""
             }. ${turnCopy ? turnCopy.title : ""}`;
 
   return (
@@ -390,7 +404,7 @@ export default function PlayPage() {
                 : isGameStart
                   ? t.play.startTitle
                   : scenario
-                    ? t.play.phase[scenario.index]
+                    ? phaseLabel
                     : ""}
             </h1>
           </div>
@@ -492,7 +506,7 @@ export default function PlayPage() {
               <span
                 id="play-location-badge"
                 className={`rounded px-1.5 py-0.5 font-semibold ${
-                  activeSim.location === "shelter"
+                  displayLocation === "shelter"
                     ? "bg-amber-400 text-[#111827]"
                     : "bg-white/15 text-white"
                 }`}
@@ -645,7 +659,7 @@ export default function PlayPage() {
         >
           <div className="font-mono text-[11px] font-semibold text-[#52525b] tabular-nums">
             {scenario.startHour}–{scenario.endHour}h ·{" "}
-            {t.play.phase[scenario.index]} · {locationLabel}
+            {phaseLabel} · {locationLabel}
           </div>
           <h2 className="mt-1 text-lg font-bold text-[#111827]">
             {turnCopy.title}
@@ -901,7 +915,9 @@ export default function PlayPage() {
 
           <p className="mt-3 text-sm font-medium text-[#111827]">
             <span className="font-bold">{t.play.outcome.rootCauseLabel}: </span>
-            {t.play.outcome.cause[activeSim.failure.failedGauge]}
+            {activeSim.location === "shelter"
+              ? t.play.outcome.shelterCause[activeSim.failure.failedGauge]
+              : t.play.outcome.cause[activeSim.failure.failedGauge]}
           </p>
           <p
             id="outcome-family-note"

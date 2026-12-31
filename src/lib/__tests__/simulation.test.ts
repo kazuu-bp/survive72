@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeGaugeBarGeometry } from "../../components/SurvivalGauges";
 import { AREA_PRESETS, PRESET_QUICK_LIST } from "../areaPresets";
-import { DISASTER_SCENARIO_IDS } from "../disasterScenarios";
+import { getAllowedScenarioIdsForArea } from "../disasterScenarios";
 import {
   RECOMMENDED_DECK_IDS,
   STARTER_DECK_IDS,
@@ -52,10 +52,12 @@ describe("Survive72 simulation engine", () => {
     expect(survivedCount).toBe(0);
   });
 
-  it("proves Starter Deck fails before Hour 72 across ALL 4 scenarios and ALL 7 presets (Home & Shelter branches)", () => {
-    for (const scenarioId of DISASTER_SCENARIO_IDS) {
-      for (const preset of PRESET_QUICK_LIST) {
-        const area = AREA_PRESETS[preset.code];
+  it("proves Starter Deck fails before Hour 72 across ALL 7 presets and their allowed country scenarios (Home & Shelter branches)", () => {
+    let testedPairs = 0;
+    for (const preset of PRESET_QUICK_LIST) {
+      const area = AREA_PRESETS[preset.code];
+      for (const scenarioId of getAllowedScenarioIdsForArea(area)) {
+        testedPairs++;
         let survivedCount = 0;
         let totalPaths = 0;
 
@@ -78,6 +80,7 @@ describe("Survive72 simulation engine", () => {
         expect(survivedCount, `${scenarioId} / ${preset.code}`).toBe(0);
       }
     }
+    expect(testedPairs).toBe(13);
   });
 
   it("fixes T1-C power load, T3-C sanitation advantage, T5-C power inversion, and T6-B food inversion", () => {
@@ -234,11 +237,13 @@ describe("Survive72 simulation engine", () => {
     }
   });
 
-  it("clears 72 hours at RANK S across ALL 4 scenarios and ALL 7 presets", () => {
+  it("clears 72 hours at RANK S across ALL 7 presets and their allowed country scenarios", () => {
     const optimal: ChoiceId[] = ["A", "A", "A", "A", "A", "A"];
-    for (const scenarioId of DISASTER_SCENARIO_IDS) {
-      for (const preset of PRESET_QUICK_LIST) {
-        const area = AREA_PRESETS[preset.code];
+    let testedPairs = 0;
+    for (const preset of PRESET_QUICK_LIST) {
+      const area = AREA_PRESETS[preset.code];
+      for (const scenarioId of getAllowedScenarioIdsForArea(area)) {
+        testedPairs++;
         const res = runFullSimulation(
           RECOMMENDED_DECK_IDS,
           optimal,
@@ -252,23 +257,49 @@ describe("Survive72 simulation engine", () => {
         }
       }
     }
+    expect(testedPairs).toBe(13);
   });
 
-  it("differentiates survival gauge profiles across official scenarios on the same area", () => {
+  it("differentiates survival gauge profiles across US scenarios on the same area and clamps cross-country scenarios", () => {
     const optimal: ChoiceId[] = ["A", "A", "A", "A", "A", "A"];
-    const nankai = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, chofu, "nankai_trough");
-    const cascadia = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, chofu, "cascadia_csz");
+    const cascadia = runFullSimulation(
+      RECOMMENDED_DECK_IDS,
+      optimal,
+      seattle,
+      "cascadia_csz",
+    );
     const sanAndreas = runFullSimulation(
       RECOMMENDED_DECK_IDS,
       optimal,
-      chofu,
+      seattle,
       "san_andreas_shakeout",
     );
-    const newMadrid = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, chofu, "new_madrid_nmsz");
+    const newMadrid = runFullSimulation(
+      RECOMMENDED_DECK_IDS,
+      optimal,
+      seattle,
+      "new_madrid_nmsz",
+    );
+    const nankai = runFullSimulation(
+      RECOMMENDED_DECK_IDS,
+      optimal,
+      chofu,
+      "nankai_trough",
+    );
 
-    expect(sanAndreas.finalGauges.water).toBeLessThan(nankai.finalGauges.water);
-    expect(cascadia.finalGauges.power).toBeLessThan(nankai.finalGauges.power);
-    expect(newMadrid.finalGauges.power).toBeLessThan(nankai.finalGauges.power);
+    expect(sanAndreas.finalGauges.water).toBeLessThan(cascadia.finalGauges.water);
+    expect(sanAndreas.finalGauges.water).toBeLessThan(newMadrid.finalGauges.water);
+    expect(newMadrid.finalGauges.sanitation).toBeLessThan(
+      cascadia.finalGauges.sanitation,
+    );
+    expect(nankai.survived).toBe(true);
+
+    expect(
+      createInitialState(RECOMMENDED_DECK_IDS, chofu, "cascadia_csz").scenarioId,
+    ).toBe("nankai_trough");
+    expect(
+      createInitialState(RECOMMENDED_DECK_IDS, seattle, "nankai_trough").scenarioId,
+    ).toBe("cascadia_csz");
   });
 
   it("applies colder night modifier for sub-zero Sapporo area", () => {

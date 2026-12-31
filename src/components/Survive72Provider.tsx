@@ -13,6 +13,7 @@ import { getBackendClient, isBackendConfigured } from "@/lib/backendClient";
 import {
   DISASTER_SCENARIO_IDS,
   getEffectiveScenarioId,
+  isScenarioAllowedForArea,
 } from "@/lib/disasterScenarios";
 import { DICT, type Dictionary } from "@/lib/i18n";
 import { STARTER_DECK_IDS, normalizeDeckIds } from "@/lib/simulation";
@@ -131,9 +132,12 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
             : AREA_PRESETS[DEFAULT_PRESET_KEY];
           if (parsed.area?.areaLabel?.en) setAreaState(parsed.area);
           setScenarioIdState(
-            isValidScenarioId(parsed.scenarioId)
-              ? parsed.scenarioId
-              : getEffectiveScenarioId(hydratedArea),
+            getEffectiveScenarioId(
+              hydratedArea,
+              isValidScenarioId(parsed.scenarioId)
+                ? parsed.scenarioId
+                : undefined,
+            ),
           );
           if (Array.isArray(parsed.currentDeckIds)) {
             setCurrentDeckIdsState(normalizeDeckIds(parsed.currentDeckIds));
@@ -159,6 +163,11 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const effectiveScenarioId = useMemo(
+    () => getEffectiveScenarioId(area, scenarioId),
+    [area, scenarioId],
+  );
+
   // Sync language preference to <html lang> and localStorage
   useEffect(() => {
     if (!hydrated) return;
@@ -176,7 +185,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     try {
       const payload: PersistedSessionState = {
         area,
-        scenarioId,
+        scenarioId: effectiveScenarioId,
         currentDeckIds,
         starterDeckIds,
         initialFailedRun,
@@ -190,7 +199,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     }
   }, [
     area,
-    scenarioId,
+    effectiveScenarioId,
     currentDeckIds,
     starterDeckIds,
     initialFailedRun,
@@ -270,14 +279,26 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     setLangState((prev) => (prev === "en" ? "ja" : "en"));
   }, []);
 
-  const setArea = useCallback((next: AreaLookupResult) => {
-    setAreaState(next);
-    setScenarioIdState(getEffectiveScenarioId(next));
-  }, []);
+  const setArea = useCallback(
+    (next: AreaLookupResult) => {
+      setAreaState(next);
+      setScenarioIdState((prev) =>
+        next.queryKey === area.queryKey && isScenarioAllowedForArea(next, prev)
+          ? prev
+          : getEffectiveScenarioId(next),
+      );
+    },
+    [area.queryKey],
+  );
 
-  const setScenarioId = useCallback((next: DisasterScenarioId) => {
-    setScenarioIdState(next);
-  }, []);
+  const setScenarioId = useCallback(
+    (next: DisasterScenarioId) => {
+      if (isScenarioAllowedForArea(area, next)) {
+        setScenarioIdState(next);
+      }
+    },
+    [area],
+  );
 
   const setCurrentDeckIds = useCallback((ids: DeckCardId[]) => {
     setCurrentDeckIdsState(normalizeDeckIds(ids));
@@ -314,7 +335,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       t: DICT[lang],
       area,
       setArea,
-      scenarioId,
+      scenarioId: effectiveScenarioId,
       setScenarioId,
       starterDeckIds,
       currentDeckIds,
@@ -340,7 +361,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       toggleLang,
       area,
       setArea,
-      scenarioId,
+      effectiveScenarioId,
       setScenarioId,
       starterDeckIds,
       currentDeckIds,

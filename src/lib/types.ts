@@ -56,6 +56,8 @@ export interface CitationLink {
   url: string;
 }
 
+export type AreaCountry = "JP" | "US";
+
 export type DisasterScenarioId =
   | "nankai_trough"
   | "cascadia_csz"
@@ -73,6 +75,7 @@ export type RegionalTsunamiBand =
 export interface AreaLookupResult {
   queryKey: string;
   postalArea: string;
+  country?: AreaCountry;
   areaLabel: {
     en: string;
     ja: string;

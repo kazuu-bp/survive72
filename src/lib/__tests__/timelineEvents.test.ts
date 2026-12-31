@@ -89,4 +89,54 @@ describe("timelineEvents", () => {
       power: 95,
     });
   });
+
+  it("uses shelter-consistent timeline beats (no home category or home-only copy) across all 4 scenarios for Turns 1–5", () => {
+    const bannedEn =
+      /\b(unheated house|powerless homes|powerless houses|home flush toilets|household sanitation|shakes apartments|in sinks|room warmth|isolated families|avoid heaters indoors|unvented heaters)\b/i;
+    const bannedJa =
+      /(戸建て|家庭内|家庭の水洗|自宅が|停電した住宅|無暖房の室内|孤立世帯|孤立家庭|蛇口から水|CO中毒|無換気)/;
+
+    for (const scenarioId of DISASTER_SCENARIO_IDS) {
+      for (const scenario of TURN_SCENARIOS.slice(1)) {
+        const beats = getTurnTimelineBeats(
+          scenario.index,
+          scenarioId,
+          "shelter",
+        );
+        expect(beats.length).toBeGreaterThan(0);
+        expect(beats[0].hour).toBeGreaterThan(scenario.startHour);
+        expect(beats[beats.length - 1].hour).toBe(scenario.endHour);
+
+        let prevHour = scenario.startHour;
+        for (const beat of beats) {
+          const gap = beat.hour - prevHour;
+          expect(gap).toBeGreaterThanOrEqual(1);
+          expect(gap).toBeLessThanOrEqual(2);
+          prevHour = beat.hour;
+
+          expect(beat.category, `${scenarioId} h${beat.hour}`).not.toBe("home");
+          expect(
+            beat.headline.en,
+            `${scenarioId} h${beat.hour} EN`,
+          ).not.toMatch(bannedEn);
+          expect(
+            beat.headline.ja,
+            `${scenarioId} h${beat.hour} JA`,
+          ).not.toMatch(bannedJa);
+        }
+      }
+    }
+
+    const nankaiHome14 = getTurnTimelineBeats(1, "nankai_trough", "home").find(
+      (b) => b.hour === 14,
+    );
+    const nankaiShelter14 = getTurnTimelineBeats(
+      1,
+      "nankai_trough",
+      "shelter",
+    ).find((b) => b.hour === 14);
+    expect(nankaiHome14?.headline.ja).toContain("戸建て");
+    expect(nankaiShelter14?.headline.ja).toContain("{shelter}");
+    expect(nankaiShelter14?.headline.ja).not.toContain("戸建て");
+  });
 });
