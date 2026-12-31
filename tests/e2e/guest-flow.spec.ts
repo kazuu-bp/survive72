@@ -45,6 +45,11 @@ test.describe("Survive72 E2E", () => {
     await expect(page.locator("#area-summary")).toContainText("Chofu Daiichi");
     await expect(page.locator("#area-input")).toHaveValue("182-0026");
 
+    // Setup supplies footer omits checked-count fraction like 3/7
+    await expect(
+      page.locator("#start-challenge-btn").locator(".."),
+    ).not.toContainText("/7");
+
     // Quick Start Starter Deck -> verify 4 shared gauges (no calm, no per-choice duplicates)
     await page.click("#quick-start-btn");
     await expect(page).toHaveURL(/\/play/);
@@ -75,15 +80,21 @@ test.describe("Survive72 E2E", () => {
     await expect(page.locator("#timeline-event-card")).toContainText("+2h");
     await expect(page.locator("#timeline-event-card")).toContainText(/3m/);
 
-    // Enable Auto-advance -> auto-advances through Turns 1-3 to Hour 36 failure
+    // Enable Auto-advance (1.5s/beat) -> verify +2h auto-advances to +4h, then skip blocks
     await page.click("#fast-forward-btn");
     await expect(page.locator("#fast-forward-btn")).toContainText(/Auto-advance ON|自動進行 ON/);
+    await expect(page.locator("#timeline-event-card")).toContainText("+4h", {
+      timeout: 4_000,
+    });
+    await page.click("#timeline-skip-btn");
     await expect(page.locator("#choice-B")).toBeVisible({ timeout: 10_000 });
     await page.click("#choice-B"); // Turn 2 (24h)
     await page.click("#confirm-choice-btn");
+    await page.click("#timeline-skip-btn");
     await expect(page.locator("#choice-B")).toBeVisible({ timeout: 10_000 });
     await page.click("#choice-B"); // Turn 3 (36h) -> Failure!
     await page.click("#confirm-choice-btn");
+    await page.click("#timeline-skip-btn");
 
     await expect(page.locator("#outcome-failure-card")).toBeVisible({
       timeout: 10_000,
@@ -97,12 +108,12 @@ test.describe("Survive72 E2E", () => {
     await page.click("#start-challenge-btn");
     await expect(page).toHaveURL(/\/play/);
 
-    // Re-enable Auto-advance after route remount & complete 6 turns -> RANK S
-    await page.click("#fast-forward-btn");
+    // Complete 6 turns using skip -> RANK S
     for (let i = 0; i < 6; i++) {
       await expect(page.locator("#choice-A")).toBeVisible({ timeout: 10_000 });
       await page.click("#choice-A");
       await page.click("#confirm-choice-btn");
+      await page.click("#timeline-skip-btn");
     }
     await expect(page.locator("#outcome-victory-card")).toBeVisible({
       timeout: 10_000,
@@ -141,6 +152,7 @@ test.describe("Survive72 E2E", () => {
       outgoing.push(req.url());
     };
     page.on("request", listener);
+    await page.fill("#local-meeting-place-input", "Main gate of local park");
     await page.fill("#local-street-input", "Near corner red mailbox");
     await page.fill("#local-phone-input", "090-0000-1111");
     await page.fill("#local-allergies-input", "1yo egg allergy");
@@ -148,6 +160,9 @@ test.describe("Survive72 E2E", () => {
     page.off("request", listener);
 
     expect(outgoing).toEqual([]);
+    await expect(page.locator("#printable-fridge-card")).toContainText(
+      "Main gate of local park",
+    );
     await expect(page.locator("#printable-fridge-card")).toContainText(
       "090-0000-1111",
     );

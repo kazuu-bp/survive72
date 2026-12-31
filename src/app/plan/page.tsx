@@ -69,6 +69,7 @@ export default function PlanPage() {
   const [demoModalOpen, setDemoModalOpen] = useState(false);
 
   // Zero-Server printable refrigerator card fields (browser React state ONLY — 0 bytes sent to server)
+  const [localMeetingPlace, setLocalMeetingPlace] = useState("");
   const [localStreetMemo, setLocalStreetMemo] = useState("");
   const [localPhone, setLocalPhone] = useState("");
   const [localAllergies, setLocalAllergies] = useState("");
@@ -470,7 +471,24 @@ export default function PlanPage() {
             </span>
           </div>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="local-meeting-place-input"
+                className="mb-1 block text-xs font-semibold text-[#3f3f46]"
+              >
+                {t.plan.localMeetingPlaceLabel}
+              </label>
+              <input
+                id="local-meeting-place-input"
+                type="text"
+                value={localMeetingPlace}
+                onChange={(e) => setLocalMeetingPlace(e.target.value)}
+                placeholder={t.plan.localMeetingPlacePlaceholder}
+                className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
+              />
+            </div>
+
             <div>
               <label
                 htmlFor="local-street-input"
@@ -647,9 +665,17 @@ export default function PlanPage() {
               <dl className="space-y-2 text-xs">
                 <div>
                   <dt className="font-semibold text-[#52525b]">
+                    {t.plan.localMeetingPlaceLabel}
+                  </dt>
+                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
+                    {localMeetingPlace || " "}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-[#52525b]">
                     {t.plan.localStreetLabel}
                   </dt>
-                  <dd className="min-h-[18px] border-b border-dashed border-zinc-400 font-medium text-[#111827]">
+                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
                     {localStreetMemo || " "}
                   </dd>
                 </div>
@@ -657,7 +683,7 @@ export default function PlanPage() {
                   <dt className="font-semibold text-[#52525b]">
                     {t.plan.localPhoneLabel}
                   </dt>
-                  <dd className="min-h-[18px] border-b border-dashed border-zinc-400 font-mono font-medium text-[#111827]">
+                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-mono font-medium text-[#111827]">
                     {localPhone || " "}
                   </dd>
                 </div>
@@ -665,7 +691,7 @@ export default function PlanPage() {
                   <dt className="font-semibold text-[#52525b]">
                     {t.plan.localAllergiesLabel}
                   </dt>
-                  <dd className="min-h-[18px] border-b border-dashed border-zinc-400 font-medium text-[#111827]">
+                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
                     {localAllergies || " "}
                   </dd>
                 </div>

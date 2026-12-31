@@ -20,6 +20,8 @@ export interface TimelineBeat {
   };
 }
 
+export const AUTO_ADVANCE_BEAT_MS = 1500;
+
 export const TIMELINE_BEATS_BY_SCENARIO: Record<
   DisasterScenarioId,
   Record<number, TimelineBeat[]>

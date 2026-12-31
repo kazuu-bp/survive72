@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DISASTER_SCENARIO_IDS } from "../disasterScenarios";
 import { TURN_SCENARIOS } from "../simulation";
 import {
+  AUTO_ADVANCE_BEAT_MS,
   TIMELINE_BEATS_BY_SCENARIO,
   TIMELINE_BEATS_BY_TURN,
   getTurnTimelineBeats,
@@ -10,6 +11,10 @@ import {
 import type { Gauges } from "../types";
 
 describe("timelineEvents", () => {
+  it("sets auto-advance beat interval to 1.5 seconds", () => {
+    expect(AUTO_ADVANCE_BEAT_MS).toBe(1500);
+  });
+
   it("covers all 6 turns strictly inside (startHour, endHour] ending at endHour across all 4 scenarios", () => {
     for (const scenarioId of DISASTER_SCENARIO_IDS) {
       for (const scenario of TURN_SCENARIOS) {

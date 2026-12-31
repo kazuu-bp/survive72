@@ -134,3 +134,12 @@ Development log for the **AWS Amplify Your Ideas** competition (`#social-good`).
   - Wrapped `effectiveWinningDeck` on `/plan` with `normalizeDeckIds(...)` so legacy `sessionStorage` runs containing `kids_comfort` remain safe.
   - Switched victory `familyNote` from `homeWithComfort` / `homeWithoutComfort` to `homeStrong` / `homeTight` driven by `rank === "S"`.
   - **Related commit**: Pending commit on PR #4 (`feat/disaster-scenarios-and-shared-gauge`)
+
+### 2026-12-31 — Auto-Advance Pacing, Footer Cleanup & Browser-Only Reunion Spot (`decision`)
+- **What happened**: Applied 3 follow-up UX refinements requested during PR #4 review: (1) auto-advance previously ran at `160ms` per beat (too fast to read headlines), (2) the setup supplies deck footer still rendered a checked count fraction (`3/7`), and (3) the printable refrigerator card needed an input for the family reunion spot when separated.
+- **Decision / Resolution**:
+  - Exported `AUTO_ADVANCE_BEAT_MS = 1500` in `src/lib/timelineEvents.ts`, wired it into `src/app/play/page.tsx`, and updated EN/JA `fastForwardHint` strings.
+  - Removed `{currentDeckIds.length}/{DECK_CARDS.length}` from the supplies deck footer on `src/app/page.tsx`.
+  - Added browser-only `localMeetingPlace` state (`0` bytes sent to server, excluded from `savePlan`, Postgres, and Buddy Share) in `src/app/plan/page.tsx` with a balanced `sm:grid-cols-2` 2×2 input grid and `break-words` wrapping on the printable card.
+  - Updated `src/lib/__tests__/timelineEvents.test.ts`, `tests/e2e/guest-flow.spec.ts`, `docs/spec.md`, and `docs/spec.ja.md`.
+  - **Related commit**: Pending commit on PR #4 (`feat/disaster-scenarios-and-shared-gauge`)

@@ -804,8 +804,8 @@ function SetupContent() {
         </div>
 
         <div className="mt-4 flex flex-col gap-3 rounded-xl border border-teal-200/80 bg-teal-50/40 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 truncate font-mono text-xs font-medium text-[#52525b] tabular-nums">
-            {area.areaLabel[lang]} · {currentDeckIds.length}/{DECK_CARDS.length}
+          <div className="min-w-0 truncate text-xs font-medium text-[#52525b]">
+            {area.areaLabel[lang]}
           </div>
           <button
             type="button"

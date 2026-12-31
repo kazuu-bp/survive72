@@ -91,7 +91,7 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
 +-------------------------------------------------------------------+
 | 3. ZERO-SERVER PRINTABLE REFRIGERATOR CARD (Browser-Only!)        |
 |   Badge: [ 0 bytes sent to server — merged locally in browser ]   |
-|   Optional local-only fields: Street memo / Phone / Allergies     |
+|   Optional local-only fields: Family reunion spot / Street memo / Phone / Allergies |
 |   [ Print / Save PDF Refrigerator Card ]                          |
 +-------------------------------------------------------------------+
 ```

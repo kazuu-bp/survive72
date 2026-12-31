@@ -198,6 +198,8 @@ export interface Dictionary {
     demoCloseBtn: string;
     printHeading: string;
     zeroServerBadge: string;
+    localMeetingPlaceLabel: string;
+    localMeetingPlacePlaceholder: string;
     localStreetLabel: string;
     localStreetPlaceholder: string;
     localPhoneLabel: string;
@@ -352,7 +354,7 @@ export const DICT: Record<Locale, Dictionary> = {
       fastForwardOn: "Auto-advance ON",
       fastForwardOff: "Auto-advance OFF",
       fastForwardHint:
-        "Automatically advances 1–2h timeline beats when ON",
+        "Automatically advances 1–2h timeline beats every 1.5s when ON",
       nextBeatBtn: "Next (+{hours}h)",
       toNextTurnBtn: "Next Decision",
       toResultBtn: "See Result",
@@ -560,11 +562,13 @@ export const DICT: Record<Locale, Dictionary> = {
       demoBlockedAccount:
         "Owner email & user ID (zero anon grant on household_plans)",
       demoBlockedLocal:
-        "Fridge card memos, phone & allergies (browser only · never sent to server)",
+        "Fridge card family reunion spot, home memo, phone & allergies (browser only · never sent to server)",
       demoRedactedTag: "Hidden",
       demoCloseBtn: "Close Demo",
       printHeading: "3. Fridge Card",
       zeroServerBadge: "Browser only · Never sent to server",
+      localMeetingPlaceLabel: "Family reunion spot (if separated)",
+      localMeetingPlacePlaceholder: "e.g., School front gate (backup: local park)",
       localStreetLabel: "Home memo",
       localStreetPlaceholder: "Local only",
       localPhoneLabel: "Emergency phone",
@@ -579,7 +583,7 @@ export const DICT: Record<Locale, Dictionary> = {
       cardWater: "Water Station",
       cardChecklist: "Essential 72h Kit",
       cardBuddyRole: "Neighbor Buddy Role",
-      cardContacts: "Local-Only Contacts & Notes",
+      cardContacts: "Family Reunion Spot & Contacts (Browser Only)",
       cardFooter: "Created locally in your browser with Survive72 (personal notes never sent to server)",
     },
     share: {
@@ -719,7 +723,7 @@ export const DICT: Record<Locale, Dictionary> = {
       fastForwardOn: "自動進行 ON",
       fastForwardOff: "自動進行 OFF",
       fastForwardHint:
-        "ONにすると1〜2時間ごとのイベントを自動で進めます",
+        "ONにすると1〜2時間ごとのイベントを1.5秒ごとに自動で進めます",
       nextBeatBtn: "確認・次へ（+{hours}時間）",
       toNextTurnBtn: "次の判断へ",
       toResultBtn: "結果を見る",
@@ -927,11 +931,13 @@ export const DICT: Record<Locale, Dictionary> = {
       demoBlockedAccount:
         "メール・アカウントID（household_plans に anon 権限なし）",
       demoBlockedLocal:
-        "冷蔵庫カードの自宅メモ・電話・アレルギー（ブラウザ内のみ・サーバー非送信）",
+        "冷蔵庫カードの集合場所・自宅メモ・電話・アレルギー（ブラウザ内のみ・サーバー非送信）",
       demoRedactedTag: "非公開（遮断済）",
       demoCloseBtn: "閉じる",
       printHeading: "3. 冷蔵庫カード",
       zeroServerBadge: "ブラウザ内のみ・サーバー非送信",
+      localMeetingPlaceLabel: "家族がバラバラな時の集合場所",
+      localMeetingPlacePlaceholder: "例：〇〇小の正門前（第2候補：〇〇公園）",
       localStreetLabel: "自宅メモ",
       localStreetPlaceholder: "送信されません",
       localPhoneLabel: "緊急連絡先",
@@ -946,7 +952,7 @@ export const DICT: Record<Locale, Dictionary> = {
       cardWater: "応急給水拠点",
       cardChecklist: "72時間必須チェック",
       cardBuddyRole: "近隣バディ役割",
-      cardContacts: "ローカル専用メモ・連絡先",
+      cardContacts: "家族の集合場所・連絡先メモ（ブラウザ内のみ）",
       cardFooter: "Survive72 でブラウザ内作成（番地や連絡先等はサーバーに送信されません）",
     },
     share: {

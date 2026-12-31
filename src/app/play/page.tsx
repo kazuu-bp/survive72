@@ -35,6 +35,7 @@ import {
   stateToResult,
 } from "@/lib/simulation";
 import {
+  AUTO_ADVANCE_BEAT_MS,
   getTurnTimelineBeats,
   interpolateGauges,
   type TimelineBeat,
@@ -180,7 +181,7 @@ export default function PlayPage() {
       } else {
         completeTransition(transition);
       }
-    }, 160);
+    }, AUTO_ADVANCE_BEAT_MS);
     return () => window.clearTimeout(timer);
   }, [fastForward, transition, completeTransition]);
 
