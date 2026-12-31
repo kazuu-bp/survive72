@@ -24,6 +24,7 @@ import {
   DECK_CARD_MAP,
   RECOMMENDED_DECK_IDS,
   computeShoppingGap,
+  normalizeDeckIds,
 } from "@/lib/simulation";
 import type { HouseholdPlanRecord } from "@/lib/types";
 
@@ -42,7 +43,7 @@ export default function PlanPage() {
   const activeScenario = DISASTER_SCENARIOS[scenarioId];
 
   const effectiveWinningDeck = useMemo(
-    () => winningRun?.deckIds ?? RECOMMENDED_DECK_IDS,
+    () => normalizeDeckIds(winningRun?.deckIds ?? RECOMMENDED_DECK_IDS),
     [winningRun],
   );
   const rank = winningRun?.rank ?? "S";

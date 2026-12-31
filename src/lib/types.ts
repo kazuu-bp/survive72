@@ -11,7 +11,6 @@ export type DeckCardId =
   | "portable_toilets"
   | "cassette_stove"
   | "thermal_kit"
-  | "kids_comfort"
   | "neighbor_buddy";
 
 export type DeckCardCategory =
@@ -19,7 +18,6 @@ export type DeckCardCategory =
   | "sanitation"
   | "power"
   | "warmth"
-  | "comfort"
   | "community";
 
 export interface DeckCard {

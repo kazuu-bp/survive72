@@ -522,11 +522,6 @@ export default function PlayPage() {
               <span>{area.areaLabel[lang]}</span>
               <span aria-hidden="true">·</span>
               <span>{area.winterLowC}°C</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {t.play.deckCountLabel} {activeSim.deckIds.length}/
-                {DECK_CARDS.length}
-              </span>
             </div>
             <span>
               {t.play.turnLabel}{" "}
@@ -1023,9 +1018,9 @@ export default function PlayPage() {
             <span className="font-bold">{t.play.outcome.familyNoteLabel}: </span>
             {activeSim.location === "shelter"
               ? t.play.outcome.familyNote.shelterWin
-              : activeSim.deckIds.includes("kids_comfort")
-                ? t.play.outcome.familyNote.homeWithComfort
-                : t.play.outcome.familyNote.homeWithoutComfort}
+              : activeSim.rank === "S"
+                ? t.play.outcome.familyNote.homeStrong
+                : t.play.outcome.familyNote.homeTight}
           </p>
 
           <p

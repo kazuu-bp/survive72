@@ -280,10 +280,6 @@ function SetupContent() {
       <section className="rounded-2xl border border-[var(--color-line)] bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-[#0f766e]">
-              <Play className="h-3 w-3 fill-current" aria-hidden="true" />
-              <span>{t.setup.gameBadge}</span>
-            </span>
             <h1 className="text-xl font-bold tracking-tight text-[#111827] sm:text-2xl">
               {t.setup.heroTitle}
             </h1>
@@ -713,9 +709,6 @@ function SetupContent() {
             {t.setup.deckHeading}
           </h2>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded-md bg-[#f4f4f1] px-2 py-1 font-mono text-xs font-semibold text-[#111827] tabular-nums">
-              {currentDeckIds.length}/{DECK_CARDS.length}
-            </span>
             <button
               type="button"
               id="reset-starter-btn"

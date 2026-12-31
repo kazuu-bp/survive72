@@ -111,7 +111,7 @@ describe("Survive72 simulation engine", () => {
     expect(t4C.netDelta.power).toBeLessThanOrEqual(-3);
     expect(t4C.netDelta.warmth).toBeLessThan(t4B.netDelta.warmth);
 
-    // T6-B: enduring quietly does NOT consume more water/food than T6-A snacks & books
+    // T6-B: enduring quietly does NOT consume more water/food than T6-A
     const t5State = applyTurnChoice(t4State, "A");
     const t5A = previewTurnChoice(t5State, "A")!;
     const t5B = previewTurnChoice(t5State, "B")!;
@@ -327,11 +327,12 @@ describe("Survive72 simulation engine", () => {
   it("computes exact shopping gap from starter deck to winning deck", () => {
     const gap = computeShoppingGap(STARTER_DECK_IDS, RECOMMENDED_DECK_IDS);
     const gapIds = gap.map((c) => c.id);
+    expect(gapIds).toHaveLength(4);
     expect(gapIds).toContain("portable_toilets");
     expect(gapIds).toContain("cassette_stove");
     expect(gapIds).toContain("thermal_kit");
-    expect(gapIds).toContain("kids_comfort");
     expect(gapIds).toContain("neighbor_buddy");
+    expect(gapIds).not.toContain("kids_comfort" as never);
     expect(gapIds).not.toContain("water_12l");
   });
 

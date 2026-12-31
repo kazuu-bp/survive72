@@ -1,7 +1,6 @@
 import {
   Baby,
   BatteryCharging,
-  BookOpen,
   Droplets,
   Flame,
   Handshake,
@@ -18,7 +17,6 @@ export const CARD_ICONS: Record<DeckCardId, LucideIcon> = {
   portable_toilets: ShieldAlert,
   cassette_stove: Flame,
   thermal_kit: ThermometerSnowflake,
-  kids_comfort: BookOpen,
   neighbor_buddy: Handshake,
 };
 

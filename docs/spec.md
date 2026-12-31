@@ -105,7 +105,7 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
   - Turn 3 (24–36h): Sanitation & Diaper Crunch — flush toilets unusable, odor/hygiene crisis.
   - Turn 4 (36–48h): Water Truck & Local Shelter Run — walking with 4yo + 1yo vs Neighbor Buddy help.
   - Turn 5 (48–60h): Second Freezing Night & Power/Car Dilemma — battery drain, car charging vs CO/fuel/DVT warnings.
-  - Turn 6 (60–72h): Relief Window & Family Stretch — soothing 4yo & 1yo (reflected in event copy, comfort kit modifier, and result family status note) until lifelines/aid stabilize.
+  - Turn 6 (60–72h): Relief Window & Family Stretch — checking aid updates with Neighbor Buddy & reassuring kids until lifelines/aid stabilize.
 - **Deterministic Rules (100% pure TypeScript, unit-tested)**:
   - Each of the 4 physical gauges (`warmth`, `water`, `sanitation`, `power`) starts at `100` (0–100 scale) and changes deterministically based on:
     1. Household baseline drain per 12h (e.g., detached house winter night drains Warmth `-28` without insulation vs `-10` with 1-room tent/foil blankets + gas heater; 2 adults + 4yo + 1yo drain Sanitation `-30` per turn without portable toilets/extra diapers vs `-10` with stocked kit).

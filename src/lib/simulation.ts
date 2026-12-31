@@ -129,33 +129,16 @@ export const DECK_CARDS: DeckCard[] = [
     },
   },
   {
-    id: "kids_comfort",
-    category: "comfort",
-    starterDefault: false,
-    recommended: true,
-    quantityBadge: { en: "Snacks + Books", ja: "おやつ・絵本" },
-    title: { en: "Toddler Comfort Kit", ja: "子どもの安心セット" },
-    shortEffect: {
-      en: "Calms kids; cuts night/power waste",
-      ja: "夜泣き・不安を抑え電力・保温ロス軽減",
-    },
-    impactTip: {
-      en: "Soothes crying & tremor anxiety so batteries, water, and warmth last.",
-      ja: "夜泣き・余震の不安を鎮め、電力や保温の余計な消耗を防ぎます。",
-    },
-    shoppingNote: {
-      en: "Toddler snacks, formula backup & picture books",
-      ja: "子ども用おやつ・液体ミルク・絵本",
-    },
-  },
-  {
     id: "neighbor_buddy",
     category: "community",
     starterDefault: false,
     recommended: true,
     quantityBadge: { en: "1 Household", ja: "近隣1世帯" },
     title: { en: "Neighbor Buddy Pact", ja: "近隣バディ協力合意" },
-    shortEffect: { en: "Unlocks Turn 4 buddy run", ja: "ターン4の協力給水を解放" },
+    shortEffect: {
+      en: "Unlocks Turn 4 & 6 buddy actions",
+      ja: "ターン4の協力給水・ターン6の情報連携を解放",
+    },
     impactTip: {
       en: "Splits heavy water runs so parents avoid cold exposure and exhaustion.",
       ja: "給水運搬を分担し、子連れ外出による冷えと消耗を防ぎます。",
@@ -346,7 +329,7 @@ export const TURN_SCENARIOS: TurnScenario[] = [
     choices: [
       {
         id: "A",
-        requiredCard: "kids_comfort",
+        requiredCard: "neighbor_buddy",
         labelKey: "play.turn.5.choiceA",
         delta: { warmth: 4, power: 4, sanitation: 4 },
         summaryTagKey: "play.turn.5.tagA",
@@ -473,7 +456,7 @@ export const SHELTER_TURN_SCENARIOS: Partial<Record<number, TurnScenario>> = {
     choices: [
       {
         id: "A",
-        requiredCard: "kids_comfort",
+        requiredCard: "neighbor_buddy",
         labelKey: "play.shelterTurn.5.choiceA",
         delta: { warmth: 2, power: 4, sanitation: 2 },
         summaryTagKey: "play.shelterTurn.5.tagA",
@@ -526,14 +509,12 @@ export function computeBaseDrain(
   let warmth = isNight ? -30 : -7;
   if (has("thermal_kit")) warmth += isNight ? 16 : 2;
   if (has("cassette_stove")) warmth += isNight ? 4 : 1;
-  if (has("kids_comfort")) warmth += isNight ? 3 : 1;
   if (isNight && isExtremeCold) warmth -= 4;
   if (isNight && isMildWinter) warmth += 4;
 
   let water = -15;
   if (has("water_12l")) water += 5;
   if (has("cassette_stove")) water += 3;
-  if (has("kids_comfort")) water += 2;
 
   let sanitation = turnIndex === 2 ? -34 : -28;
   if (has("portable_toilets")) sanitation += 17;
@@ -541,7 +522,6 @@ export function computeBaseDrain(
 
   let power = -16;
   if (has("powerbank_10k")) power += 7;
-  if (has("kids_comfort")) power += 2;
 
   warmth += modifier.warmth ?? 0;
   water += modifier.water ?? 0;
@@ -615,9 +595,9 @@ export function getRecommendedCardsForFailure(
 ): DeckCardId[] {
   const priorityMap: Record<GaugeKey, DeckCardId[]> = {
     sanitation: ["portable_toilets", "neighbor_buddy", "thermal_kit", "cassette_stove"],
-    warmth: ["thermal_kit", "cassette_stove", "kids_comfort", "portable_toilets"],
+    warmth: ["thermal_kit", "cassette_stove", "portable_toilets"],
     water: ["water_12l", "cassette_stove", "neighbor_buddy", "portable_toilets"],
-    power: ["powerbank_10k", "thermal_kit", "kids_comfort"],
+    power: ["powerbank_10k", "thermal_kit", "cassette_stove"],
   };
 
   const missing = priorityMap[failedGauge].filter((id) => !currentDeck.includes(id));

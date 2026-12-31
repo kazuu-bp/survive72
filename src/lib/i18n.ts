@@ -38,7 +38,6 @@ export interface Dictionary {
     signOut: string;
   };
   setup: {
-    gameBadge: string;
     heroTitle: string;
     quickStart: string;
     areaHeading: string;
@@ -98,7 +97,6 @@ export interface Dictionary {
     startTitle: string;
     endedFailedBadge: string;
     endedVictoryBadge: string;
-    deckCountLabel: string;
     scenarioTargetPrefix: string;
     beyond72hLabel: string;
     officialContextLabel: string;
@@ -150,8 +148,8 @@ export interface Dictionary {
       savedRunNote: string;
       familyNoteLabel: string;
       familyNote: {
-        homeWithComfort: string;
-        homeWithoutComfort: string;
+        homeStrong: string;
+        homeTight: string;
         shelterWin: string;
         failed: string;
       };
@@ -275,7 +273,6 @@ export const DICT: Record<Locale, Dictionary> = {
       signOut: "Sign Out",
     },
     setup: {
-      gameBadge: "6 Turns · No sign-in",
       heroTitle: "Survive 72 winter hours after a quake?",
       quickStart: "Quick Play",
       areaHeading: "1. Area",
@@ -312,7 +309,7 @@ export const DICT: Record<Locale, Dictionary> = {
       manualOverrideBadge: "Manual",
       profileHeading: "2. Family",
       profileFocusNote:
-        "Focused baseline: modeled on the highest-load household (2 toddlers + mid-winter house).",
+        "Fixed model household: combines overlapping constraints—formula, diapers, winter heat loss, and walking with young kids—to surface supply gaps clearly.",
       profileChips: {
         housing: "House",
         season: "Winter",
@@ -338,7 +335,6 @@ export const DICT: Record<Locale, Dictionary> = {
       startTitle: "72h Survival Start",
       endedFailedBadge: "GAME OVER",
       endedVictoryBadge: "CLEARED",
-      deckCountLabel: "Kit",
       scenarioTargetPrefix: "Goal",
       beyond72hLabel: "Beyond 72h",
       officialContextLabel: "Official context",
@@ -438,8 +434,8 @@ export const DICT: Record<Locale, Dictionary> = {
         5: {
           title: "Final 12 Hours",
           prompt: "4yo anxious after tremor. Aid arrives soon.",
-          choiceA: "Books, snacks & calm talk",
-          noteA: "Tip: Pre-check age-appropriate, allergy-safe snacks.",
+          choiceA: "Check aid updates with Neighbor Buddy & reassure kids",
+          noteA: "Tip: Confirm official aid timing together and avoid risky solo trips.",
           choiceB: "Endure quietly with rations",
           warningB:
             "Restless toddlers after tremors increase cold & battery strain",
@@ -449,7 +445,7 @@ export const DICT: Record<Locale, Dictionary> = {
       shelterTurn: {
         2: {
           title: "Crowded Shelter Toilets",
-          prompt: "Long toilet lines at {shelter}. 1yo diaper change in a packed gym.",
+          prompt: "Long toilet lines at {shelter}.",
           choiceA: "Use packed portable toilets in privacy stall",
           noteA: "Tip: Seal odor bags tightly and dispose in designated bins.",
           choiceB: "Wait in long shelter toilet lines with kids",
@@ -478,8 +474,8 @@ export const DICT: Record<Locale, Dictionary> = {
         5: {
           title: "Shelter Fatigue Peak (Final 12h)",
           prompt: "Day 3 in crowded {shelter}. 4yo begs to go home; aid arrives soon.",
-          choiceA: "Build calm corner with packed books & snacks",
-          noteA: "Tip: Pre-check allergy-safe snacks for crowded shelters.",
+          choiceA: "Take turns checking aid updates with Neighbor Buddy while comforting kids",
+          noteA: "Tip: Keep one adult with the children while splitting queue checks.",
           choiceB: "Line up early for supply handouts while kids wait",
           warningB:
             "Long waits exhaust young children and drain remaining battery.",
@@ -494,7 +490,7 @@ export const DICT: Record<Locale, Dictionary> = {
         recommendedLabel: "Add",
         missingImpactHeading: "Adding these items prevents the next collapse",
         readyForPlanNote:
-          "Next step: turn your upgrades into a shopping list & 0-byte printable fridge card.",
+          "Next step: turn your upgrades into a shopping list and a browser-only printable fridge card.",
         fixAndRetry: "Fix & Retry",
         goToPlan: "Plan & Card",
         goToPlanDirect: "View Plan & Fridge Card",
@@ -502,10 +498,10 @@ export const DICT: Record<Locale, Dictionary> = {
         savedRunNote: "Saved",
         familyNoteLabel: "Family status",
         familyNote: {
-          homeWithComfort:
-            "Stayed warm at home; books & snacks kept 4yo and 1yo settled through aftershocks.",
-          homeWithoutComfort:
-            "Made it 72h at home, though dark nights and aftershocks wore down both kids.",
+          homeStrong:
+            "Stayed warm and sanitary at home, keeping both 4yo and 1yo steady through 72 hours of aftershocks.",
+          homeTight:
+            "Made it 72h at home, though cold, darkness, and aftershocks took a toll on both kids.",
           shelterWin:
             "Survived at the shelter; crowding and cold gym floors took extra effort with toddlers.",
           failed:
@@ -564,11 +560,11 @@ export const DICT: Record<Locale, Dictionary> = {
       demoBlockedAccount:
         "Owner email & user ID (zero anon grant on household_plans)",
       demoBlockedLocal:
-        "Fridge card memos (0B sent — browser memory only)",
+        "Fridge card memos, phone & allergies (browser only · never sent to server)",
       demoRedactedTag: "Hidden",
       demoCloseBtn: "Close Demo",
       printHeading: "3. Fridge Card",
-      zeroServerBadge: "0B sent · Local only",
+      zeroServerBadge: "Browser only · Never sent to server",
       localStreetLabel: "Home memo",
       localStreetPlaceholder: "Local only",
       localPhoneLabel: "Emergency phone",
@@ -578,13 +574,13 @@ export const DICT: Record<Locale, Dictionary> = {
       printBtn: "Print / PDF",
       cardTitle: "SURVIVE72 — FAMILY EMERGENCY CARD",
       cardSubtitle: "72-Hour Winter Quake Plan · Detached Home · 2 Adults, 4yo, 1yo",
-      cardLocalOnlyTag: "Printed locally · Zero PII on server",
+      cardLocalOnlyTag: "Created in browser · Personal details never sent to server",
       cardShelter: "Meeting Shelter",
       cardWater: "Water Station",
       cardChecklist: "Essential 72h Kit",
       cardBuddyRole: "Neighbor Buddy Role",
       cardContacts: "Local-Only Contacts & Notes",
-      cardFooter: "Generated offline in browser with Survive72",
+      cardFooter: "Created locally in your browser with Survive72 (personal notes never sent to server)",
     },
     share: {
       badge: "Buddy View",
@@ -626,7 +622,8 @@ export const DICT: Record<Locale, Dictionary> = {
     footer: {
       disclaimer:
         "Preparedness simulation only — always follow official municipal instructions in a real emergency.",
-      privacy: "Zero-PII: street numbers stripped; fridge card memos stay in your browser (0B sent).",
+      privacy:
+        "Privacy: street numbers are stripped before search; fridge card addresses, contacts, and notes stay in your browser and are never sent to the server.",
       githubLabel: "GitHub",
       licenseLabel: "MIT License",
     },
@@ -643,7 +640,6 @@ export const DICT: Record<Locale, Dictionary> = {
       signOut: "ログアウト",
     },
     setup: {
-      gameBadge: "6ターン · ログイン不要",
       heroTitle: "真冬の地震、72時間守れる？",
       quickStart: "すぐ開始",
       areaHeading: "1. エリア",
@@ -680,7 +676,7 @@ export const DICT: Record<Locale, Dictionary> = {
       manualOverrideBadge: "手動切替",
       profileHeading: "2. 家族構成",
       profileFocusNote:
-        "標準シナリオ固定：判断負荷と災害関連死リスクが最も高い「乳幼児2人＋真冬・戸建て」に特化",
+        "モデルケース固定：ミルク・おむつ・防寒・子連れ移動など制約が重なりやすい「乳幼児2人＋真冬・戸建て」を想定し、備えの抜け漏れを見つけやすくしています。",
       profileChips: {
         housing: "戸建て",
         season: "真冬",
@@ -706,7 +702,6 @@ export const DICT: Record<Locale, Dictionary> = {
       startTitle: "72時間サバイバル開始",
       endedFailedBadge: "失敗",
       endedVictoryBadge: "クリア",
-      deckCountLabel: "備蓄",
       scenarioTargetPrefix: "目安",
       beyond72hLabel: "72時間以降",
       officialContextLabel: "公式想定",
@@ -806,8 +801,8 @@ export const DICT: Record<Locale, Dictionary> = {
         5: {
           title: "支援まであと12時間",
           prompt: "余震に4歳が不安。",
-          choiceA: "絵本・おやつで安心させる",
-          noteA: "※アレルギーや年齢に合うおやつを事前に確認",
+          choiceA: "近隣バディと安否・支援情報を確認し、子どもを安心させる",
+          noteA: "※支援開始時刻や集合場所を確認し、無理な単独外出を避ける",
           choiceB: "静かに耐える",
           warningB:
             "余震と退屈で4歳・1歳が落ち着かず、体調・電池の消耗が増大",
@@ -817,7 +812,7 @@ export const DICT: Record<Locale, Dictionary> = {
       shelterTurn: {
         2: {
           title: "避難所のトイレ長蛇の列",
-          prompt: "{shelter}は仮設トイレ不足で長蛇の列。1歳のおむつ替えも人目が気になる。",
+          prompt: "{shelter}は仮設トイレ不足で長蛇の列。",
           choiceA: "持参の簡易トイレ＋防臭袋で個室対応",
           noteA: "※使用後は防臭袋を密閉し、指定の収集場所へ",
           choiceB: "子ども2人と仮設トイレの列に並び続ける",
@@ -846,8 +841,8 @@ export const DICT: Record<Locale, Dictionary> = {
         5: {
           title: "避難所生活の疲労ピーク（残り12時間）",
           prompt: "発災3日目の{shelter}。4歳が「おうちに帰りたい」と限界寸前。物資到着は間近。",
-          choiceA: "持参の絵本・おやつで隅に安心スペースを作る",
-          noteA: "※周囲への配慮とアレルギー確認を忘れずに",
+          choiceA: "近隣バディと交代で配給情報を確認し、子どもに寄り添う",
+          noteA: "※大人1人が子どものそばに残り、情報確認と待機を分担",
           choiceB: "物資配給の列に早朝から並び子どもに我慢してもらう",
           warningB:
             "長時間の待機で子どもが消耗し、電池・保温ロスが増加",
@@ -862,7 +857,7 @@ export const DICT: Record<Locale, Dictionary> = {
         recommendedLabel: "補強",
         missingImpactHeading: "次の備蓄を追加するとリスクを回避できます",
         readyForPlanNote:
-          "買い足しリストと送信0Bの冷蔵庫カードにすぐ反映できます。",
+          "買い足しリストと、個人情報をサーバーへ送信しない冷蔵庫カードにすぐ反映できます。",
         fixAndRetry: "補強してリトライ",
         goToPlan: "計画・カードへ",
         goToPlanDirect: "計画・冷蔵庫カードを見る",
@@ -870,10 +865,10 @@ export const DICT: Record<Locale, Dictionary> = {
         savedRunNote: "保存済",
         familyNoteLabel: "家族の様子",
         familyNote: {
-          homeWithComfort:
-            "在宅で温かさを保ち、絵本・おやつのおかげで余震中も4歳・1歳が落ち着いて過ごせました。",
-          homeWithoutComfort:
-            "72時間を乗り切りましたが、暗闇と余震で子どもの疲労が溜まりやすい状況でした。",
+          homeStrong:
+            "在宅で温かさと衛生を保ち、余震が続く中でも4歳・1歳を落ち着かせて72時間を乗り切れました。",
+          homeTight:
+            "在宅で72時間を乗り切りましたが、暗闇や寒さで子どもの疲労が溜まりやすい状況でした。",
           shelterWin:
             "避難所で完走しましたが、体育館の冷えと混雑は乳幼児連れには大きな負担です。",
           failed:
@@ -932,11 +927,11 @@ export const DICT: Record<Locale, Dictionary> = {
       demoBlockedAccount:
         "メール・アカウントID（household_plans に anon 権限なし）",
       demoBlockedLocal:
-        "冷蔵庫カードの自宅メモ・電話・アレルギー（送信 0B・端末内のみ）",
+        "冷蔵庫カードの自宅メモ・電話・アレルギー（ブラウザ内のみ・サーバー非送信）",
       demoRedactedTag: "非公開（遮断済）",
       demoCloseBtn: "閉じる",
       printHeading: "3. 冷蔵庫カード",
-      zeroServerBadge: "送信 0B・端末内のみ",
+      zeroServerBadge: "ブラウザ内のみ・サーバー非送信",
       localStreetLabel: "自宅メモ",
       localStreetPlaceholder: "送信されません",
       localPhoneLabel: "緊急連絡先",
@@ -946,13 +941,13 @@ export const DICT: Record<Locale, Dictionary> = {
       printBtn: "印刷 / PDF",
       cardTitle: "SURVIVE72 — 家族の防災カード",
       cardSubtitle: "真冬地震 72時間在宅避難プラン｜戸建て・大人2・4歳・1歳",
-      cardLocalOnlyTag: "ブラウザ内合成｜サーバーに個人情報なし",
+      cardLocalOnlyTag: "ブラウザ内で作成｜番地・連絡先等はサーバー非送信",
       cardShelter: "集合・指定避難所",
       cardWater: "応急給水拠点",
       cardChecklist: "72時間必須チェック",
       cardBuddyRole: "近隣バディ役割",
       cardContacts: "ローカル専用メモ・連絡先",
-      cardFooter: "Survive72 でブラウザ内生成（個人情報ゼロ送信）",
+      cardFooter: "Survive72 でブラウザ内作成（番地や連絡先等はサーバーに送信されません）",
     },
     share: {
       badge: "バディ共有",
@@ -994,7 +989,8 @@ export const DICT: Record<Locale, Dictionary> = {
     footer: {
       disclaimer:
         "防災シミュレーション用であり、実際の災害時は自治体・公的機関の公式指示を優先してください。",
-      privacy: "Zero-PII：番地は自動除去、冷蔵庫カード入力は端末内完結（送信 0B）。",
+      privacy:
+        "プライバシー：番地は検索前に自動除去。冷蔵庫カードの番地・連絡先・メモ等はブラウザ内のみで扱われ、サーバーには送信されません。",
       githubLabel: "GitHub",
       licenseLabel: "MIT ライセンス",
     },

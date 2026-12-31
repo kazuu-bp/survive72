@@ -126,3 +126,11 @@ Development log for the **AWS Amplify Your Ideas** competition (`#social-good`).
   - Added `"shelter"` to `TimelineCategory`, added `SHELTER_TIMELINE_OVERRIDES` for Turns 1–5 across all 4 scenarios, updated `getTurnTimelineBeats(turnIndex, scenarioId, location)` to pass `next.location` immediately upon confirming a move, updated `#play-location-badge` to reflect `displayLocation` during transitions, added `shelterPhase` and `shelterCause` in EN/JA i18n, and clarified `shelterTurn[2].choiceC` / `shelterTurn[5].prompt`.
   - No secrets, tokens, or PII added. No DB schema changes.
   - **Related commit**: Pending commit on PR #4 (`feat/disaster-scenarios-and-shared-gauge`)
+
+### 2026-12-31 — Wording & UX Review Pass (10 Comments) (`decision`)
+- **What happened**: Applied 10 review comments from the standalone copy review HTML: removed `gameBadge`, removed `deckCountLabel` / `X/Y` counters from `/` and `/play`, removed `kids_comfort` (`子どもの安心セット`) from the deck (now 7 cards), grounded `profileFocusNote` in overlapping constraints instead of unsupported mortality claims, shortened `shelterTurn[2].prompt`, moved numeric scores inline with gauge labels in `SurvivalGauges`, and replaced `Zero-PII` / `0B` / `送信 0B` jargon with plain browser-only non-transmission wording across EN and JA.
+- **Decision / Resolution**:
+  - Re-mapped Home & Shelter Turn 6 Choice A to `neighbor_buddy` (verified all 13 valid preset × scenario pairs clear at RANK S `min >= 50`, Starter Deck DFS remains 0% survival, and Chofu shelter run stays below home in warmth/power).
+  - Wrapped `effectiveWinningDeck` on `/plan` with `normalizeDeckIds(...)` so legacy `sessionStorage` runs containing `kids_comfort` remain safe.
+  - Switched victory `familyNote` from `homeWithComfort` / `homeWithoutComfort` to `homeStrong` / `homeTight` driven by `rank === "S"`.
+  - **Related commit**: Pending commit on PR #4 (`feat/disaster-scenarios-and-shared-gauge`)
