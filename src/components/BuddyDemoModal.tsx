@@ -138,7 +138,7 @@ export function BuddyDemoModal({
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.share.shelterLabel}</span>
             </div>
-            <div className="mt-1 text-base font-bold text-[#111827]">
+            <div className="mt-1 text-balance text-base font-bold text-[#111827]">
               {area.meetingShelter[lang]}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-[#52525b] tabular-nums">
@@ -182,7 +182,7 @@ export function BuddyDemoModal({
                 <Droplets className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.share.waterLabel}</span>
               </div>
-              <div className="mt-1 text-sm font-bold text-[#111827]">
+              <div className="mt-1 text-balance text-sm font-bold text-[#111827]">
                 {area.waterStation[lang]}
               </div>
               {waterMapUrl && (

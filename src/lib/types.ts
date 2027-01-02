@@ -109,9 +109,84 @@ export type ChoiceId = "A" | "B" | "C";
 
 export type ShelterLocation = "home" | "shelter";
 
+export type WaterGuessPerPersonPerDay = 1 | 2 | 3;
+
+export type BatteryCapacityLevel = 0 | 1 | 2;
+
+export type WarmthKitLevel = 0 | 1 | 2 | 3;
+
+export type NeighborHelpLevel = 0 | 1 | 2 | 3;
+
+export interface HouseholdProfile {
+  adults: number;
+  children: number;
+  hasInfant: boolean;
+  hasMeds: boolean;
+  hasCar: boolean;
+}
+
+export interface HouseholdStock {
+  waterLiters: number;
+  foodMeals: number;
+  toiletUses: number;
+  diapers: number;
+  batteryCap: BatteryCapacityLevel;
+  hasLight: boolean;
+  gasCans: number;
+  warmthLevel: WarmthKitLevel;
+  neighborLevel: NeighborHelpLevel;
+}
+
+export interface StockTargets {
+  people: number;
+  infantActive: boolean;
+  toiletUsers: number;
+  waterL: number;
+  foodMeals: number;
+  toilets: number;
+  diapers: number;
+  batteryCap: BatteryCapacityLevel;
+  hasLight: boolean;
+  gasCans: number;
+  warmthLevel: WarmthKitLevel;
+  neighborLevel: NeighborHelpLevel;
+}
+
+export type StockDeficitId =
+  | "water"
+  | "foodMeals"
+  | "toilets"
+  | "diapers"
+  | "power"
+  | "gasCans"
+  | "warmthLevel"
+  | "neighborLevel";
+
+export interface StockDeficitItem {
+  id: StockDeficitId;
+  kind: "item" | "action";
+  title: { en: string; ja: string };
+  current: { en: string; ja: string };
+  target: { en: string; ja: string };
+  plusText: { en: string; ja: string };
+}
+
+export type SupplementalItemId =
+  | "water_bag"
+  | "hygiene_pack"
+  | "kairo"
+  | "radio"
+  | "cash";
+
+export type SupplementalChecklistState = Record<SupplementalItemId, boolean>;
+
 export interface TurnChoiceDefinition {
   id: ChoiceId;
   requiredCard?: DeckCardId;
+  requiredStock?: {
+    key: "gasCans" | "warmthLevel" | "toiletUses" | "neighborLevel";
+    min: number;
+  };
   labelKey: string;
   delta: Partial<Gauges>;
   /** Extra delta applied when walkMinutes >= 15 (e.g. walking to shelter/water station). */
@@ -154,6 +229,7 @@ export interface FailureDiagnosis {
   failedGauges?: GaugeKey[];
   rootCauseKey: string;
   recommendedCards: DeckCardId[];
+  recommendedDeficits: StockDeficitId[];
 }
 
 export interface TurnChoicePreview {
@@ -173,6 +249,10 @@ export type SurvivalRank = "S" | "A" | "B";
 
 export interface SimulationState {
   deckIds: DeckCardId[];
+  profile: HouseholdProfile;
+  stock: HouseholdStock;
+  remWaterLiters: number;
+  remToiletUses: number;
   area: AreaLookupResult;
   scenarioId: DisasterScenarioId;
   location: ShelterLocation;
@@ -188,6 +268,10 @@ export interface SimulationState {
 
 export interface SimulationResult {
   deckIds: DeckCardId[];
+  profile: HouseholdProfile;
+  stock: HouseholdStock;
+  remWaterLiters: number;
+  remToiletUses: number;
   areaLabel: string;
   scenarioId: DisasterScenarioId;
   finalLocation: ShelterLocation;

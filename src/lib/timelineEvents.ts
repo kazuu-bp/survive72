@@ -671,7 +671,7 @@ export const TIMELINE_BEATS_BY_SCENARIO: Record<
         category: "relief",
         headline: {
           en: "Neighborhood hubs coordinate water, warmth & buddy checks",
-          ja: "地域防災拠点が給水・防寒・バディ安否確認を調整",
+          ja: "地域防災拠点が給水・防寒・ご近所との安否確認を調整",
         },
       },
       {
