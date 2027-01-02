@@ -1,114 +1,256 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Survive72 E2E", () => {
-  test("Guest flow: PII strip -> Starter failure -> Fix -> Rank S -> 0-byte local card", async ({
+  test("Guest flow: Intro -> Setup A/B/C (8 items) -> Failure & reveals -> Fix -> Rank S -> Plan & 0-byte card", async ({
     page,
   }) => {
     await page.goto("/");
 
-    // Default EN UI + 1-click EN/JA toggle
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "72 winter hours",
-    );
-    await page.click("#lang-toggle-btn");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("72時間");
-    await page.click("#lang-toggle-btn");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "72 winter hours",
-    );
+    // Intro screen shown first, 3-step nav hidden, no duration estimate
+    await expect(page.locator("#view-intro")).toBeVisible();
+    await expect(page.locator("#step-nav")).toHaveCount(0);
+    const introTextEn = await page.locator("#view-intro").textContent();
+    expect(introTextEn).toContain("72 hours");
+    expect(introTextEn).toContain("3+ days");
+    expect(introTextEn).not.toMatch(/\b3 min|\b5 min|\b10 min/i);
 
-    // Instant preset switching keeps #area-input synced with selected city
-    // and restricts scenario selector options to the selected country
+    // EN/JA toggle on intro screen
+    await page.click("#lang-toggle-btn");
+    const introTextJa = await page.locator("#view-intro").textContent();
+    expect(introTextJa).toContain("3日以上の待機");
+    expect(introTextJa).toContain("南海トラフ");
+    expect(introTextJa).toContain("カスケード");
+    expect(introTextJa).not.toMatch(/所要時間|約\d+分/);
+    await expect(page.locator("#intro-start-btn")).toHaveText("スタート");
+    await page.click("#lang-toggle-btn");
+
+    // Start -> 3-step nav appears; clicking logo returns to Intro
+    await page.click("#intro-start-btn");
+    await expect(page.locator("#view-setup")).toBeVisible();
+    await expect(page.locator("#step-nav")).toBeVisible();
+    await page.click("#header-logo-link");
+    await expect(page.locator("#view-intro")).toBeVisible();
+    await expect(page.locator("#step-nav")).toHaveCount(0);
+    await page.click("#intro-start-btn");
+    await expect(page.locator("#view-setup")).toBeVisible();
+
+    // Instant preset switching keeps #area-input synced, shows gray-out overlay on refresh, & scopes scenarios
+    await page.route("**/api/area-lookup", async (route) => {
+      await new Promise((r) => setTimeout(r, 450));
+      await route.continue();
+    });
     await page.click("#preset-btn-98109");
     await expect(page.locator("#area-input")).toHaveValue("98109");
     await expect(page.locator("#area-summary")).toContainText("Queen Anne");
+    await expect(page.locator("#area-loading-overlay")).toBeVisible();
+    await expect(page.locator("#area-summary")).toHaveClass(/grayscale/);
+    await expect(page.locator("#scenario-selector-box")).toHaveClass(/grayscale/);
+    const presetSpinnerBox = await page
+      .locator("#area-loading-overlay progress.loading-spinner")
+      .boundingBox();
+    expect(presetSpinnerBox).not.toBeNull();
+    expect(presetSpinnerBox!.width).toBeGreaterThanOrEqual(28);
+    expect(presetSpinnerBox!.height).toBeGreaterThanOrEqual(28);
+    await expect(page.locator("#area-loading-overlay")).toBeHidden({
+      timeout: 10_000,
+    });
+    await page.unroute("**/api/area-lookup");
     await expect(page.locator("#scenario-btn-cascadia_csz")).toBeVisible();
-    await expect(
-      page.locator("#scenario-btn-san_andreas_shakeout"),
-    ).toBeVisible();
-    await expect(page.locator("#scenario-btn-new_madrid_nmsz")).toBeVisible();
     await expect(page.locator("#scenario-btn-nankai_trough")).toHaveCount(0);
 
     await page.click("#preset-btn-182-0026");
     await expect(page.locator("#area-input")).toHaveValue("182-0026");
-    await expect(page.locator("#scenario-btn-nankai_trough")).toBeVisible();
+    await expect(page.locator("#scenario-btn-nankai_trough")).toHaveText(
+      "Nankai Trough",
+    );
+    await page.click("#lang-toggle-btn");
+    await expect(page.locator("#scenario-btn-nankai_trough")).toHaveText(
+      "南海トラフ",
+    );
+    await page.click("#lang-toggle-btn");
     await expect(page.locator("#scenario-btn-cascadia_csz")).toHaveCount(0);
-    await expect(
-      page.locator("#scenario-btn-san_andreas_shakeout"),
-    ).toHaveCount(0);
-    await expect(page.locator("#scenario-btn-new_madrid_nmsz")).toHaveCount(0);
 
     // Zero-PII guard strips street numbers before lookup leaves browser
+    // Also verify unmistakable gray-out overlay + spinner during postal search
+    await page.route("**/api/area-lookup", async (route) => {
+      await new Promise((r) => setTimeout(r, 450));
+      await route.continue();
+    });
     await page.fill("#area-input", "182-0026 Chofu 1-2-3");
     await expect(page.locator("#pii-guard-notice")).toBeVisible();
     await page.click("#area-lookup-btn");
+    await expect(page.locator("#area-lookup-btn")).toContainText("Searching…");
+    await expect(page.locator("#area-loading-overlay")).toBeVisible();
+    await expect(page.locator("#area-summary")).toHaveClass(/grayscale/);
+    await expect(page.locator("#scenario-selector-box")).toHaveClass(/grayscale/);
+    const spinnerBox = await page
+      .locator("#area-loading-overlay progress.loading-spinner")
+      .boundingBox();
+    expect(spinnerBox).not.toBeNull();
+    expect(spinnerBox!.width).toBeGreaterThanOrEqual(28);
+    expect(spinnerBox!.height).toBeGreaterThanOrEqual(28);
+    await expect(page.locator("#area-loading-overlay")).toBeHidden({
+      timeout: 10_000,
+    });
+    await page.unroute("**/api/area-lookup");
     await expect(page.locator("#area-summary")).toContainText("Chofu Daiichi");
     await expect(page.locator("#area-input")).toHaveValue("182-0026");
 
-    // Setup supplies footer omits checked-count fraction like 3/7
-    await expect(
-      page.locator("#start-challenge-btn").locator(".."),
-    ).not.toContainText("/7");
+    // Step A water guess is independent from Step C water stock
+    await page.click("#water-guess-3");
+    await expect(page.locator("#stock-water-12")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.click("#stock-water-0");
+    await expect(page.locator("#water-guess-3")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.click("#stock-water-12");
+    await page.click("#water-guess-1");
 
-    // Quick Start Starter Deck -> verify 4 shared gauges (no calm, no per-choice duplicates)
-    await page.click("#quick-start-btn");
+    // Step B: reducing children to 0 disables infant toggle & diapers card
+    await page.click("#btn-children-minus");
+    await page.click("#btn-children-minus");
+    await expect(page.locator("#val-children")).toHaveText("0");
+    await expect(page.locator("#toggle-hasInfant")).toBeDisabled();
+    await expect(page.locator("#stock-diapers-25")).toBeDisabled();
+    await page.click("#btn-children-plus");
+    await page.click("#btn-children-plus");
+    await page.click("#toggle-hasInfant");
+
+    // Step C: 8 cards, no wipes text on diapers, independent light checkbox
+    await expect(page.locator("#deck-grid > div")).toHaveCount(8);
+    await expect(page.locator("#stock-card-diapers")).not.toContainText(/wipes|おしりふき/i);
+    await expect(page.locator("#chk-has-light")).not.toBeChecked();
+
+    // Start Game with starter stock -> verify 4 gauges + remaining water/toilets
+    await page.click("#start-challenge-btn");
     await expect(page).toHaveURL(/\/play/);
-    await expect(page.locator('[data-testid="choice-B-forecast"]')).toHaveCount(0);
     await expect(page.locator('[data-testid^="gauge-"]')).toHaveCount(4);
-    await expect(page.locator('[data-testid="gauge-calm"]')).toHaveCount(0);
+    await expect(page.locator("#game-rem-water")).toContainText("12L");
+    await expect(page.locator("#game-rem-toilet")).toContainText("0");
 
-    // Switching selected choice updates the shared gauge preview dynamically with numeric deltas
-    await page.click("#choice-B");
-    await expect(page.locator("#gauge-preview-badge")).toContainText("Choice B");
-    await expect(page.locator('[data-testid="gauge-power"]')).toContainText("→");
+    // No pre-choice preview spoilers on Turn 1
     const powerBefore = await page
       .locator('[data-testid="gauge-power"]')
-      .getAttribute("data-preview-value");
+      .getAttribute("data-value");
+    await page.click("#choice-B");
+    await expect(page.locator("#gauge-preview-badge")).toHaveCount(0);
     await page.click("#choice-C");
-    await expect(page.locator("#gauge-preview-badge")).toContainText("Choice C");
-    const powerAfterC = await page
+    await expect(page.locator("#gauge-preview-badge")).toHaveCount(0);
+    const powerAfterSelectC = await page
       .locator('[data-testid="gauge-power"]')
-      .getAttribute("data-preview-value");
-    expect(Number(powerAfterC)).toBeLessThan(Number(powerBefore));
+      .getAttribute("data-value");
+    expect(powerAfterSelectC).toBe(powerBefore);
+    await expect(page.locator("#survival-gauges-panel")).not.toContainText(
+      /Depleted|枯渇/,
+    );
+    await expect(page.locator("#choice-C")).not.toContainText(/Depletes|枯渇/);
 
-    // Confirm Choice B -> Turn 1 triggers 1-2h timeline confirmation flow
+    // Turn 1 -> Turn 2 (night lighting chip shown) -> Turn 3 failure
     await page.click("#choice-B");
     await page.click("#confirm-choice-btn");
     await expect(page.locator("#timeline-event-card")).toBeVisible();
-    await expect(page.locator("#timeline-event-card")).toContainText("+1h");
-    await page.click("#timeline-next-btn"); // +1h -> +2h wide-area tsunami alert
+    await page.click("#timeline-next-btn");
     await expect(page.locator("#timeline-event-card")).toContainText("+2h");
-    await expect(page.locator("#timeline-event-card")).toContainText(/3m/);
+    await page.click("#timeline-skip-btn");
 
-    // Enable Auto-advance (1.5s/beat) -> verify +2h auto-advances to +4h, then skip blocks
-    await page.click("#fast-forward-btn");
-    await expect(page.locator("#fast-forward-btn")).toContainText(/Auto-advance ON|自動進行 ON/);
-    await expect(page.locator("#timeline-event-card")).toContainText("+4h", {
-      timeout: 4_000,
-    });
-    await page.click("#timeline-skip-btn");
-    await expect(page.locator("#choice-B")).toBeVisible({ timeout: 10_000 });
-    await page.click("#choice-B"); // Turn 2 (24h)
+    await expect(page.locator("#light-status-chip")).toBeVisible();
+    await page.click("#choice-B");
     await page.click("#confirm-choice-btn");
     await page.click("#timeline-skip-btn");
-    await expect(page.locator("#choice-B")).toBeVisible({ timeout: 10_000 });
-    await page.click("#choice-B"); // Turn 3 (36h) -> Failure!
+
+    // Turn 3: verify Choice B has no pre-choice depletion spoilers & beats drain monotonically
+    await page.click("#choice-B");
+    const sanitationStart = Number(
+      await page
+        .locator('[data-testid="gauge-sanitation"]')
+        .getAttribute("data-value"),
+    );
+    expect(sanitationStart).toBeGreaterThan(0);
+    await expect(page.locator("#choice-B")).not.toContainText(/Depletes|枯渇/);
+    await expect(page.locator("#confirm-choice-btn")).not.toContainText(
+      /depletes|枯渇/i,
+    );
+    await expect(page.locator("#survival-gauges-panel")).not.toContainText(
+      /Depleted|枯渇/,
+    );
+
     await page.click("#confirm-choice-btn");
-    await page.click("#timeline-skip-btn");
+    await expect(page.locator("#timeline-event-card")).toBeVisible();
+    const beatValues: number[] = [];
+    for (let step = 0; step < 6; step++) {
+      const val = Number(
+        await page
+          .locator('[data-testid="gauge-sanitation"]')
+          .getAttribute("data-value"),
+      );
+      beatValues.push(val);
+      if (step < 5) {
+        expect(val).toBeGreaterThan(0);
+      } else {
+        expect(val).toBe(0);
+      }
+      if (step > 0) {
+        expect(val).toBeLessThanOrEqual(beatValues[step - 1]);
+      }
+      await expect(page.locator("#survival-gauges-panel")).not.toContainText(
+        /Depleted|枯渇/,
+      );
+      if (val < 25) {
+        await expect(
+          page.locator('[data-testid="gauge-sanitation"] svg.lucide-triangle-alert'),
+        ).toBeVisible();
+      }
+      await page.click("#timeline-next-btn");
+    }
 
     await expect(page.locator("#outcome-failure-card")).toBeVisible({
       timeout: 10_000,
     });
-    await expect(page.locator("#outcome-failure-card")).toContainText("36");
+    await expect(page.locator("#outcome-water-reveal")).toContainText("36L");
+    await expect(page.locator("#outcome-deficits-list")).toContainText("24L");
+    await expect(page.locator("#outcome-co-safety-note")).toBeVisible();
 
-    // Fix missing items & retry
-    await page.click("#fix-and-retry-btn");
-    await expect(page).toHaveURL(/\/\?fix=/);
-    await page.click("#apply-recommended-btn");
+    // Verify Section 1 deficits use non-disappearing checkboxes without badges or progress counters
+    await page.click("#open-plan-btn");
+    await expect(page).toHaveURL(/\/plan/);
+    await expect(page.locator("#plan-gap-count")).toHaveCount(0);
+    await expect(page.locator("#supp-progress")).toHaveCount(0);
+    await expect(page.locator("#prep-gap-list")).not.toContainText("Add stock");
+    await expect(page.locator("#prep-gap-list")).not.toContainText("Pre-agree");
+    await page.click("#lang-toggle-btn");
+    await expect(page.locator("#prep-gap-list")).not.toContainText("備えを追加");
+    await expect(page.locator("#prep-gap-list")).not.toContainText("事前の約束");
+    await page.click("#lang-toggle-btn");
+    await page.check("#gap-water");
+    await expect(page.locator('[data-deficit-id="water"]')).toBeVisible();
+    await expect(page.locator("#gap-water")).toBeChecked();
+    await expect(
+      page.locator("#printable-fridge-card li", { hasText: "Drinking water" }),
+    ).toContainText("☑");
+    await page.uncheck("#gap-water");
+    await expect(
+      page.locator("#printable-fridge-card li", { hasText: "Drinking water" }),
+    ).toContainText("☐");
+
+    // Return to Step 1 -> select full target stock -> RANK S
+    await page.goto("/?step=setup");
+    await page.click("#stock-water-36");
+    await page.click("#stock-foodMeals-36");
+    await page.click("#stock-toiletUses-50");
+    await page.click("#stock-diapers-25");
+    await page.click("#stock-batteryCap-2");
+    await page.check("#chk-has-light");
+    await page.click("#stock-gasCans-6");
+    await page.click("#stock-warmthLevel-3");
+    await page.click("#stock-neighborLevel-3");
+
     await page.click("#start-challenge-btn");
     await expect(page).toHaveURL(/\/play/);
 
-    // Complete 6 turns using skip -> RANK S
     for (let i = 0; i < 6; i++) {
       await expect(page.locator("#choice-A")).toBeVisible({ timeout: 10_000 });
       await page.click("#choice-A");
@@ -120,30 +262,47 @@ test.describe("Survive72 E2E", () => {
     });
     await expect(page.locator("#victory-rank-badge")).toContainText("RANK S");
 
-    // Open Real Plan & Printable Card
+    // Open Plan & Fridge Card
     await page.click("#open-plan-btn");
     await expect(page).toHaveURL(/\/plan/);
-    await expect(page.locator("#zero-server-badge")).toBeVisible();
+    await expect(page.locator("#plan-gap-count")).toHaveCount(0);
+    await expect(page.locator("#supp-progress")).toHaveCount(0);
+    await page.check("#supp-water_bag");
+    await expect(page.locator("#supp-water_bag")).toBeChecked();
+    await expect(page.locator("#car-tips-panel")).toContainText("half full");
+    await expect(page.locator("#card-co-safety-note")).toBeVisible();
 
-    // Guest Buddy Demo <dialog> shows public-only fields and hides private notes
+    // Confirm zero RLS / DB jargon in EN UI and demo modal
+    const planTextEn = (await page.locator("body").textContent()) ?? "";
+    expect(planTextEn).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
+
+    // Guest Buddy Demo <dialog> hides private notes and uses plain wording
     await page.fill("#private-notes-input", "SECRET_GUEST_NOTE");
     await page.click("#buddy-demo-btn");
     await expect(page.locator("#buddy-demo-dialog")).toBeVisible();
-    const demoText = await page.locator("#buddy-demo-dialog").textContent();
-    expect(demoText).toContain("Chofu Daiichi");
-    expect(demoText).not.toContain("SECRET_GUEST_NOTE");
+    const demoTextEn = (await page.locator("#buddy-demo-dialog").textContent()) ?? "";
+    expect(demoTextEn).toContain("Chofu Daiichi");
+    expect(demoTextEn).not.toContain("SECRET_GUEST_NOTE");
+    expect(demoTextEn).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
     await page.click("#buddy-demo-close-btn");
-    await expect(page.locator("#buddy-demo-dialog")).not.toBeVisible();
 
-    // Switch to Japanese and confirm buddy role & fridge card have zero English default leakage
+    // Switch to Japanese and confirm no forbidden legacy words or RLS jargon appear
     await page.click("#lang-toggle-btn");
-    await expect(page.locator("#buddy-role-input")).toHaveValue(/給水拠点/);
-    await expect(page.locator("#printable-fridge-card")).not.toContainText(
-      "Water-station run",
-    );
+    const planTextJa = (await page.locator("body").textContent()) ?? "";
+    expect(planTextJa).not.toContain("近隣バディ");
+    expect(planTextJa).not.toContain("買い出し");
+    expect(planTextJa).not.toContain("買い足し");
+    expect(planTextJa).not.toContain("備えを追加");
+    expect(planTextJa).toContain("プラスで準備するもの");
+    expect(planTextJa).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
     await expect(page.locator("#printable-fridge-card")).not.toContainText(
       "~12 min",
     );
+    await page.click("#buddy-demo-btn");
+    await expect(page.locator("#buddy-demo-dialog")).toBeVisible();
+    const demoTextJa = (await page.locator("#buddy-demo-dialog").textContent()) ?? "";
+    expect(demoTextJa).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
+    await page.click("#buddy-demo-close-btn");
     await page.click("#lang-toggle-btn");
 
     // Verify typing local-only card fields triggers ZERO network requests
@@ -187,10 +346,9 @@ test.describe("Survive72 E2E", () => {
     await page.fill("#auth-password", password);
     await page.click("#auth-submit-btn");
 
-    // Wait for modal close & signed-in button
     await expect(page.locator("#sign-out-btn")).toBeVisible({ timeout: 15_000 });
 
-    await page.fill("#buddy-role-input", "Water-station run & spare diapers");
+    await page.fill("#buddy-role-input", "Water-station run & safety check-in");
     await page.fill("#private-notes-input", "DO_NOT_LEAK_NOTE");
     await page.click("#generate-share-btn");
 
@@ -198,7 +356,6 @@ test.describe("Survive72 E2E", () => {
     const shareHref = await page.locator("#open-share-link").getAttribute("href");
     expect(shareHref).toMatch(/^\/share\/[0-9a-f-]{36}$/i);
 
-    // Open share URL in a completely fresh unauthenticated browser context
     const anonCtx = await browser.newContext();
     const anonPage = await anonCtx.newPage();
     await anonPage.goto(new URL(shareHref!, page.url()).toString());
@@ -207,13 +364,12 @@ test.describe("Survive72 E2E", () => {
       timeout: 15_000,
     });
     await expect(anonPage.locator("#share-buddy-card")).toContainText(
-      "Water-station run & spare diapers",
+      "Water-station run & safety check-in",
     );
     const bodyText = await anonPage.textContent("body");
     expect(bodyText).not.toContain("DO_NOT_LEAK_NOTE");
     expect(bodyText).not.toContain(email);
 
-    // Revoke share link and verify anon view becomes unavailable
     await page.click("#revoke-share-btn");
     await expect(page.locator("#share-status-badge")).toContainText(/Off|無効/, {
       timeout: 15_000,

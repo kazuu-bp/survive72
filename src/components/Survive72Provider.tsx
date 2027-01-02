@@ -16,13 +16,29 @@ import {
   isScenarioAllowedForArea,
 } from "@/lib/disasterScenarios";
 import { DICT, type Dictionary } from "@/lib/i18n";
-import { STARTER_DECK_IDS, normalizeDeckIds } from "@/lib/simulation";
+import {
+  DEFAULT_HOUSEHOLD_PROFILE,
+  DEFAULT_HOUSEHOLD_STOCK,
+  DEFAULT_SUPPLEMENTAL_CHECKED,
+  DEFAULT_WATER_GUESS,
+  applyDeficitFix,
+  deriveDeckIdsFromStock,
+  normalizeDeckIds,
+  normalizeHouseholdProfile,
+  normalizeHouseholdStock,
+} from "@/lib/simulation";
 import type {
   AreaLookupResult,
   DeckCardId,
   DisasterScenarioId,
+  HouseholdProfile,
+  HouseholdStock,
   Locale,
   SimulationResult,
+  StockDeficitId,
+  SupplementalChecklistState,
+  SupplementalItemId,
+  WaterGuessPerPersonPerDay,
 } from "@/lib/types";
 
 export interface AuthUserSummary {
@@ -32,9 +48,14 @@ export interface AuthUserSummary {
 }
 
 interface PersistedSessionState {
+  hasStarted: boolean;
+  waterGuess: WaterGuessPerPersonPerDay;
+  profile: HouseholdProfile;
+  stock: HouseholdStock;
+  deficitChecked: Partial<Record<StockDeficitId, boolean>>;
+  supplementalChecked: SupplementalChecklistState;
   area: AreaLookupResult;
   scenarioId?: DisasterScenarioId;
-  currentDeckIds: DeckCardId[];
   starterDeckIds: DeckCardId[];
   initialFailedRun: SimulationResult | null;
   winningRun: SimulationResult | null;
@@ -42,7 +63,7 @@ interface PersistedSessionState {
   guestSessionId: string;
 }
 
-const SESSION_KEY = "survive72_session_v2";
+const SESSION_KEY = "survive72_session_v3";
 const LANG_KEY = "survive72_lang_v1";
 
 function isValidScenarioId(val: unknown): val is DisasterScenarioId {
@@ -50,6 +71,10 @@ function isValidScenarioId(val: unknown): val is DisasterScenarioId {
     typeof val === "string" &&
     (DISASTER_SCENARIO_IDS as readonly string[]).includes(val)
   );
+}
+
+function isValidWaterGuess(val: unknown): val is WaterGuessPerPersonPerDay {
+  return val === 1 || val === 2 || val === 3;
 }
 
 function createGuestSessionId(): string {
@@ -64,14 +89,26 @@ interface Survive72ContextValue {
   setLang: (lang: Locale) => void;
   toggleLang: () => void;
   t: Dictionary;
+  hasStarted: boolean;
+  setHasStarted: (val: boolean) => void;
+  waterGuess: WaterGuessPerPersonPerDay;
+  setWaterGuess: (val: WaterGuessPerPersonPerDay) => void;
+  profile: HouseholdProfile;
+  updateProfile: (patch: Partial<HouseholdProfile>) => void;
+  stock: HouseholdStock;
+  updateStock: (patch: Partial<HouseholdStock>) => void;
+  resetStock: () => void;
+  applyStockFix: (id: StockDeficitId) => void;
+  deficitChecked: Partial<Record<StockDeficitId, boolean>>;
+  toggleDeficitChecked: (id: StockDeficitId) => void;
+  supplementalChecked: SupplementalChecklistState;
+  toggleSupplemental: (id: SupplementalItemId) => void;
   area: AreaLookupResult;
   setArea: (area: AreaLookupResult) => void;
   scenarioId: DisasterScenarioId;
   setScenarioId: (scenarioId: DisasterScenarioId) => void;
   starterDeckIds: DeckCardId[];
   currentDeckIds: DeckCardId[];
-  setCurrentDeckIds: (ids: DeckCardId[]) => void;
-  toggleDeckCard: (id: DeckCardId) => void;
   initialFailedRun: SimulationResult | null;
   winningRun: SimulationResult | null;
   lastRun: SimulationResult | null;
@@ -91,21 +128,36 @@ const Survive72Context = createContext<Survive72ContextValue | null>(null);
 
 export function Survive72Provider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Locale>("en");
+  const [hasStarted, setHasStartedState] = useState<boolean>(false);
+  const [waterGuess, setWaterGuessState] =
+    useState<WaterGuessPerPersonPerDay>(DEFAULT_WATER_GUESS);
+  const [profile, setProfileState] = useState<HouseholdProfile>(
+    DEFAULT_HOUSEHOLD_PROFILE,
+  );
+  const [stock, setStockState] = useState<HouseholdStock>(
+    DEFAULT_HOUSEHOLD_STOCK,
+  );
+  const [deficitChecked, setDeficitCheckedState] = useState<
+    Partial<Record<StockDeficitId, boolean>>
+  >({});
+  const [supplementalChecked, setSupplementalCheckedState] =
+    useState<SupplementalChecklistState>(DEFAULT_SUPPLEMENTAL_CHECKED);
   const [area, setAreaState] = useState<AreaLookupResult>(
     AREA_PRESETS[DEFAULT_PRESET_KEY],
   );
   const [scenarioId, setScenarioIdState] = useState<DisasterScenarioId>(() =>
     getEffectiveScenarioId(AREA_PRESETS[DEFAULT_PRESET_KEY]),
   );
-  const [starterDeckIds, setStarterDeckIds] =
-    useState<DeckCardId[]>(STARTER_DECK_IDS);
-  const [currentDeckIds, setCurrentDeckIdsState] =
-    useState<DeckCardId[]>(STARTER_DECK_IDS);
+  const [starterDeckIds, setStarterDeckIds] = useState<DeckCardId[]>(() =>
+    deriveDeckIdsFromStock(DEFAULT_HOUSEHOLD_PROFILE, DEFAULT_HOUSEHOLD_STOCK),
+  );
   const [initialFailedRun, setInitialFailedRun] =
     useState<SimulationResult | null>(null);
   const [winningRun, setWinningRun] = useState<SimulationResult | null>(null);
   const [lastRun, setLastRun] = useState<SimulationResult | null>(null);
-  const [guestSessionId, setGuestSessionId] = useState<string>("guest_init_session_0000");
+  const [guestSessionId, setGuestSessionId] = useState<string>(
+    "guest_init_session_0000",
+  );
   const [user, setUser] = useState<AuthUserSummary | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
@@ -146,13 +198,32 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
                 : undefined,
             ),
           );
-          if (Array.isArray(parsed.currentDeckIds)) {
-            setCurrentDeckIdsState(normalizeDeckIds(parsed.currentDeckIds));
+          if (typeof parsed.hasStarted === "boolean") {
+            setHasStartedState(parsed.hasStarted);
+          }
+          if (isValidWaterGuess(parsed.waterGuess)) {
+            setWaterGuessState(parsed.waterGuess);
+          }
+          if (parsed.profile) {
+            setProfileState(normalizeHouseholdProfile(parsed.profile));
+          }
+          if (parsed.stock) {
+            setStockState(normalizeHouseholdStock(parsed.stock));
+          }
+          if (parsed.deficitChecked && typeof parsed.deficitChecked === "object") {
+            setDeficitCheckedState({ ...parsed.deficitChecked });
+          }
+          if (parsed.supplementalChecked) {
+            setSupplementalCheckedState({
+              ...DEFAULT_SUPPLEMENTAL_CHECKED,
+              ...parsed.supplementalChecked,
+            });
           }
           if (Array.isArray(parsed.starterDeckIds)) {
             setStarterDeckIds(normalizeDeckIds(parsed.starterDeckIds));
           }
-          if (parsed.initialFailedRun) setInitialFailedRun(parsed.initialFailedRun);
+          if (parsed.initialFailedRun)
+            setInitialFailedRun(parsed.initialFailedRun);
           if (parsed.winningRun) setWinningRun(parsed.winningRun);
           if (parsed.lastRun) setLastRun(parsed.lastRun);
           setGuestSessionId(parsed.guestSessionId || createGuestSessionId());
@@ -175,6 +246,11 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     [area, scenarioId],
   );
 
+  const currentDeckIds = useMemo(
+    () => deriveDeckIdsFromStock(profile, stock),
+    [profile, stock],
+  );
+
   // Sync language preference to <html lang> and localStorage
   useEffect(() => {
     if (!hydrated) return;
@@ -191,9 +267,14 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     if (!hydrated) return;
     try {
       const payload: PersistedSessionState = {
+        hasStarted,
+        waterGuess,
+        profile,
+        stock,
+        deficitChecked,
+        supplementalChecked,
         area,
         scenarioId: effectiveScenarioId,
-        currentDeckIds,
         starterDeckIds,
         initialFailedRun,
         winningRun,
@@ -205,9 +286,14 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       // ignore storage errors
     }
   }, [
+    hasStarted,
+    waterGuess,
+    profile,
+    stock,
+    deficitChecked,
+    supplementalChecked,
     area,
     effectiveScenarioId,
-    currentDeckIds,
     starterDeckIds,
     initialFailedRun,
     winningRun,
@@ -286,6 +372,69 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     setLangState((prev) => (prev === "en" ? "ja" : "en"));
   }, []);
 
+  const setHasStarted = useCallback((val: boolean) => {
+    setHasStartedState(val);
+  }, []);
+
+  const setWaterGuess = useCallback((val: WaterGuessPerPersonPerDay) => {
+    setWaterGuessState(val);
+  }, []);
+
+  const updateProfile = useCallback((patch: Partial<HouseholdProfile>) => {
+    setProfileState((prev) => normalizeHouseholdProfile({ ...prev, ...patch }));
+  }, []);
+
+  const updateStock = useCallback((patch: Partial<HouseholdStock>) => {
+    setStockState((prev) => normalizeHouseholdStock({ ...prev, ...patch }));
+    const keysToClear: StockDeficitId[] = [];
+    if ("waterLiters" in patch) keysToClear.push("water");
+    if ("foodMeals" in patch) keysToClear.push("foodMeals");
+    if ("toiletUses" in patch) keysToClear.push("toilets");
+    if ("diapers" in patch) keysToClear.push("diapers");
+    if ("batteryCap" in patch || "hasLight" in patch) keysToClear.push("power");
+    if ("gasCans" in patch) keysToClear.push("gasCans");
+    if ("warmthLevel" in patch) keysToClear.push("warmthLevel");
+    if ("neighborLevel" in patch) keysToClear.push("neighborLevel");
+    if (keysToClear.length > 0) {
+      setDeficitCheckedState((prev) => {
+        const hasAny = keysToClear.some((k) => prev[k]);
+        if (!hasAny) return prev;
+        const next = { ...prev };
+        for (const k of keysToClear) {
+          delete next[k];
+        }
+        return next;
+      });
+    }
+  }, []);
+
+  const resetStock = useCallback(() => {
+    setWaterGuessState(DEFAULT_WATER_GUESS);
+    setStockState(DEFAULT_HOUSEHOLD_STOCK);
+    setDeficitCheckedState({});
+  }, []);
+
+  const applyStockFix = useCallback(
+    (id: StockDeficitId) => {
+      setStockState((prev) => applyDeficitFix(profile, prev, id));
+    },
+    [profile],
+  );
+
+  const toggleDeficitChecked = useCallback((id: StockDeficitId) => {
+    setDeficitCheckedState((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  }, []);
+
+  const toggleSupplemental = useCallback((id: SupplementalItemId) => {
+    setSupplementalCheckedState((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  }, []);
+
   const setArea = useCallback(
     (next: AreaLookupResult) => {
       setAreaState(next);
@@ -306,16 +455,6 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     },
     [area],
   );
-
-  const setCurrentDeckIds = useCallback((ids: DeckCardId[]) => {
-    setCurrentDeckIdsState(normalizeDeckIds(ids));
-  }, []);
-
-  const toggleDeckCard = useCallback((id: DeckCardId) => {
-    setCurrentDeckIdsState((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  }, []);
 
   const recordRunResult = useCallback((result: SimulationResult) => {
     setLastRun(result);
@@ -340,14 +479,26 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       setLang,
       toggleLang,
       t: DICT[lang],
+      hasStarted,
+      setHasStarted,
+      waterGuess,
+      setWaterGuess,
+      profile,
+      updateProfile,
+      stock,
+      updateStock,
+      resetStock,
+      applyStockFix,
+      deficitChecked,
+      toggleDeficitChecked,
+      supplementalChecked,
+      toggleSupplemental,
       area,
       setArea,
       scenarioId: effectiveScenarioId,
       setScenarioId,
       starterDeckIds,
       currentDeckIds,
-      setCurrentDeckIds,
-      toggleDeckCard,
       initialFailedRun,
       winningRun,
       lastRun,
@@ -366,14 +517,26 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       lang,
       setLang,
       toggleLang,
+      hasStarted,
+      setHasStarted,
+      waterGuess,
+      setWaterGuess,
+      profile,
+      updateProfile,
+      stock,
+      updateStock,
+      resetStock,
+      applyStockFix,
+      deficitChecked,
+      toggleDeficitChecked,
+      supplementalChecked,
+      toggleSupplemental,
       area,
       setArea,
       effectiveScenarioId,
       setScenarioId,
       starterDeckIds,
       currentDeckIds,
-      setCurrentDeckIds,
-      toggleDeckCard,
       initialFailedRun,
       winningRun,
       lastRun,

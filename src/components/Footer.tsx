@@ -16,13 +16,15 @@ export function Footer() {
     >
       <div className="mx-auto flex max-w-4xl flex-col gap-2 px-4 text-xs text-[#52525b] sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="space-y-1">
-          <p className="font-medium text-[#3f3f46]">{t.footer.disclaimer}</p>
-          <p className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#52525b]">
+          <p className="text-balance font-medium text-[#3f3f46]">
+            {t.footer.disclaimer}
+          </p>
+          <p className="inline-flex items-start gap-1.5 font-mono text-[11px] text-[#52525b]">
             <ShieldCheck
-              className="h-3.5 w-3.5 shrink-0 text-[#0f766e]"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0f766e]"
               aria-hidden="true"
             />
-            <span>{t.footer.privacy}</span>
+            <span className="text-balance">{t.footer.privacy}</span>
           </p>
         </div>
 

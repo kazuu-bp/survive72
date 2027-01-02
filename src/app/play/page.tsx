@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,9 +8,12 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  Droplets,
   FastForward,
+  Flashlight,
   Lock,
   RotateCcw,
+  ShieldAlert,
   SkipForward,
   SlidersHorizontal,
   Zap,
@@ -24,14 +27,13 @@ import {
 } from "@/lib/disasterScenarios";
 import { GAUGE_LABELS, interpolate } from "@/lib/i18n";
 import {
-  DECK_CARDS,
-  DECK_CARD_MAP,
   TURN_SCENARIOS,
   applyTurnChoice,
+  computeStockDeficits,
   createInitialState,
+  getStockTargets,
   getTurnScenario,
   isChoiceAvailable,
-  previewTurnChoice,
   stateToResult,
 } from "@/lib/simulation";
 import {
@@ -45,13 +47,15 @@ import type {
   ChoiceId,
   Gauges,
   SimulationState,
-  TurnChoicePreview,
+  StockDeficitItem,
 } from "@/lib/types";
 
 interface TurnTransitionState {
   turnIndex: number;
   choiceId: ChoiceId;
   startGauges: Gauges;
+  startWaterLiters: number;
+  startToiletUses: number;
   nextState: SimulationState;
   beats: TimelineBeat[];
   beatIndex: number;
@@ -82,18 +86,20 @@ export default function PlayPage() {
   const {
     lang,
     t,
+    setHasStarted,
+    waterGuess,
+    profile,
+    stock,
     area,
     scenarioId,
-    currentDeckIds,
     recordRunResult,
     guestSessionId,
     user,
   } = useSurvive72();
 
   const [sim, setSim] = useState<SimulationState>(() =>
-    createInitialState(currentDeckIds, area, scenarioId),
+    createInitialState(profile, stock, area, scenarioId),
   );
-  const [hoveredChoiceId, setHoveredChoiceId] = useState<ChoiceId | null>(null);
   const [selectedChoiceByTurn, setSelectedChoiceByTurn] = useState<{
     turnIndex: number;
     choiceId: ChoiceId;
@@ -106,13 +112,21 @@ export default function PlayPage() {
   const [runSaved, setRunSaved] = useState(false);
   const persistedRef = useRef(false);
 
-  // Derive fresh state if deck, area, or scenario changed before Turn 1 without setState-in-effect
+  // Derive fresh state if profile, stock, area, or scenario changed before Turn 1
   const activeSim =
     sim.steps.length === 0 && !sim.finished
-      ? createInitialState(currentDeckIds, area, scenarioId)
+      ? createInitialState(profile, stock, area, scenarioId)
       : sim;
   const activeScenario = DISASTER_SCENARIOS[activeSim.scenarioId];
   const areaDisasterProfile = inferAreaDisasterProfile(area);
+  const targets = useMemo(
+    () => getStockTargets(activeSim.profile),
+    [activeSim.profile],
+  );
+  const deficits: StockDeficitItem[] = useMemo(
+    () => computeStockDeficits(activeSim.profile, activeSim.stock),
+    [activeSim.profile, activeSim.stock],
+  );
 
   const persistRun = useCallback(
     async (finalState: SimulationState) => {
@@ -188,16 +202,14 @@ export default function PlayPage() {
   function handleReset() {
     persistedRef.current = false;
     setRunSaved(false);
-    setHoveredChoiceId(null);
     setSelectedChoiceByTurn(null);
     setTransition(null);
     setEventLog([]);
-    setSim(createInitialState(currentDeckIds, area, scenarioId));
+    setSim(createInitialState(profile, stock, area, scenarioId));
   }
 
   function handleChoose(choiceId: ChoiceId) {
     if (activeSim.finished || transition) return;
-    setHoveredChoiceId(null);
     setSelectedChoiceByTurn(null);
     const next = applyTurnChoice(activeSim, choiceId);
     const beats = getTurnTimelineBeats(
@@ -216,6 +228,8 @@ export default function PlayPage() {
       turnIndex: activeSim.turnIndex,
       choiceId,
       startGauges: activeSim.gauges,
+      startWaterLiters: activeSim.remWaterLiters,
+      startToiletUses: activeSim.remToiletUses,
       nextState: next,
       beats,
       beatIndex: 0,
@@ -270,26 +284,33 @@ export default function PlayPage() {
 
   const currentBeat = transition ? transition.beats[transition.beatIndex] : null;
   const displayHour = currentBeat ? currentBeat.hour : activeSim.hour;
+  const transitionProgress = transition
+    ? (transition.beatIndex + 1) / transition.beats.length
+    : 1;
+  const displayWater = transition
+    ? Math.round(
+        transition.startWaterLiters +
+          (transition.nextState.remWaterLiters - transition.startWaterLiters) *
+            transitionProgress,
+      )
+    : activeSim.remWaterLiters;
+  const displayToilets = transition
+    ? Math.round(
+        transition.startToiletUses +
+          (transition.nextState.remToiletUses - transition.startToiletUses) *
+            transitionProgress,
+      )
+    : activeSim.remToiletUses;
   const displayGauges = transition
     ? interpolateGauges(
         transition.startGauges,
         transition.nextState.gauges,
-        (transition.beatIndex + 1) / transition.beats.length,
+        transitionProgress,
       )
     : activeSim.gauges;
 
-  const choicePreviews: Partial<Record<ChoiceId, TurnChoicePreview | null>> =
-    !activeSim.finished && !transition && scenario
-      ? Object.fromEntries(
-          scenario.choices.map((c) => [
-            c.id,
-            previewTurnChoice(activeSim, c.id),
-          ]),
-        )
-      : {};
-
   const defaultChoiceId: ChoiceId | null = scenario
-    ? (scenario.choices.find((c) => isChoiceAvailable(c, activeSim.deckIds))
+    ? (scenario.choices.find((c) => isChoiceAvailable(c, activeSim.stock))
         ?.id ??
       scenario.choices[0]?.id ??
       null)
@@ -300,49 +321,22 @@ export default function PlayPage() {
         ? selectedChoiceByTurn.choiceId
         : defaultChoiceId
       : null;
-  const activePreviewChoiceId: ChoiceId | null =
-    !activeSim.finished && !transition && scenario
-      ? (hoveredChoiceId ?? effectiveSelectedChoiceId)
-      : null;
-  const activePreview: TurnChoicePreview | null = activePreviewChoiceId
-    ? (choicePreviews[activePreviewChoiceId] ?? null)
-    : null;
-
-  const activePreviewChoice =
-    scenario && activePreviewChoiceId
-      ? (scenario.choices.find((c) => c.id === activePreviewChoiceId) ?? null)
-      : null;
-  const previewReqCard = activePreviewChoice?.requiredCard
-    ? DECK_CARD_MAP[activePreviewChoice.requiredCard]
-    : null;
-  const previewBadgeText = activePreview
-    ? !activePreview.available && previewReqCard
-      ? `${interpolate(t.play.previewBadge, { choice: activePreview.choiceId })} · ${interpolate(
-          t.play.previewLockedSuffix,
-          { card: previewReqCard.title[lang] },
-        )}`
-      : `${interpolate(t.play.previewBadge, { choice: activePreview.choiceId })}${
-          activePreview.willFail ? ` · ${t.play.previewFailSuffix}` : ""
-        }`
-    : null;
 
   const selectedChoice =
     scenario && effectiveSelectedChoiceId
-      ? (scenario.choices.find((c) => c.id === effectiveSelectedChoiceId) ?? null)
+      ? (scenario.choices.find((c) => c.id === effectiveSelectedChoiceId) ??
+        null)
       : null;
-  const selectedPreview = effectiveSelectedChoiceId
-    ? (choicePreviews[effectiveSelectedChoiceId] ?? null)
-    : null;
   const selectedAvailable = Boolean(
-    selectedChoice && isChoiceAvailable(selectedChoice, activeSim.deckIds),
+    selectedChoice && isChoiceAvailable(selectedChoice, activeSim.stock),
   );
-  const selectedReqCard = selectedChoice?.requiredCard
-    ? DECK_CARD_MAP[selectedChoice.requiredCard]
+  const selectedReqLabel = selectedChoice?.requiredStock
+    ? t.play.requiresStockLabels[selectedChoice.requiredStock.key]
     : null;
 
-  // Pure derived display state (no setState in useEffect)
   const isGameStart =
     activeSim.steps.length === 0 && !activeSim.finished && !transition;
+  const isNightTurn = scenario?.index === 1 || scenario?.index === 4;
 
   const failedBannerText = activeSim.failure
     ? lang === "en"
@@ -364,6 +358,74 @@ export default function PlayPage() {
           : `${t.play.turnLabel} ${activeSim.turnIndex + 1} / ${TURN_SCENARIOS.length}${
               scenario ? ` · ${phaseLabel}` : ""
             }. ${turnCopy ? turnCopy.title : ""}`;
+
+  function renderOutcomeDetails() {
+    return (
+      <div className="mt-4 space-y-3.5">
+        {/* Water Guess (A) Reveal */}
+        <div
+          id="outcome-water-reveal"
+          className="rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs text-sky-950"
+        >
+          <span className="font-bold">{t.play.outcome.waterRevealPrefix}: </span>
+          <span>
+            {interpolate(t.play.outcome.waterRevealFormat, {
+              guess: waterGuess,
+              people: targets.people,
+              total: targets.waterL,
+            })}
+          </span>
+        </div>
+
+        {/* Exact Deficits List */}
+        {deficits.length > 0 ? (
+          <div id="outcome-deficits-list" className="space-y-2">
+            <h3 className="text-xs font-bold text-[#111827]">
+              {interpolate(t.play.outcome.deficitsHeading, {
+                count: deficits.length,
+              })}
+            </h3>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {deficits.map((d) => (
+                <div
+                  key={d.id}
+                  className="space-y-1 rounded-xl border border-amber-200 bg-amber-50/50 p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-bold text-[#111827]">
+                      {d.title[lang]}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-[#52525b]">
+                      {t.play.outcome.deficitCurrentLabel}: {d.current[lang]}
+                    </span>
+                  </div>
+                  <div className="text-sm font-extrabold text-rose-700">
+                    {d.plusText[lang]}
+                  </div>
+                  <div className="text-[11px] text-[#52525b]">
+                    {t.play.outcome.deficitTargetLabel}: {d.target[lang]}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="rounded-xl border border-teal-200 bg-teal-50/60 px-3.5 py-2.5 text-xs font-medium text-teal-900">
+            {t.play.outcome.allStockReadyNote}
+          </p>
+        )}
+
+        {/* CO / Ventilation Safety Warning */}
+        <div
+          id="outcome-co-safety-note"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950"
+        >
+          <span className="font-bold">{t.play.outcome.coSafetyLabel} </span>
+          <span>{t.play.outcome.coSafetyBody}</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3.5">
@@ -417,6 +479,25 @@ export default function PlayPage() {
             >
               {displayHour} / 72h
             </span>
+            <span
+              id="game-rem-water"
+              className="inline-flex items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/15 px-2.5 py-2 font-mono text-xs font-bold text-sky-100 tabular-nums"
+            >
+              <Droplets className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {t.play.remWaterLabel}: {displayWater}L
+              </span>
+            </span>
+            <span
+              id="game-rem-toilet"
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-2 font-mono text-xs font-bold text-emerald-100 tabular-nums"
+            >
+              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {t.play.remToiletLabel}: {displayToilets}
+                {lang === "ja" ? "回" : ""}
+              </span>
+            </span>
             <button
               type="button"
               id="fast-forward-btn"
@@ -447,7 +528,8 @@ export default function PlayPage() {
               <span>{t.play.resetBtn}</span>
             </button>
             <Link
-              href="/"
+              href="/?step=setup"
+              onClick={() => setHasStarted(true)}
               className="flex min-h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -536,18 +618,12 @@ export default function PlayPage() {
         </div>
       </section>
 
-      {/* Single Shared 4 Survival Gauges (animates on choice select/hover & drains during beats) */}
+      {/* Single Shared 4 Survival Gauges */}
       <SurvivalGauges
         heading={t.play.gaugesHeading}
         lang={lang}
         gauges={displayGauges}
         labels={labels}
-        preview={activePreview}
-        transitionTarget={transition ? transition.nextState.gauges : null}
-        previewBadgeText={previewBadgeText}
-        previewLossLegend={t.play.gaugeLossLegend}
-        previewGainLegend={t.play.gaugeGainLegend}
-        depletedLabel={t.play.depletedLabel}
       />
 
       {/* Hourly Event Confirmation OR Active Event Card OR Outcome / Diagnosis */}
@@ -653,9 +729,28 @@ export default function PlayPage() {
           key={`${activeSim.turnIndex}-${activeSim.location}`}
           className="play-turn-enter rounded-2xl border-2 border-[#111827] bg-white p-4 shadow-sm sm:p-5"
         >
-          <div className="font-mono text-[11px] font-semibold text-[#52525b] tabular-nums">
-            {scenario.startHour}–{scenario.endHour}h ·{" "}
-            {phaseLabel} · {locationLabel}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-mono text-[11px] font-semibold text-[#52525b] tabular-nums">
+              {scenario.startHour}–{scenario.endHour}h · {phaseLabel} ·{" "}
+              {locationLabel}
+            </div>
+            {isNightTurn && (
+              <span
+                id="light-status-chip"
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                  activeSim.stock.hasLight
+                    ? "border-teal-200 bg-teal-50 text-teal-900"
+                    : "border-amber-300 bg-amber-50 text-amber-950"
+                }`}
+              >
+                <Flashlight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>
+                  {activeSim.stock.hasLight
+                    ? t.play.lightReadyChip
+                    : t.play.lightMissingChip}
+                </span>
+              </span>
+            )}
           </div>
           <h2 className="mt-1 text-lg font-bold text-[#111827]">
             {turnCopy.title}
@@ -670,54 +765,59 @@ export default function PlayPage() {
             className="mt-3.5 space-y-2.5"
           >
             {scenario.choices.map((choice) => {
-              const available = isChoiceAvailable(choice, activeSim.deckIds);
+              const available = isChoiceAvailable(choice, activeSim.stock);
               const isSelected = effectiveSelectedChoiceId === choice.id;
+              const isCarFreeHomeTurn4 =
+                scenario.index === 4 &&
+                activeSim.location === "home" &&
+                !activeSim.profile.hasCar;
+
               const labelKey =
                 choice.id === "A"
-                  ? turnCopy.choiceA
+                  ? isCarFreeHomeTurn4
+                    ? t.play.turn4NoCarChoiceA
+                    : turnCopy.choiceA
                   : choice.id === "B"
-                    ? turnCopy.choiceB
+                    ? isCarFreeHomeTurn4
+                      ? t.play.turn4NoCarChoiceB
+                      : turnCopy.choiceB
                     : turnCopy.choiceC;
-              const choiceNote = choice.id === "A" ? turnCopy.noteA : undefined;
+              const choiceNote =
+                choice.id === "A"
+                  ? isCarFreeHomeTurn4
+                    ? t.play.turn4NoCarNoteA
+                    : turnCopy.noteA
+                  : undefined;
               const choiceWarning =
                 choice.id === "B"
-                  ? turnCopy.warningB
+                  ? isCarFreeHomeTurn4
+                    ? t.play.turn4NoCarWarningB
+                    : turnCopy.warningB
                   : choice.id === "C"
                     ? turnCopy.warningC
                     : undefined;
-              const preview = choicePreviews[choice.id] ?? null;
-              const reqCard = choice.requiredCard
-                ? DECK_CARD_MAP[choice.requiredCard]
+              const reqLabel = choice.requiredStock
+                ? t.play.requiresStockLabels[choice.requiredStock.key]
                 : null;
-              const willFail = Boolean(available && preview?.willFail);
-              const failedGauges = willFail ? (preview?.failedGauges ?? []) : [];
               const changesLocation = Boolean(
                 choice.nextLocation &&
                   choice.nextLocation !== activeSim.location,
               );
               const showStatusRow =
-                (!available && Boolean(reqCard)) ||
-                failedGauges.length > 0 ||
-                changesLocation;
+                (!available && Boolean(reqLabel)) || changesLocation;
 
               const cardClass = !available
                 ? isSelected
                   ? "border-dashed border-amber-500 bg-amber-50/50 ring-1 ring-amber-400/60"
                   : "border-dashed border-zinc-300 bg-zinc-50/70 hover:border-amber-400 hover:bg-amber-50/30"
                 : isSelected
-                  ? willFail
-                    ? "border-red-500 bg-red-50/50 ring-1 ring-red-400/50"
-                    : "border-[#0f766e] bg-teal-50/40 ring-1 ring-[#0f766e]/30"
-                  : willFail
-                    ? "border-red-200 bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)] hover:border-red-400 hover:bg-red-50/30"
-                    : "border-[#d4d4cd] bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)] hover:border-[#0f766e] hover:bg-teal-50/25";
+                  ? "border-[#0f766e] bg-teal-50/40 ring-1 ring-[#0f766e]/30"
+                  : "border-[#d4d4cd] bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)] hover:border-[#0f766e] hover:bg-teal-50/25";
 
               const radioDotClass = isSelected
                 ? !available
                   ? "border-amber-500 bg-amber-500"
-                  : willFail
-                    ? "border-red-600 bg-red-600"
-                    : "border-[#0f766e] bg-[#0f766e]"
+                  : "border-[#0f766e] bg-[#0f766e]"
                 : "border-zinc-300 bg-white";
 
               return (
@@ -733,27 +833,13 @@ export default function PlayPage() {
                       choiceId: choice.id,
                     })
                   }
-                  onMouseEnter={() => setHoveredChoiceId(choice.id)}
-                  onMouseLeave={() =>
-                    setHoveredChoiceId((prev) =>
-                      prev === choice.id ? null : prev,
-                    )
-                  }
-                  onFocus={() => setHoveredChoiceId(choice.id)}
-                  onBlur={() =>
-                    setHoveredChoiceId((prev) =>
-                      prev === choice.id ? null : prev,
-                    )
-                  }
                   className={`flex min-h-[60px] w-full items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all active:scale-[0.99] ${cardClass}`}
                 >
                   <span className="flex min-w-0 items-start gap-3">
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
                         available
-                          ? willFail
-                            ? "bg-red-600 text-white"
-                            : "bg-[#0f766e] text-white"
+                          ? "bg-[#0f766e] text-white"
                           : "bg-zinc-200 text-zinc-600"
                       }`}
                     >
@@ -787,9 +873,9 @@ export default function PlayPage() {
                       )}
                       {showStatusRow && (
                         <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#52525b]">
-                          {!available && reqCard && (
+                          {!available && reqLabel && (
                             <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">
-                              {t.play.requiresCard}: {reqCard.title[lang]}
+                              {t.play.requiresCard}: {reqLabel}
                             </span>
                           )}
                           {changesLocation && choice.nextLocation && (
@@ -805,20 +891,6 @@ export default function PlayPage() {
                                 : t.play.returnsHomeTag}
                             </span>
                           )}
-                          {failedGauges.map((g) => (
-                            <span
-                              key={g}
-                              className="inline-flex items-center gap-1 rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white"
-                            >
-                              <AlertTriangle
-                                className="h-3 w-3"
-                                aria-hidden="true"
-                              />
-                              {interpolate(t.play.willFailBadge, {
-                                gauge: labels[g],
-                              })}
-                            </span>
-                          ))}
                         </span>
                       )}
                     </span>
@@ -850,29 +922,16 @@ export default function PlayPage() {
                   handleChoose(effectiveSelectedChoiceId);
                 }
               }}
-              className={`flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white shadow-sm transition-colors active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600 disabled:shadow-none ${
-                selectedAvailable && selectedPreview?.willFail
-                  ? "bg-red-600 hover:bg-red-700"
-                  : "bg-[#0f766e] hover:bg-[#115e59]"
-              }`}
+              className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#115e59] active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600 disabled:shadow-none"
             >
               <span>
-                {!selectedAvailable && selectedReqCard
+                {!selectedAvailable && selectedReqLabel
                   ? interpolate(t.play.confirmChoiceLockedBtn, {
-                      card: selectedReqCard.title[lang],
+                      card: selectedReqLabel,
                     })
-                  : effectiveSelectedChoiceId &&
-                      selectedPreview?.willFail &&
-                      selectedPreview.failedGauges.length > 0
-                    ? interpolate(t.play.confirmChoiceFailBtn, {
-                        choice: effectiveSelectedChoiceId,
-                        gauge: selectedPreview.failedGauges
-                          .map((g) => labels[g])
-                          .join(lang === "ja" ? "・" : " & "),
-                      })
-                    : interpolate(t.play.confirmChoiceBtn, {
-                        choice: effectiveSelectedChoiceId ?? "",
-                      })}
+                  : interpolate(t.play.confirmChoiceBtn, {
+                      choice: effectiveSelectedChoiceId ?? "",
+                    })}
               </span>
               {selectedAvailable && (
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -883,7 +942,7 @@ export default function PlayPage() {
       ) : activeSim.failure ? (
         <section
           id="outcome-failure-card"
-          className="play-turn-enter rounded-2xl border border-red-200 bg-white p-5"
+          className="play-turn-enter rounded-2xl border-2 border-red-300 bg-white p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1 font-mono text-xs font-bold text-white tabular-nums">
@@ -919,7 +978,9 @@ export default function PlayPage() {
             id="outcome-family-note"
             className="mt-1.5 text-xs text-[#3f3f46]"
           >
-            <span className="font-semibold">{t.play.outcome.familyNoteLabel}: </span>
+            <span className="font-semibold">
+              {t.play.outcome.familyNoteLabel}:{" "}
+            </span>
             {t.play.outcome.familyNote.failed}
           </p>
           <p
@@ -929,46 +990,28 @@ export default function PlayPage() {
             <span className="font-semibold text-red-800">
               {t.play.officialContextLabel} ({activeScenario.shortLabel[lang]}):{" "}
             </span>
-            {activeScenario.failureContextNote[activeSim.failure.failedGauge][lang]}
+            {
+              activeScenario.failureContextNote[activeSim.failure.failedGauge][
+                lang
+              ]
+            }
           </p>
 
-          <div className="mt-3.5">
-            <div className="text-xs font-semibold text-[#52525b]">
-              {t.play.outcome.missingImpactHeading}
-            </div>
-            <ul className="mt-2 space-y-1.5">
-              {activeSim.failure.recommendedCards.map((id) => {
-                const card = DECK_CARD_MAP[id];
-                return (
-                  <li
-                    key={id}
-                    className="rounded-lg border border-amber-300 bg-amber-50/80 px-3 py-2 text-xs text-amber-950"
-                  >
-                    <span className="font-bold text-amber-900">
-                      + {card.title[lang]}
-                    </span>
-                    <span className="ml-1.5 text-[#3f3f46]">
-                      — {card.impactTip[lang]}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          {renderOutcomeDetails()}
 
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[var(--color-line)] pt-4">
             <button
               type="button"
               id="fix-and-retry-btn"
-              onClick={() =>
+              onClick={() => {
+                setHasStarted(true);
                 router.push(
-                  `/?fix=${activeSim.failure!.recommendedCards.join(",")}`,
-                )
-              }
-              className="flex min-h-12 items-center gap-2 rounded-xl bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1f2937]"
+                  `/?fix=${activeSim.failure!.recommendedDeficits.join(",")}`,
+                );
+              }}
+              className="flex min-h-12 items-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 text-sm font-semibold text-[#111827] hover:bg-[#fafaf8]"
             >
               <span>{t.play.outcome.fixAndRetry}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -979,7 +1022,8 @@ export default function PlayPage() {
             </button>
             <Link
               href="/plan"
-              className="flex min-h-12 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-4 text-sm font-semibold text-[#0f766e] hover:bg-teal-50"
+              id="open-plan-btn"
+              className="flex min-h-12 items-center gap-1.5 rounded-xl bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1f2937]"
             >
               <span>{t.play.outcome.goToPlanDirect}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -989,7 +1033,7 @@ export default function PlayPage() {
       ) : (
         <section
           id="outcome-victory-card"
-          className="play-turn-enter rounded-2xl border border-teal-200 bg-white p-5"
+          className="play-turn-enter rounded-2xl border-2 border-teal-300 bg-white p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -1016,7 +1060,9 @@ export default function PlayPage() {
             id="outcome-family-note"
             className="mt-3 text-sm font-medium text-[#111827]"
           >
-            <span className="font-bold">{t.play.outcome.familyNoteLabel}: </span>
+            <span className="font-bold">
+              {t.play.outcome.familyNoteLabel}:{" "}
+            </span>
             {activeSim.location === "shelter"
               ? t.play.outcome.familyNote.shelterWin
               : activeSim.rank === "S"
@@ -1034,37 +1080,9 @@ export default function PlayPage() {
             {activeScenario.beyond72hGuidance[lang]}
           </p>
 
-          {(() => {
-            const unequipped = DECK_CARDS.filter(
-              (c) => c.recommended && !activeSim.deckIds.includes(c.id),
-            );
-            return unequipped.length > 0 ? (
-              <div className="mt-3">
-                <div className="text-xs font-semibold text-[#52525b]">
-                  {t.play.outcome.missingImpactHeading}
-                </div>
-                <ul className="mt-1.5 space-y-1.5">
-                  {unequipped.map((card) => (
-                    <li
-                      key={card.id}
-                      className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-[#3f3f46]"
-                    >
-                      <span className="font-bold text-amber-900">
-                        + {card.title[lang]}
-                      </span>
-                      <span className="ml-1.5">— {card.impactTip[lang]}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <p className="mt-3 text-xs font-medium text-[#52525b]">
-                {t.play.outcome.readyForPlanNote}
-              </p>
-            );
-          })()}
+          {renderOutcomeDetails()}
 
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-5 flex flex-wrap gap-2 border-t border-[var(--color-line)] pt-4">
             <Link
               href="/plan"
               id="open-plan-btn"

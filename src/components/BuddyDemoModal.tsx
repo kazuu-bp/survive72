@@ -138,7 +138,7 @@ export function BuddyDemoModal({
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.share.shelterLabel}</span>
             </div>
-            <div className="mt-1 text-base font-bold text-[#111827]">
+            <div className="mt-1 text-balance text-base font-bold text-[#111827]">
               {area.meetingShelter[lang]}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-[#52525b] tabular-nums">
@@ -182,7 +182,7 @@ export function BuddyDemoModal({
                 <Droplets className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.share.waterLabel}</span>
               </div>
-              <div className="mt-1 text-sm font-bold text-[#111827]">
+              <div className="mt-1 text-balance text-sm font-bold text-[#111827]">
                 {area.waterStation[lang]}
               </div>
               {waterMapUrl && (
@@ -229,7 +229,11 @@ export function BuddyDemoModal({
           </div>
         )}
 
-        {/* Strictly Hidden / Redacted RLS Boundary Demonstration */}
+        {/* Strictly Hidden / Redacted RLS Boundary Demonstration:
+            - public.household_plans has zero anon grant; owner reads/writes require auth.uid() = owner_id.
+            - Shared views call SECURITY DEFINER RPC public.get_buddy_plan(p_token uuid) with set search_path = ''.
+            - Private notes, owner_id, and email are excluded from the RPC return table.
+            - Fridge card memos stay strictly in browser React state (0 bytes sent to server). */}
         <div
           id="buddy-demo-blocked"
           className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50 p-4"

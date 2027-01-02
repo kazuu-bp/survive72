@@ -69,11 +69,11 @@ progress.loading-spinner:indeterminate::-moz-progress-bar {
 }
 
 progress.loading-spinner:indeterminate {
-  --size: 20px;
-  --thickness: 2.5px;
+  --size: 32px;
+  --thickness: 3.5px;
   --spinner-color: #0f766e;
-  --track-color: var(--color-line);
-  --_used-spinner-duration: 1s;
+  --track-color: #d4d4d8;
+  --_used-spinner-duration: 0.9s;
 
   display: block;
   flex-shrink: 0;

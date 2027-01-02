@@ -29,6 +29,10 @@ describe("disasterScenarios catalog & inference", () => {
       "san_andreas_shakeout",
       "new_madrid_nmsz",
     ]);
+    expect(DISASTER_SCENARIOS.nankai_trough.shortLabel).toEqual({
+      en: "Nankai Trough",
+      ja: "南海トラフ",
+    });
 
     for (const id of DISASTER_SCENARIO_IDS) {
       const profile = DISASTER_SCENARIOS[id];

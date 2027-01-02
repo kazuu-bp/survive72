@@ -60,8 +60,8 @@ export const DISASTER_SCENARIOS: Record<
     id: "nankai_trough",
     country: "JP",
     shortLabel: {
-      en: "Nankai Trough 2025",
-      ja: "南海トラフ 2025",
+      en: "Nankai Trough",
+      ja: "南海トラフ",
     },
     title: {
       en: "Nankai Trough Megaquake (Cabinet Office 2025 Max-Class)",

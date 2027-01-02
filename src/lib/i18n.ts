@@ -36,6 +36,37 @@ export interface Dictionary {
     guestBadge: string;
     signIn: string;
     signOut: string;
+    returnIntroAria: string;
+  };
+  intro: {
+    scenarioBadge: string;
+    titleLine1: string;
+    titleHighlight: string;
+    titleLine2: string;
+    lead: string;
+    startBtn: string;
+    privacyNote: string;
+    whyTitle: string;
+    whyBodyBefore: string;
+    whyStrong1: string;
+    whyBodyMiddle: string;
+    whyStrong2: string;
+    whyBodyBetween: string;
+    whyStrong3: string;
+    whyBodyAfter: string;
+    stepsTitle: string;
+    step1Title: string;
+    step1Desc: string;
+    step2Title: string;
+    step2Desc: string;
+    step3Title: string;
+    step3Desc: string;
+    getTitle: string;
+    getBodyBefore: string;
+    getStrong1: string;
+    getBodyMiddle: string;
+    getStrong2: string;
+    getBodyAfter: string;
   };
   setup: {
     heroTitle: string;
@@ -47,6 +78,7 @@ export interface Dictionary {
     areaPrivacyCue: string;
     areaPiiStripped: string;
     areaSearchingOverlay: string;
+    areaSearchingSubFormat: string;
     presetSelectTitle: string;
     presetSelectBody: string;
     rateLimitTitle: string;
@@ -75,28 +107,75 @@ export interface Dictionary {
     officialSourcesLabel: string;
     autoMatchedBadge: string;
     manualOverrideBadge: string;
-    profileHeading: string;
-    profileFocusNote: string;
-    profileChips: {
-      housing: string;
-      season: string;
-      adults: string;
-      child4: string;
-      child1: string;
-      car: string;
-    };
-    deckHeading: string;
+    stepATitle: string;
+    stepASub: string;
+    waterPerDayUnit: string;
+    waterSub1: string;
+    waterSub2: string;
+    waterSub3: string;
+    waterTotalHintFormat: string;
+    stepBTitle: string;
+    adultsLabel: string;
+    adultsRange: string;
+    adultsMinusAria: string;
+    adultsPlusAria: string;
+    childrenLabel: string;
+    childrenRange: string;
+    childrenMinusAria: string;
+    childrenPlusAria: string;
+    attrInfant: string;
+    attrMeds: string;
+    attrCar: string;
+    stepCTitle: string;
+    stepCSub: string;
+    resetStockBtn: string;
+    resetStockToast: string;
     fixBannerTitle: string;
-    applyRecommended: string;
-    resetStarter: string;
     missingHighlight: string;
+    startGameFooterNote: string;
     startChallenge: string;
+    stockCards: {
+      water: { cat: string; title: string; sub: string };
+      foodMeals: { cat: string; titleBase: string; titleInfantSuffix: string; titleMedsSuffix: string; sub: string };
+      toilets: { cat: string; title: string; sub: string; noneLabel: string; unitSuffix: string };
+      diapers: { cat: string; title: string; subActive: string; subDisabled: string; unitSuffix: string };
+      power: {
+        cat: string;
+        title: string;
+        sub: string;
+        capNone: string;
+        cap10k: string;
+        cap20k: string;
+        lightLabel: string;
+      };
+      gasCans: { cat: string; title: string; sub: string; noneLabel: string; unitSuffix: string };
+      warmthLevel: {
+        cat: string;
+        title: string;
+        sub: string;
+        opt0: string;
+        opt1: string;
+        opt2: string;
+        opt3: string;
+      };
+      neighborLevel: {
+        cat: string;
+        title: string;
+        sub: string;
+        opt0: string;
+        opt1: string;
+        opt2: string;
+        opt3: string;
+      };
+    };
   };
   play: {
     hourLabel: string;
     turnLabel: string;
     resetBtn: string;
     editDeckBtn: string;
+    remWaterLabel: string;
+    remToiletLabel: string;
     gaugesHeading: string;
     startBadge: string;
     startTitle: string;
@@ -105,16 +184,8 @@ export interface Dictionary {
     scenarioTargetPrefix: string;
     beyond72hLabel: string;
     officialContextLabel: string;
-    willFailBadge: string;
-    depletedLabel: string;
-    previewBadge: string;
-    previewFailSuffix: string;
-    previewLockedSuffix: string;
-    gaugeLossLegend: string;
-    gaugeGainLegend: string;
     selectHint: string;
     confirmChoiceBtn: string;
-    confirmChoiceFailBtn: string;
     confirmChoiceLockedBtn: string;
     fastForwardOn: string;
     fastForwardOff: string;
@@ -129,6 +200,18 @@ export interface Dictionary {
       string
     >;
     requiresCard: string;
+    requiresStockLabels: {
+      gasCans: string;
+      warmthLevel: string;
+      toiletUses: string;
+      neighborLevel: string;
+    };
+    lightReadyChip: string;
+    lightMissingChip: string;
+    turn4NoCarChoiceA: string;
+    turn4NoCarNoteA: string;
+    turn4NoCarChoiceB: string;
+    turn4NoCarWarningB: string;
     turnHistory: string;
     locationHome: string;
     locationShelter: string;
@@ -143,8 +226,14 @@ export interface Dictionary {
       survivedBadge: string;
       rankLabel: string;
       rootCauseLabel: string;
-      recommendedLabel: string;
-      missingImpactHeading: string;
+      waterRevealPrefix: string;
+      waterRevealFormat: string;
+      deficitsHeading: string;
+      deficitCurrentLabel: string;
+      deficitTargetLabel: string;
+      allStockReadyNote: string;
+      coSafetyLabel: string;
+      coSafetyBody: string;
       readyForPlanNote: string;
       fixAndRetry: string;
       goToPlan: string;
@@ -175,7 +264,22 @@ export interface Dictionary {
     saveFailed: string;
     signInToSave: string;
     shoppingHeading: string;
+    shoppingSub: string;
     shoppingEmpty: string;
+    gapCurrentLabel: string;
+    gapTargetLabel: string;
+    supplementalHeading: string;
+    supplementalSub: string;
+    carTipsHeading: string;
+    carOnBadge: string;
+    carOffBadge: string;
+    carTip1Title: string;
+    carTip1Body: string;
+    carTip2Title: string;
+    carTip2Body: string;
+    carTip3Title: string;
+    carTip3Body: string;
+    carOffHint: string;
     shareHeading: string;
     sharedLabel: string;
     neverSharedLabel: string;
@@ -211,14 +315,18 @@ export interface Dictionary {
     localPhonePlaceholder: string;
     localAllergiesLabel: string;
     localAllergiesPlaceholder: string;
+    medsCardHint: string;
     printBtn: string;
     cardTitle: string;
-    cardSubtitle: string;
+    cardSubtitlePrefix: string;
     cardLocalOnlyTag: string;
     cardShelter: string;
     cardWater: string;
-    cardChecklist: string;
+    cardChecklistHeadingFormat: string;
     cardBuddyRole: string;
+    cardCoSafetyLabel: string;
+    cardCoSafetyBody: string;
+    cardCarSafetyAddon: string;
     cardContacts: string;
     cardFooter: string;
   };
@@ -272,23 +380,62 @@ export const DICT: Record<Locale, Dictionary> = {
     appName: "Survive72",
     openInMaps: "Google Maps",
     nav: {
-      setup: "1. Setup",
-      play: "2. Play",
-      plan: "3. Plan",
+      setup: "1. Choose Kit",
+      play: "2. 72h Game",
+      plan: "3. Plan & Card",
       guestBadge: "Guest",
       signIn: "Sign In",
       signOut: "Sign Out",
+      returnIntroAria: "Return to Survive72 intro screen",
+    },
+    intro: {
+      scenarioBadge:
+        "Covers major Japan & US disaster scenarios (Nankai Trough, Cascadia & more)",
+      titleLine1: "With what you have at home right now,",
+      titleHighlight: "72 hours",
+      titleLine2: "— can your family make it?",
+      lead: "Pick the supplies currently in your home and rehearse 3 winter days without power or water. See exactly how much more you need, then build a printable emergency card for your fridge.",
+      startBtn: "Start",
+      privacyNote:
+        "No sign-up required · Your inputs stay in your browser (never sent to the server)",
+      whyTitle: "Why 72 hours?",
+      whyBodyBefore:
+        "After a major earthquake, relief supplies and lifeline repairs typically begin ramping up after ",
+      whyStrong1: "about 3 days (72 hours)",
+      whyBodyMiddle: ". Some disasters require ",
+      whyStrong2: "waiting 3+ days",
+      whyBodyBetween:
+        ", so 72 hours serves as ",
+      whyStrong3: "a practical starting benchmark",
+      whyBodyAfter: " to check what you have at home.",
+      stepsTitle: "3 simple steps",
+      step1Title: "1. Choose Kit:",
+      step1Desc: "Guess daily water needs and pick current home stock",
+      step2Title: "2. 72h Game:",
+      step2Desc: "Rehearse winter blackout and water shutoff across 6 turns",
+      step3Title: "3. Plan & Card:",
+      step3Desc: "Review exact gaps and print your family fridge card",
+      getTitle: "What you get",
+      getBodyBefore:
+        "Spot the gap between intuition and official targets, with a concrete list showing ",
+      getStrong1: "how many more liters, meals, and toilet packs",
+      getBodyMiddle:
+        " you need. Finish by creating a browser-only ",
+      getStrong2: "family emergency card",
+      getBodyAfter: " with shelter and water station info to post on your fridge.",
     },
     setup: {
       heroTitle: "Survive 72 winter hours after a quake?",
-      quickStart: "Quick Play",
-      areaHeading: "1. Area",
+      quickStart: "Start 72h Game",
+      areaHeading: "Area & Disaster Scenario",
       areaPlaceholder: "182-0026 / Chofu",
       areaLookupBtn: "Search",
-      areaLookingUp: "…",
+      areaLookingUp: "Searching…",
       areaPrivacyCue: "No street numbers",
       areaPiiStripped: "Street details stripped",
       areaSearchingOverlay: "Searching shelters & water stations…",
+      areaSearchingSubFormat:
+        'Looking up official shelter & water info for "{query}"',
       presetSelectTitle: "Couldn't confirm shelters for this area",
       presetSelectBody:
         "Pick one of the preset areas above, or try a different city name or postal code.",
@@ -300,7 +447,8 @@ export const DICT: Record<Locale, Dictionary> = {
       rateLimitGlobalBody:
         "Live search is paused for today because the service-wide limit was reached. Please try again tomorrow (resets 00:00 UTC).",
       rateLimitSignInBtn: "Sign in to keep searching",
-      rateLimitPresetHint: "You can still play now by picking a preset area above.",
+      rateLimitPresetHint:
+        "You can still play now by picking a preset area above.",
       sourcePreset: "Preset",
       sourceAgentCore: "Live",
       sourceRefreshing: "Updating…",
@@ -321,29 +469,106 @@ export const DICT: Record<Locale, Dictionary> = {
       officialSourcesLabel: "Gov sources",
       autoMatchedBadge: "Auto",
       manualOverrideBadge: "Manual",
-      profileHeading: "2. Family",
-      profileFocusNote:
-        "Fixed model household: combines overlapping constraints—formula, diapers, winter heat loss, and walking with young kids—to surface supply gaps clearly.",
-      profileChips: {
-        housing: "House",
-        season: "Winter",
-        adults: "2 Adults",
-        child4: "4yo",
-        child1: "1yo",
-        car: "Car",
+      stepATitle: "How much water do you think 1 person needs per day?",
+      stepASub:
+        "Go with your gut. We'll compare your guess with the official guideline after the game.",
+      waterPerDayUnit: "/person/day",
+      waterSub1: "Two 500ml bottles",
+      waterSub2: "One 2L bottle",
+      waterSub3: "One and a half 2L bottles",
+      waterTotalHintFormat: "{people} ppl × 3d: {total}L",
+      stepBTitle: "Family & Household",
+      adultsLabel: "Adults",
+      adultsRange: "1–4",
+      adultsMinusAria: "Decrease adults",
+      adultsPlusAria: "Increase adults",
+      childrenLabel: "Children",
+      childrenRange: "0–4",
+      childrenMinusAria: "Decrease children",
+      childrenPlusAria: "Increase children",
+      attrInfant: "Infant / toddler (diapers & formula)",
+      attrMeds: "Daily meds / medical condition",
+      attrCar: "Family car",
+      stepCTitle: "Select What You Have at Home Right Now",
+      stepCSub:
+        "Pick the closest amounts currently in your home. We'll test whether it's enough during the game.",
+      resetStockBtn: "Reset to defaults",
+      resetStockToast: "Reset to default values",
+      fixBannerTitle: "Shortfall items from your last run are highlighted",
+      missingHighlight: "Short",
+      startGameFooterNote:
+        "Simulates 72 winter hours without power or water using the exact amounts you picked above.",
+      startChallenge: "Start 72h Game with This Kit",
+      stockCards: {
+        water: {
+          cat: "Water",
+          title: "Drinking Water (Household Total)",
+          sub: "Total bottled water currently stored at home",
+        },
+        foodMeals: {
+          cat: "Food & Meds",
+          titleBase: "Emergency Food",
+          titleInfantSuffix: " · Formula & Baby Food",
+          titleMedsSuffix: " · Daily Meds",
+          sub: "No-cook ready meals currently on hand (household total)",
+        },
+        toilets: {
+          cat: "Sanitation",
+          title: "Portable Toilets + Odor Bags",
+          sub: "Backup when flush toilets stop during water shutoffs",
+          noneLabel: "None",
+          unitSuffix: " uses",
+        },
+        diapers: {
+          cat: "Infant",
+          title: "Diapers (incl. everyday stock)",
+          subActive: "Total diapers currently at home (everyday stock counts)",
+          subDisabled: "Disabled while 'Infant / toddler' is off",
+          unitSuffix: " pcs",
+        },
+        power: {
+          cat: "Power & Light",
+          title: "Power Bank & Light",
+          sub: "Pick battery capacity and lighting separately",
+          capNone: "No bank",
+          cap10k: "10,000mAh",
+          cap20k: "20,000mAh+",
+          lightLabel: "Light ready (LED lantern / flashlight)",
+        },
+        gasCans: {
+          cat: "Cooking & Heat",
+          title: "Cassette Stove & Gas Canisters",
+          sub: "Spare butane canisters for hot water and warm meals",
+          noneLabel: "None",
+          unitSuffix: " cans",
+        },
+        warmthLevel: {
+          cat: "Warmth",
+          title: "Winter Warmth Gear",
+          sub: "Gear to survive nights without electric heating",
+          opt0: "Blankets",
+          opt1: "+Warmers",
+          opt2: "+Foil",
+          opt3: "Tent+Kit",
+        },
+        neighborLevel: {
+          cat: "Community",
+          title: "Neighbor Mutual Aid",
+          sub: "Agreement to check in and share water runs nearby",
+          opt0: "None",
+          opt1: "Familiar",
+          opt2: "Contacts",
+          opt3: "Agreed",
+        },
       },
-      deckHeading: "3. Supplies",
-      fixBannerTitle: "Missing items highlighted",
-      applyRecommended: "Select All",
-      resetStarter: "Starter",
-      missingHighlight: "Fix",
-      startChallenge: "Start Game",
     },
     play: {
       hourLabel: "H",
       turnLabel: "Turn",
       resetBtn: "Reset",
-      editDeckBtn: "Deck",
+      editDeckBtn: "Edit Kit",
+      remWaterLabel: "Water left",
+      remToiletLabel: "Toilets left",
       gaugesHeading: "Survival Gauges",
       startBadge: "QUAKE HIT",
       startTitle: "72h Survival Start",
@@ -352,16 +577,8 @@ export const DICT: Record<Locale, Dictionary> = {
       scenarioTargetPrefix: "Goal",
       beyond72hLabel: "Beyond 72h",
       officialContextLabel: "Official context",
-      willFailBadge: "Depletes {gauge}",
-      depletedLabel: "Depleted",
-      previewBadge: "Choice {choice}",
-      previewFailSuffix: "Depleted",
-      previewLockedSuffix: "If equipped: {card}",
-      gaugeLossLegend: "Drop",
-      gaugeGainLegend: "Gain",
-      selectHint: "Select a choice to preview exact gauge changes",
+      selectHint: "Select an action to proceed",
       confirmChoiceBtn: "Proceed with Choice {choice}",
-      confirmChoiceFailBtn: "Proceed with {choice} ({gauge} depletes)",
       confirmChoiceLockedBtn: "Locked · Needs {card}",
       fastForwardOn: "Auto-advance ON",
       fastForwardOff: "Auto-advance OFF",
@@ -382,6 +599,20 @@ export const DICT: Record<Locale, Dictionary> = {
         relief: "RELIEF",
       },
       requiresCard: "Needs",
+      requiresStockLabels: {
+        gasCans: "Cassette stove (1+ canister)",
+        warmthLevel: "Foil sheet / indoor tent",
+        toiletUses: "Portable toilets (10+ uses)",
+        neighborLevel: "Neighbor mutual-aid agreement",
+      },
+      lightReadyChip: "Light ready: phone battery conserved",
+      lightMissingChip: "No light: phone flashlight drains power sharply",
+      turn4NoCarChoiceA: "Conserve power bank + huddle in indoor tent",
+      turn4NoCarNoteA:
+        "Tip: Switch phones to low-power mode between official alert checks.",
+      turn4NoCarChoiceB: "Keep phones & lights active on battery all night",
+      turn4NoCarWarningB:
+        "Continuous night power drain leaves little margin before aid arrives.",
       turnHistory: "Log",
       locationHome: "Home",
       locationShelter: "At Shelter",
@@ -403,23 +634,23 @@ export const DICT: Record<Locale, Dictionary> = {
       turn: {
         0: {
           title: "Power & Water Out",
-          prompt: "Aftershocks hit. 1yo needs milk; 4yo needs dinner.",
-          choiceA: "Cassette stove: warm meal",
+          prompt: "Aftershocks hit. Your family needs safe warmth and dinner.",
+          choiceA: "Cassette stove: warm meal & hot water",
           noteA: "Tip: Ventilate regularly indoors to prevent CO buildup.",
           choiceB: "Cold snacks in the dark",
           choiceC: "Heavy USB warmer & lights on power bank",
         },
         1: {
           title: "Freezing Night 1",
-          prompt: "Drops to {temp}°C. 1yo wakes crying.",
+          prompt: "Drops to {temp}°C with no indoor heating.",
           choiceA: "1-room tent + foil blankets",
           noteA: "Tip: Prioritize floor insulation against condensation & chill.",
-          choiceB: "Normal comforters",
+          choiceB: "Normal comforters only",
           choiceC: "Evacuate on foot to {shelter} ({walk}m)",
         },
         2: {
           title: "No Flush Toilets",
-          prompt: "Pipes shut. Diapers & 4yo toilet.",
+          prompt: "Pipes shut. Toilet hygiene becomes urgent.",
           choiceA: "Portable toilets + odor bags",
           noteA: "Tip: Seal odor bags tightly and store waste outdoors.",
           choiceB: "Trash bags & newspaper",
@@ -427,11 +658,11 @@ export const DICT: Record<Locale, Dictionary> = {
         },
         3: {
           title: "Water Truck Opens",
-          prompt: "{water} ({walk}m walk) with 4yo & 1yo.",
-          choiceA: "Split run with Neighbor Buddy",
+          prompt: "{water} ({walk}m walk). Long queues in the cold.",
+          choiceA: "Take turns hauling water with a neighbor",
           noteA: "Tip: Carry only safe loads and share check-in times only.",
-          choiceB: "Fetch water alone with kids",
-          choiceC: "Stay inside & ration",
+          choiceB: "Fetch water alone on foot",
+          choiceC: "Stay inside & ration remaining water",
         },
         4: {
           title: "Night 2 · Low Battery",
@@ -443,16 +674,16 @@ export const DICT: Record<Locale, Dictionary> = {
             "CO poisoning, fuel & DVT risk: clear exhaust, ventilate & run intermittently",
           choiceC: "Phones off in the cold",
           warningC:
-            "Alert blackout & dark cold heighten toddler distress and chill",
+            "Alert blackout & dark cold heighten stress and chill",
         },
         5: {
           title: "Final 12 Hours",
-          prompt: "4yo anxious after tremor. Aid arrives soon.",
-          choiceA: "Check aid updates with Neighbor Buddy & reassure kids",
+          prompt: "Aftershocks continue. Relief supplies arrive soon.",
+          choiceA: "Check aid updates with a neighbor & stay calm",
           noteA: "Tip: Confirm official aid timing together and avoid risky solo trips.",
-          choiceB: "Endure quietly with rations",
+          choiceB: "Endure quietly with remaining rations",
           warningB:
-            "Restless toddlers after tremors increase cold & battery strain",
+            "Fatigue after tremors increases cold & battery strain",
           choiceC: "Line up early at {shelter}",
         },
       },
@@ -462,20 +693,20 @@ export const DICT: Record<Locale, Dictionary> = {
           prompt: "Long toilet lines at {shelter}.",
           choiceA: "Use packed portable toilets in privacy stall",
           noteA: "Tip: Seal odor bags tightly and dispose in designated bins.",
-          choiceB: "Wait in long shelter toilet lines with kids",
+          choiceB: "Wait in long shelter toilet lines",
           choiceC: "Return home to resume sheltering in place ({walk}m)",
         },
         3: {
           title: "Shelter Water Rationing",
           prompt: "Strict water limits at {shelter}; huge lines at {water}.",
-          choiceA: "Split {water} run & diapers with Neighbor Buddy",
+          choiceA: "Split {water} run with a neighbor",
           noteA: "Tip: Agree on return times only without sharing private details.",
-          choiceB: "Keep queuing with kids for limited rations",
+          choiceB: "Keep queuing for limited rations",
           choiceC: "Skip lines & stretch small shelter rations",
         },
         4: {
           title: "Shelter Night 2 · Cold Gym Floor",
-          prompt: "Gym floor near {temp}°C. Outlets full; 1yo crying near strangers.",
+          prompt: "Gym floor near {temp}°C. Outlets full; noise keeps everyone awake.",
           choiceA: "Set up 1-room privacy tent + ration power bank",
           noteA: "Tip: Keep the privacy tent clear of shelter walkways.",
           choiceB: "Queue for shared gym outlets on thin blankets",
@@ -483,16 +714,16 @@ export const DICT: Record<Locale, Dictionary> = {
             "Cold floor & shared crowds increase illness and hygiene fatigue.",
           choiceC: "Wait in freezing hallway to avoid waking others",
           warningC:
-            "Exposure to icy drafts raises hypothermia risk for 1yo.",
+            "Exposure to icy drafts raises hypothermia risk.",
         },
         5: {
           title: "Shelter Fatigue Peak (Final 12h)",
-          prompt: "Day 3 in crowded {shelter}. 4yo begs to go home; aid arrives soon.",
-          choiceA: "Take turns checking aid updates with Neighbor Buddy while comforting kids",
-          noteA: "Tip: Keep one adult with the children while splitting queue checks.",
-          choiceB: "Line up early for supply handouts while kids wait",
+          prompt: "Day 3 in crowded {shelter}. Aid arrives soon.",
+          choiceA: "Take turns checking aid updates with a neighbor",
+          noteA: "Tip: Avoid leaving family unattended while splitting queue checks.",
+          choiceB: "Line up early for supply handouts",
           warningB:
-            "Long waits exhaust young children and drain remaining battery.",
+            "Long waits increase exhaustion and drain remaining battery.",
           choiceC: "Verify home safety & return home ({walk}m)",
         },
       },
@@ -501,42 +732,51 @@ export const DICT: Record<Locale, Dictionary> = {
         survivedBadge: "72H SURVIVED",
         rankLabel: "RANK",
         rootCauseLabel: "Cause",
-        recommendedLabel: "Add",
-        missingImpactHeading: "Adding these items prevents the next collapse",
+        waterRevealPrefix: "Your water guess (A)",
+        waterRevealFormat:
+          "{guess}L/person/day → Official guideline is 3L/person/day ({people} ppl × 3 days = {total}L total).",
+        deficitsHeading: "What else you need to add ({count} items)",
+        deficitCurrentLabel: "Current",
+        deficitTargetLabel: "72h target",
+        allStockReadyNote:
+          "All 8 core items meet or exceed the 72-hour target.",
+        coSafetyLabel: "Safety note:",
+        coSafetyBody:
+          "Never use a cassette stove inside an indoor tent. Always ventilate well to prevent carbon monoxide (CO) poisoning.",
         readyForPlanNote:
-          "Next step: turn your upgrades into a shopping list and a browser-only printable fridge card.",
-        fixAndRetry: "Fix & Retry",
-        goToPlan: "Plan & Card",
+          "Next step: review supplemental items and create a browser-only printable fridge card.",
+        fixAndRetry: "Adjust Kit & Retry",
+        goToPlan: "Plan & Fridge Card",
         goToPlanDirect: "View Plan & Fridge Card",
         retrySame: "Retry",
         savedRunNote: "Saved",
-        familyNoteLabel: "Family status",
+        familyNoteLabel: "Status",
         familyNote: {
           homeStrong:
-            "Stayed warm and sanitary at home, keeping both 4yo and 1yo steady through 72 hours of aftershocks.",
+            "Stayed warm and sanitary at home with enough margin through 72 hours of aftershocks.",
           homeTight:
-            "Made it 72h at home, though cold, darkness, and aftershocks took a toll on both kids.",
+            "Made it 72h at home, though cold, darkness, and tight reserves added significant strain.",
           shelterWin:
-            "Survived at the shelter; crowding and cold gym floors took extra effort with toddlers.",
+            "Survived at the shelter; crowding and cold gym floors took extra effort.",
           failed:
-            "Young kids faced severe cold, hygiene, or blackout stress before relief arrived.",
+            "Severe cold, sanitation, water, or power shortages forced sheltering in place to stop before relief arrived.",
         },
         cause: {
-          sanitation: "18 toilet uses/day + 7 diapers/day depleted your kit.",
-          warmth: "Night cold outpaced indoor warmth without tent & stove.",
-          water: "Drinking, formula & meals exhausted stored water.",
-          power: "Battery ran out before relief arrived.",
+          sanitation: "Flush toilet shutdown and limited sanitation supplies depleted hygiene.",
+          warmth: "Night cold outpaced indoor warmth without adequate thermal gear & heat.",
+          water: "Drinking, cooking & meal needs exhausted stored water and food.",
+          power: "Battery and lighting ran out before relief arrived.",
         },
         shelterCause: {
-          sanitation: "Crowded shelter toilets + 7 diapers/day depleted your sanitation kit.",
+          sanitation: "Crowded shelter toilets overwhelmed limited sanitation supplies.",
           warmth: "Freezing walk & cold shelter gym floor outpaced warmth without tent & foil.",
-          water: "Limited shelter water rations fell short for drinking & formula.",
+          water: "Limited shelter water rations fell short of household needs.",
           power: "Full shelter outlets left phones & lights dead before relief arrived.",
         },
       },
     },
     plan: {
-      title: "72h Plan",
+      title: "Action Plan & Card",
       noWinBadge: "Blueprint",
       rankBadge: "RANK",
       scenarioBannerLabel: "Scenario",
@@ -547,15 +787,34 @@ export const DICT: Record<Locale, Dictionary> = {
       savedBadge: "Saved",
       saveFailed: "Save failed. Please try again.",
       signInToSave: "Sign In",
-      shoppingHeading: "1. Shopping List",
-      shoppingEmpty: "All set.",
-      shareHeading: "2. Buddy Share",
+      shoppingHeading: "1. What Else to Prepare (Gaps)",
+      shoppingSub:
+        "Calculated directly from your current home stock vs. 72-hour household targets.",
+      shoppingEmpty:
+        "All core 72-hour supplies are covered. Check supplemental items and your fridge card below.",
+      gapCurrentLabel: "Now",
+      gapTargetLabel: "72h target",
+      supplementalHeading: "2. Good-to-Have Extras",
+      supplementalSub: "Everyday items and advance habits that prevent friction",
+      carTipsHeading: "If You Have a Car",
+      carOnBadge: "Car ON",
+      carOffBadge: "Car OFF",
+      carTip1Title: "Keep fuel tank at least half full",
+      carTip1Body: "Provides a backup charger and temporary shelter during blackouts.",
+      carTip2Title: "Store a 12V cigarette-lighter USB charger",
+      carTip2Body: "Simple insurance for keeping phones charged when outlets fail.",
+      carTip3Title: "Winter car-shelter warnings",
+      carTip3Body:
+        "Watch for CO poisoning from snow-blocked exhaust pipes and blood clots (DVT) — stay hydrated and move your legs.",
+      carOffHint:
+        "Turn on 'Family car' in Step 1 to see car-charging and winter car-shelter precautions.",
+      shareHeading: "3. Neighbor Share Link",
       sharedLabel: "Shared",
       neverSharedLabel: "Private",
       sharedItems: ["Shelter", "Water", "Role", "Kit"],
       neverSharedItems: ["Notes", "Email", "Card memos"],
-      buddyRoleLabel: "Buddy role",
-      buddyRoleDefault: "Water-station run & spare diapers check-in",
+      buddyRoleLabel: "Mutual-aid role",
+      buddyRoleDefault: "Water-station run & safety check-in",
       privateNotesLabel: "Private notes",
       privateNotesPlaceholder: "Owner only",
       generateShareBtn: "Create Link",
@@ -566,18 +825,20 @@ export const DICT: Record<Locale, Dictionary> = {
       shareActiveBadge: "Active",
       shareDisabledBadge: "Off",
       demoShareBtn: "Preview Shared View (Demo)",
-      demoModalTitle: "Sample Buddy View (RLS Boundary Demo)",
+      // Backed by PostgreSQL 17 RLS + SECURITY DEFINER RPC public.get_buddy_plan(p_token uuid)
+      // with zero anon grant on public.household_plans. Keep user-facing UI free of DB jargon.
+      demoModalTitle: "Sample Neighbor Share View",
       demoBanner:
-        "DEMO PREVIEW · No sign-in needed · Shows the exact public-only fields returned by PostgreSQL RPC get_buddy_plan()",
-      demoBlockedTitle: "Strictly Hidden by RLS & Client Isolation",
-      demoBlockedNotes: "Private notes (blocked from anon & RPC)",
+        "DEMO PREVIEW · No sign-in needed · Only the public items below are shown to shared neighbors",
+      demoBlockedTitle: "Never Shared With Neighbors",
+      demoBlockedNotes: "Private notes (visible only to you)",
       demoBlockedAccount:
-        "Owner email & user ID (zero anon grant on household_plans)",
+        "Email address & account info (never exposed via share links)",
       demoBlockedLocal:
         "Fridge card family reunion spot, home memo, phone & allergies (browser only · never sent to server)",
       demoRedactedTag: "Hidden",
       demoCloseBtn: "Close Demo",
-      printHeading: "3. Fridge Card",
+      printHeading: "4. Family Emergency Card (Fridge Printout)",
       zeroServerBadge: "Browser only · Never sent to server",
       localMeetingPlaceLabel: "Family reunion spot (if separated)",
       localMeetingPlacePlaceholder: "e.g., School front gate (backup: local park)",
@@ -586,26 +847,33 @@ export const DICT: Record<Locale, Dictionary> = {
       localPhoneLabel: "Emergency phone",
       localPhonePlaceholder: "090-XXXX-XXXX / 206-555-0100",
       localAllergiesLabel: "Allergies / meds",
-      localAllergiesPlaceholder: "e.g., 1yo egg allergy",
+      localAllergiesPlaceholder: "e.g., egg allergy, daily prescription",
+      medsCardHint: "Include copy of medication record",
       printBtn: "Print / PDF",
       cardTitle: "SURVIVE72 — FAMILY EMERGENCY CARD",
-      cardSubtitle: "72-Hour Winter Quake Plan · Detached Home · 2 Adults, 4yo, 1yo",
-      cardLocalOnlyTag: "Created in browser · Personal details never sent to server",
+      cardSubtitlePrefix: "72-Hour Winter Quake Plan",
+      cardLocalOnlyTag: "Created in browser · Never sent to server",
       cardShelter: "Meeting Shelter",
       cardWater: "Water Station",
-      cardChecklist: "Essential 72h Kit",
-      cardBuddyRole: "Neighbor Buddy Role",
+      cardChecklistHeadingFormat: "72-Hour Kit Checklist ({count} items)",
+      cardBuddyRole: "Neighbor Mutual-Aid Role",
+      cardCoSafetyLabel: "Safety warning:",
+      cardCoSafetyBody:
+        "Do NOT use a cassette stove inside an indoor tent (always ventilate to prevent CO poisoning).",
+      cardCarSafetyAddon:
+        " When resting in a car in winter, watch for snow-blocked exhaust pipes and DVT.",
       cardContacts: "Family Reunion Spot & Contacts (Browser Only)",
-      cardFooter: "Created locally in your browser with Survive72 (personal notes never sent to server)",
+      cardFooter:
+        "Created locally in your browser with Survive72 (personal notes never sent to server)",
     },
     share: {
-      badge: "Buddy View",
+      badge: "Neighbor Share",
       title: "Meeting Plan",
       shelterLabel: "Meeting Shelter",
       waterLabel: "Water Station",
       winterLabel: "Winter Low",
       walkLabel: "min",
-      buddyRoleLabel: "Buddy Role",
+      buddyRoleLabel: "Mutual-Aid Role",
       checklistLabel: "Checklist",
       updatedLabel: "Updated",
       privacyNote: "Public shelter & kit fields only.",
@@ -648,23 +916,60 @@ export const DICT: Record<Locale, Dictionary> = {
     appName: "Survive72",
     openInMaps: "Google マップ",
     nav: {
-      setup: "1. 編成",
-      play: "2. ゲーム",
-      plan: "3. 計画",
+      setup: "1. 備えを選ぶ",
+      play: "2. 72時間ゲーム",
+      plan: "3. 対策 & カード",
       guestBadge: "ゲスト",
       signIn: "ログイン",
       signOut: "ログアウト",
+      returnIntroAria: "Survive72 の導入画面に戻る",
+    },
+    intro: {
+      scenarioBadge:
+        "日米の主要災害シナリオ対応（南海トラフ・カスケード沈み込み帯など）",
+      titleLine1: "いま家にある備えで、",
+      titleHighlight: "72時間",
+      titleLine2: "家族は乗り切れる？",
+      lead: "自宅の備蓄量をかんたんに選んで、真冬・停電・断水の3日間を体験。「あと何がどれだけ足りないか」を具体的に見つけ、冷蔵庫に貼れる家族の防災カードまで作成できます。",
+      startBtn: "スタート",
+      privacyNote:
+        "登録不要・入力データはブラウザ内のみで処理（外部送信なし）",
+      whyTitle: "なぜ「72時間」なの？",
+      whyBodyBefore:
+        "大きな地震のあと、支援物資やライフライン復旧が本格化するまで",
+      whyStrong1: "約3日（72時間）",
+      whyBodyMiddle: "かかると言われています。災害によっては",
+      whyStrong2: "3日以上の待機",
+      whyBodyBetween: "が必要になる場合もありますが、まずは自宅の備えを確認する",
+      whyStrong3: "1つの目安",
+      whyBodyAfter: "として活用できます。",
+      stepsTitle: "3ステップで完結",
+      step1Title: "1. 備えを選ぶ：",
+      step1Desc: "水の予想と今の備蓄を選択",
+      step2Title: "2. 72時間ゲーム：",
+      step2Desc: "停電・断水を6ターン体験",
+      step3Title: "3. 対策 & カード：",
+      step3Desc: "不足分を確認・印刷",
+      getTitle: "なにが得られる？",
+      getBodyBefore: "自分の感覚と実際の必要量のギャップがわかり、",
+      getStrong1: "「あと水は何L・食料は何食・トイレは何回分必要か」",
+      getBodyMiddle:
+        "がそのままリスト化されます。最後に避難所・給水所入りの",
+      getStrong2: "防災カード",
+      getBodyAfter: "を作成して冷蔵庫に貼れます（ブラウザ内のみ・外部送信なし）。",
     },
     setup: {
       heroTitle: "真冬の地震、72時間守れる？",
-      quickStart: "すぐ開始",
-      areaHeading: "1. エリア",
+      quickStart: "この備えで始める",
+      areaHeading: "エリア・想定災害",
       areaPlaceholder: "182-0026 / 調布",
       areaLookupBtn: "検索",
-      areaLookingUp: "…",
+      areaLookingUp: "検索中…",
       areaPrivacyCue: "番地は自動除去",
       areaPiiStripped: "番地を自動除去",
       areaSearchingOverlay: "避難所・給水拠点を検索中…",
+      areaSearchingSubFormat:
+        "「{query}」の避難所・給水拠点を調べています",
       presetSelectTitle: "このエリアの避難所を特定できませんでした",
       presetSelectBody:
         "上のプリセットからエリアを選ぶか、別の市区町村名・郵便番号で検索してください。",
@@ -676,7 +981,8 @@ export const DICT: Record<Locale, Dictionary> = {
       rateLimitGlobalBody:
         "サービス全体の1日の上限に達したため、本日の実検索は停止中です。明日（日本時間 午前9時以降）に再度お試しください。",
       rateLimitSignInBtn: "ログインして検索を続ける",
-      rateLimitPresetHint: "上のプリセットからエリアを選べば、このまま体験できます。",
+      rateLimitPresetHint:
+        "上のプリセットからエリアを選べば、このまま体験できます。",
       sourcePreset: "標準",
       sourceAgentCore: "実検索",
       sourceRefreshing: "実検索中…",
@@ -697,47 +1003,116 @@ export const DICT: Record<Locale, Dictionary> = {
       officialSourcesLabel: "政府公式出典",
       autoMatchedBadge: "自動判定",
       manualOverrideBadge: "手動切替",
-      profileHeading: "2. 家族構成",
-      profileFocusNote:
-        "モデルケース固定：ミルク・おむつ・防寒・子連れ移動など制約が重なりやすい「乳幼児2人＋真冬・戸建て」を想定し、備えの抜け漏れを見つけやすくしています。",
-      profileChips: {
-        housing: "戸建て",
-        season: "真冬",
-        adults: "大人2",
-        child4: "4歳",
-        child1: "1歳",
-        car: "車あり",
+      stepATitle: "1人1日あたり、水は何L必要と思いますか？",
+      stepASub:
+        "まずは感覚で選んでみてください。ゲーム終了後に公式目安と答え合わせします。",
+      waterPerDayUnit: "/人・日",
+      waterSub1: "500ml × 2本",
+      waterSub2: "2Lボトル 1本",
+      waterSub3: "2Lボトル 1.5本",
+      waterTotalHintFormat: "世帯{people}人×3日: {total}L",
+      stepBTitle: "家族・条件を選ぶ",
+      adultsLabel: "大人",
+      adultsRange: "1〜4人",
+      adultsMinusAria: "大人を減らす",
+      adultsPlusAria: "大人を増やす",
+      childrenLabel: "子ども",
+      childrenRange: "0〜4人",
+      childrenMinusAria: "子どもを減らす",
+      childrenPlusAria: "子どもを増やす",
+      attrInfant: "乳幼児あり（おむつ・ミルク）",
+      attrMeds: "常備薬・持病あり",
+      attrCar: "車あり",
+      stepCTitle: "いま家にある備えの量を選ぶ",
+      stepCSub:
+        "現在の自宅の状況に近いものをそれぞれ選んでください。足りるかどうかはゲームで検証します。",
+      resetStockBtn: "初期値に戻す",
+      resetStockToast: "初期値に戻しました",
+      fixBannerTitle: "前回の結果で不足していた項目を強調表示しています",
+      missingHighlight: "不足",
+      startGameFooterNote:
+        "選んだ備えのまま、真冬・停電・断水の72時間をシミュレーションします。",
+      startChallenge: "この備えで72時間ゲームを始める",
+      stockCards: {
+        water: {
+          cat: "水",
+          title: "飲料水（世帯合計）",
+          sub: "いま家にあるペットボトル水などの合計量",
+        },
+        foodMeals: {
+          cat: "食料・医療",
+          titleBase: "非常食",
+          titleInfantSuffix: "・ミルク・離乳食",
+          titleMedsSuffix: "・常備薬",
+          sub: "火を使わず食べられる食品の合計食数（世帯合計）",
+        },
+        toilets: {
+          cat: "衛生",
+          title: "簡易トイレ＋防臭袋",
+          sub: "断水時に水洗トイレが使えない間の備え",
+          noneLabel: "なし",
+          unitSuffix: "回分",
+        },
+        diapers: {
+          cat: "乳幼児",
+          title: "おむつ（普段のストック含む）",
+          subActive: "いま家にあるおむつの枚数（普段用でOK）",
+          subDisabled: "「乳幼児あり」がOFFのため対象外",
+          unitSuffix: "枚",
+        },
+        power: {
+          cat: "電力・明かり",
+          title: "モバイルバッテリー・明かり",
+          sub: "バッテリー容量と明かり（ランタン等）をそれぞれ選択",
+          capNone: "容量なし",
+          cap10k: "1万mAh",
+          cap20k: "2万mAh以上",
+          lightLabel: "明かり（LEDランタン・懐中電灯）あり",
+        },
+        gasCans: {
+          cat: "熱源・調理",
+          title: "カセットコンロ・ボンベ",
+          sub: "湯沸かしや温かい食事のためのガスボンベ本数",
+          noneLabel: "なし",
+          unitSuffix: "本",
+        },
+        warmthLevel: {
+          cat: "防寒",
+          title: "真冬の防寒具",
+          sub: "停電で暖房が止まった夜をしのぐ装備",
+          opt0: "毛布のみ",
+          opt1: "+カイロ",
+          opt2: "+アルミシート",
+          opt3: "室内テント+一式",
+        },
+        neighborLevel: {
+          cat: "地域連携",
+          title: "ご近所との助け合い",
+          sub: "災害時の安否確認や給水の協力関係",
+          opt0: "特になし",
+          opt1: "顔見知り",
+          opt2: "連絡先あり",
+          opt3: "協力約束あり",
+        },
       },
-      deckHeading: "3. 備蓄デッキ",
-      fixBannerTitle: "不足アイテムを強調中",
-      applyRecommended: "すべてON",
-      resetStarter: "初期",
-      missingHighlight: "補強",
-      startChallenge: "ゲーム開始",
     },
     play: {
       hourLabel: "",
       turnLabel: "ターン",
       resetBtn: "リセット",
-      editDeckBtn: "編成",
+      editDeckBtn: "備え調整",
+      remWaterLabel: "残り水",
+      remToiletLabel: "残りトイレ",
       gaugesHeading: "生存ゲージ",
       startBadge: "地震発生",
       startTitle: "72時間サバイバル開始",
-      endedFailedBadge: "失敗",
-      endedVictoryBadge: "クリア",
+      endedFailedBadge: "アウト",
+      endedVictoryBadge: "72時間達成",
       scenarioTargetPrefix: "目安",
       beyond72hLabel: "72時間以降",
       officialContextLabel: "公式想定",
-      willFailBadge: "{gauge}枯渇",
-      depletedLabel: "枯渇",
-      previewBadge: "選択肢 {choice}",
-      previewFailSuffix: "枯渇",
-      previewLockedSuffix: "所持時目安: {card}",
-      gaugeLossLegend: "減少分",
-      gaugeGainLegend: "回復",
-      selectHint: "選択肢を選ぶと上のゲージ変動（数値・減少後）が変化します",
+      selectHint: "このターンの行動を選んで進んでください",
       confirmChoiceBtn: "選択肢 {choice} で進む",
-      confirmChoiceFailBtn: "選択肢 {choice} で進む（{gauge}枯渇）",
       confirmChoiceLockedBtn: "選択不可 · 必要: {card}",
       fastForwardOn: "自動進行 ON",
       fastForwardOff: "自動進行 OFF",
@@ -758,6 +1133,18 @@ export const DICT: Record<Locale, Dictionary> = {
         relief: "支援",
       },
       requiresCard: "必要",
+      requiresStockLabels: {
+        gasCans: "カセットコンロ（ボンベ1本以上）",
+        warmthLevel: "アルミシート・室内テント",
+        toiletUses: "簡易トイレ（10回分以上）",
+        neighborLevel: "ご近所との協力約束",
+      },
+      lightReadyChip: "明かりあり：スマホ電池を温存",
+      lightMissingChip: "明かりなし：スマホライト使用で電力が急減",
+      turn4NoCarChoiceA: "バッテリー節約＋室内テントでしのぐ",
+      turn4NoCarNoteA: "※防災情報の確認時以外は省電力モードを活用",
+      turn4NoCarChoiceB: "明かり・スマホをバッテリーで使い続ける",
+      turn4NoCarWarningB: "夜間の連続消費で支援到達前の電池残量が厳しくなります",
       turnHistory: "履歴",
       locationHome: "在宅避難",
       locationShelter: "避難所滞在中",
@@ -766,7 +1153,7 @@ export const DICT: Record<Locale, Dictionary> = {
       phase: {
         0: "発災と夕暮れ",
         1: "1日目の深夜",
-        2: "トイレ・おむつ危機",
+        2: "トイレ・衛生危機",
         3: "給水往復",
         4: "2日目の夜",
         5: "支援到達まで",
@@ -779,39 +1166,39 @@ export const DICT: Record<Locale, Dictionary> = {
       turn: {
         0: {
           title: "停電・断水の夕暮れ",
-          prompt: "余震の中、1歳のミルクと4歳の夕食。",
-          choiceA: "カセットコンロで温かい食事",
+          prompt: "余震の中、電気・ガス・水道が停止。防寒と夕食の確保が必要です。",
+          choiceA: "カセットコンロで温かい食事・お湯を用意",
           noteA: "※室内では一酸化炭素中毒を防ぐため定期換気",
           choiceB: "暗い中で乾き物のみ",
           choiceC: "モバイルバッテリーでUSB保温・ライトを多用する",
         },
         1: {
           title: "真冬1日目の夜",
-          prompt: "室内{temp}℃付近。1歳が夜泣き。",
-          choiceA: "1室テント＋アルミシート",
+          prompt: "室内{temp}℃付近。暖房なしで厳しい冷え込みが続きます。",
+          choiceA: "室内テント＋アルミシートで1室に集まる",
           noteA: "※結露や冷え込みに備え床からの断熱を優先",
-          choiceB: "普段の布団だけ重ねる",
+          choiceB: "普段の布団・毛布だけ重ねる",
           choiceC: "{shelter}へ徒歩避難（{walk}分）",
         },
         2: {
           title: "トイレ停止",
-          prompt: "断水。おむつ替えと4歳のトイレ。",
-          choiceA: "簡易トイレ＋防臭袋",
+          prompt: "断水が継続し、水洗トイレが使えません。",
+          choiceA: "簡易トイレ＋防臭袋で衛生を保つ",
           noteA: "※使用後は防臭袋を密閉し、ゴミは屋外の指定場所へ",
           choiceB: "ゴミ袋と新聞紙で代用",
           choiceC: "{shelter}へ避難して仮設トイレを使う（{walk}分）",
         },
         3: {
           title: "応急給水が開始",
-          prompt: "{water}（徒歩{walk}分）。",
-          choiceA: "近隣バディと分担給水",
+          prompt: "{water}（徒歩{walk}分）。寒さの中で長い列ができています。",
+          choiceA: "ご近所と交代で分担給水",
           noteA: "※持ち歩くのは必要量に絞り、連絡時間だけ共有",
-          choiceB: "子ども連れで単独往復",
-          choiceC: "残りの水を節約",
+          choiceB: "家族だけで給水所へ往復",
+          choiceC: "在宅で残りの水を節約",
         },
         4: {
           title: "2日目の夜・電池低下",
-          prompt: "スマホ20%、外気{temp}℃。",
+          prompt: "スマホ20%、外気{temp}℃。最後の夜を越す準備です。",
           choiceA: "日中車充電＋夜はテント",
           noteA: "※車での充電時は排気口周辺が塞がっていないか確認",
           choiceB: "一晩中、車の暖房",
@@ -819,16 +1206,16 @@ export const DICT: Record<Locale, Dictionary> = {
             "CO中毒・燃料枯渇・エコノミークラス症候群に注意：排気口確認と換気・間欠運転",
           choiceC: "電源オフで我慢",
           warningC:
-            "情報遮断と暗闇で子どもが怯え、寒さの負担が増大",
+            "情報遮断と暗闇で不安と寒さの負担が増大",
         },
         5: {
           title: "支援まであと12時間",
-          prompt: "余震に4歳が不安。",
-          choiceA: "近隣バディと安否・支援情報を確認し、子どもを安心させる",
+          prompt: "余震が続く中、支援物資の配給開始まであと少し。",
+          choiceA: "ご近所と安否・支援情報を確認し合う",
           noteA: "※支援開始時刻や集合場所を確認し、無理な単独外出を避ける",
           choiceB: "静かに耐える",
           warningB:
-            "余震と退屈で4歳・1歳が落ち着かず、体調・電池の消耗が増大",
+            "余震と疲労が重なり、体調・電池の消耗が増大",
           choiceC: "{shelter}へ早めに並ぶ",
         },
       },
@@ -836,84 +1223,92 @@ export const DICT: Record<Locale, Dictionary> = {
         2: {
           title: "避難所のトイレ長蛇の列",
           prompt: "{shelter}は仮設トイレ不足で長蛇の列。",
-          choiceA: "持参の簡易トイレ＋防臭袋で個室対応",
+          choiceA: "持参の簡易トイレ＋防臭袋で対応",
           noteA: "※使用後は防臭袋を密閉し、指定の収集場所へ",
-          choiceB: "子ども2人と仮設トイレの列に並び続ける",
+          choiceB: "仮設トイレの列に並び続ける",
           choiceC: "自宅の安全を確認し在宅避難へ戻る（{walk}分）",
         },
         3: {
-          title: "避難所の配給水・おむつ不足",
+          title: "避難所の配給水不足",
           prompt: "{shelter}の配給は1人少量制限。{water}の給水車も大行列。",
-          choiceA: "近隣バディと連携し{water}で分担給水・おむつ補充",
+          choiceA: "ご近所と連携し{water}で分担給水",
           noteA: "※個人情報は送らず連絡時間と持ち帰り量だけ共有",
-          choiceB: "避難所の配給列に子ども連れで並び続ける",
+          choiceB: "避難所の配給列に並び続ける",
           choiceC: "列を諦め配給の少量のみで我慢する",
         },
         4: {
           title: "避難所2日目の夜・体育館の底冷え",
-          prompt: "体育館は{temp}℃級の底冷え。電源は満員、1歳の夜泣きに周囲の視線。",
+          prompt: "体育館は{temp}℃級の底冷え。電源は満員で充電できません。",
           choiceA: "持参テントで仕切り＋バッテリー節約運用",
           noteA: "※避難所では周囲の通路を塞がない位置に設置",
           choiceB: "共有コンセントに並び毛布だけで夜を明かす",
           warningB:
             "床からの冷えと混雑で体調悪化・衛生消耗のリスク上昇",
-          choiceC: "夜泣きを避け寒い廊下・玄関で過ごす",
+          choiceC: "寒い廊下・玄関で過ごす",
           warningC:
-            "すきま風と底冷えにより1歳の低体温リスクが急上昇",
+            "すきま風と底冷えにより低体温リスクが急上昇",
         },
         5: {
           title: "避難所生活の疲労ピーク（残り12時間）",
-          prompt: "発災3日目の{shelter}。4歳が「おうちに帰りたい」と限界寸前。物資到着は間近。",
-          choiceA: "近隣バディと交代で配給情報を確認し、子どもに寄り添う",
-          noteA: "※大人1人が子どものそばに残り、情報確認と待機を分担",
-          choiceB: "物資配給の列に早朝から並び子どもに我慢してもらう",
+          prompt: "発災3日目の{shelter}。物資到着まであと少しです。",
+          choiceA: "ご近所と交代で配給情報を確認する",
+          noteA: "※情報確認と待機を分担し、無理な単独行動を避ける",
+          choiceB: "物資配給の列に早朝から並ぶ",
           warningB:
-            "長時間の待機で子どもが消耗し、電池・保温ロスが増加",
+            "長時間の待機で体力を消耗し、電池・保温ロスが増加",
           choiceC: "自宅の安全を確認し在宅避難へ戻る（{walk}分）",
         },
       },
       outcome: {
-        failedBadge: "時間目で失敗",
-        survivedBadge: "72時間クリア",
+        failedBadge: "時間目でアウト",
+        survivedBadge: "72時間サバイバル達成",
         rankLabel: "ランク",
         rootCauseLabel: "原因",
-        recommendedLabel: "補強",
-        missingImpactHeading: "次の備蓄を追加するとリスクを回避できます",
+        waterRevealPrefix: "水の予想（A）",
+        waterRevealFormat:
+          "1人1日 {guess}L → 公式目安は 1人1日 3L（{people}人×3日で計 {total}L）です。",
+        deficitsHeading: "プラスでこれだけ必要です（全{count}項目）",
+        deficitCurrentLabel: "現在",
+        deficitTargetLabel: "72時間の目安",
+        allStockReadyNote: "主要な8品目はすべて72時間の目安を満たしています。",
+        coSafetyLabel: "安全メモ:",
+        coSafetyBody:
+          "室内テント内でカセットコンロは使用しないでください（一酸化炭素中毒防止のため必ず換気）。",
         readyForPlanNote:
-          "買い足しリストと、個人情報をサーバーへ送信しない冷蔵庫カードにすぐ反映できます。",
-        fixAndRetry: "補強してリトライ",
-        goToPlan: "計画・カードへ",
-        goToPlanDirect: "計画・冷蔵庫カードを見る",
-        retrySame: "やり直す",
+          "プラスで準備するものと、個人情報をサーバーへ送信しない冷蔵庫カードにすぐ反映できます。",
+        fixAndRetry: "備えを変えてもう一度プレイ",
+        goToPlan: "3. 対策 & カードを見る",
+        goToPlanDirect: "3. 対策 & カードを見る",
+        retrySame: "もう一度やり直す",
         savedRunNote: "保存済",
-        familyNoteLabel: "家族の様子",
+        familyNoteLabel: "状況",
         familyNote: {
           homeStrong:
-            "在宅で温かさと衛生を保ち、余震が続く中でも4歳・1歳を落ち着かせて72時間を乗り切れました。",
+            "在宅で温かさと衛生を保ち、余震が続く中でも余裕をもって72時間を乗り切れました。",
           homeTight:
-            "在宅で72時間を乗り切りましたが、暗闇や寒さで子どもの疲労が溜まりやすい状況でした。",
+            "在宅で72時間を乗り切りましたが、暗闇や寒さで消耗が大きい状況でした。",
           shelterWin:
-            "避難所で完走しましたが、体育館の冷えと混雑は乳幼児連れには大きな負担です。",
+            "避難所で完走しましたが、体育館の冷えと混雑は大きな負担です。",
           failed:
-            "支援到達前に、寒さ・衛生・停電のいずれかで乳幼児の安全維持が限界に達しました。",
+            "支援到達前に、寒さ・衛生・水・電力のいずれかで安全維持が限界に達しました。",
         },
         cause: {
-          sanitation: "1日約18回トイレ＋おむつ7枚で枯渇。",
-          warmth: "夜間の急冷にテント・コンロが不足。",
-          water: "飲料・ミルク・調理の水が枯渇。",
-          power: "支援到着前に電池が枯渇。",
+          sanitation: "簡易トイレや衛生用品が不足し、生活環境を維持できなくなりました。",
+          warmth: "真冬の冷え込みに耐えられず、防寒が限界に達しました。",
+          water: "飲料水や食料が底をつき、在宅避難の継続が困難になりました。",
+          power: "電力と明かりが尽き、連絡・情報収集ができなくなりました。",
         },
         shelterCause: {
-          sanitation: "避難所のトイレ混雑＋1日7枚のおむつ消費で衛生が枯渇。",
-          warmth: "避難移動と体育館の底冷えに対し、防寒・テント装備が不足。",
-          water: "避難所の配給制限により飲料・ミルク用の水が枯渇。",
-          power: "避難所の電源満員で充電できず、支援到着前に電池が枯渇。",
+          sanitation: "避難所のトイレ混雑と衛生用品不足で衛生環境を維持できなくなりました。",
+          warmth: "避難移動と体育館の底冷えに対し、防寒・テント装備が不足しました。",
+          water: "避難所の配給制限により飲料・食事用の水が枯渇しました。",
+          power: "避難所の電源満員で充電できず、支援到着前に電力が尽きました。",
         },
       },
     },
     plan: {
-      title: "72時間防災計画",
-      noWinBadge: "推奨",
+      title: "対策 & 冷蔵庫カード",
+      noWinBadge: "目安",
       rankBadge: "ランク",
       scenarioBannerLabel: "想定災害",
       scalingNotePrefix: "公式目安",
@@ -923,15 +1318,34 @@ export const DICT: Record<Locale, Dictionary> = {
       savedBadge: "保存済",
       saveFailed: "保存に失敗しました。再試行してください。",
       signInToSave: "ログインして保存",
-      shoppingHeading: "1. 買い足し",
-      shoppingEmpty: "すべて揃っています。",
-      shareHeading: "2. バディ共有",
+      shoppingHeading: "1. プラスで準備するもの（不足分）",
+      shoppingSub:
+        "選んだ現在の備えから、72時間乗り切るために追加で必要な量を算出しています。",
+      shoppingEmpty:
+        "72時間に必要な主要な備えはすべて揃っています。下のチェック項目と冷蔵庫カードを確認してください。",
+      gapCurrentLabel: "現在",
+      gapTargetLabel: "72時間の目安",
+      supplementalHeading: "2. あわせて用意・確認しておきたいこと",
+      supplementalSub: "あると困らない生活用品と事前の約束",
+      carTipsHeading: "車があるご家庭の備え",
+      carOnBadge: "車あり",
+      carOffBadge: "車なし",
+      carTip1Title: "ガソリン常時半分以上",
+      carTip1Body: "をキープ（停電時の充電源・一時退避先として活用）。",
+      carTip2Title: "シガーソケットUSB充電器",
+      carTip2Body: "を車内に常備しておくとスマホ充電の保険になる。",
+      carTip3Title: "真冬の車中泊注意",
+      carTip3Body:
+        "積雪時のマフラー詰まりによる一酸化炭素（CO）中毒と、エコノミークラス症候群（水分補給・足の運動）に注意。",
+      carOffHint:
+        "「1. 備えを選ぶ」で「車あり」をONにすると、車載充電や車中泊時の注意点が表示されます。",
+      shareHeading: "3. ご近所との共有リンク",
       sharedLabel: "公開",
       neverSharedLabel: "非公開",
       sharedItems: ["避難所", "給水", "役割", "リスト"],
       neverSharedItems: ["メモ", "メール", "印刷入力"],
-      buddyRoleLabel: "バディ役割",
-      buddyRoleDefault: "給水拠点の往復・予備おむつ見守り",
+      buddyRoleLabel: "ご近所との助け合い役割",
+      buddyRoleDefault: "給水拠点の往復・安否確認",
       privateNotesLabel: "非公開メモ",
       privateNotesPlaceholder: "本人のみ表示",
       generateShareBtn: "リンク発行",
@@ -942,18 +1356,20 @@ export const DICT: Record<Locale, Dictionary> = {
       shareActiveBadge: "共有中",
       shareDisabledBadge: "無効",
       demoShareBtn: "共有ビューのサンプルを見る（デモ）",
-      demoModalTitle: "バディ共有ビュー サンプル（RLS分離デモ）",
+      // Backed by PostgreSQL 17 RLS + SECURITY DEFINER RPC public.get_buddy_plan(p_token uuid)
+      // with zero anon grant on public.household_plans. Keep user-facing UI free of DB jargon.
+      demoModalTitle: "ご近所共有ビュー サンプル",
       demoBanner:
-        "デモ表示・ログイン不要｜PostgreSQL RLS＋get_buddy_plan() が公開する最小項目のみ表示",
-      demoBlockedTitle: "RLS・端末内分離によりバディへ絶対に渡らない項目",
-      demoBlockedNotes: "非公開メモ（RLSにより未認証・RPCから遮断）",
+        "デモ表示・ログイン不要｜共有相手に表示されるのは以下の最小項目のみです",
+      demoBlockedTitle: "共有先には表示されない非公開項目",
+      demoBlockedNotes: "非公開メモ（本人のみ閲覧可能）",
       demoBlockedAccount:
-        "メール・アカウントID（household_plans に anon 権限なし）",
+        "メールアドレス・アカウント情報（共有リンクからは非公開）",
       demoBlockedLocal:
         "冷蔵庫カードの集合場所・自宅メモ・電話・アレルギー（ブラウザ内のみ・サーバー非送信）",
       demoRedactedTag: "非公開（遮断済）",
       demoCloseBtn: "閉じる",
-      printHeading: "3. 冷蔵庫カード",
+      printHeading: "4. 家族の防災カード（冷蔵庫貼り付け用）",
       zeroServerBadge: "ブラウザ内のみ・サーバー非送信",
       localMeetingPlaceLabel: "家族がバラバラな時の集合場所",
       localMeetingPlacePlaceholder: "例：〇〇小の正門前（第2候補：〇〇公園）",
@@ -961,27 +1377,34 @@ export const DICT: Record<Locale, Dictionary> = {
       localStreetPlaceholder: "送信されません",
       localPhoneLabel: "緊急連絡先",
       localPhonePlaceholder: "090-XXXX-XXXX",
-      localAllergiesLabel: "アレルギー・持病",
-      localAllergiesPlaceholder: "例：1歳 卵アレルギー",
+      localAllergiesLabel: "アレルギー・常備薬",
+      localAllergiesPlaceholder: "例：卵アレルギー・常用薬あり",
+      medsCardHint: "お薬手帳コピーを同梱",
       printBtn: "印刷 / PDF",
       cardTitle: "SURVIVE72 — 家族の防災カード",
-      cardSubtitle: "真冬地震 72時間在宅避難プラン｜戸建て・大人2・4歳・1歳",
-      cardLocalOnlyTag: "ブラウザ内で作成｜番地・連絡先等はサーバー非送信",
-      cardShelter: "集合・指定避難所",
+      cardSubtitlePrefix: "真冬地震 72時間在宅避難プラン",
+      cardLocalOnlyTag: "ブラウザ内作成｜サーバー非送信",
+      cardShelter: "指定避難所",
       cardWater: "応急給水拠点",
-      cardChecklist: "72時間必須チェック",
-      cardBuddyRole: "近隣バディ役割",
+      cardChecklistHeadingFormat: "72時間の備えチェック（{count}項目）",
+      cardBuddyRole: "ご近所との助け合い役割",
+      cardCoSafetyLabel: "安全注意:",
+      cardCoSafetyBody:
+        "室内テント内でカセットコンロは使用しないこと（一酸化炭素中毒防止・必ず換気）。",
+      cardCarSafetyAddon:
+        " 車中泊時は積雪によるマフラー詰まり・エコノミークラス症候群に注意。",
       cardContacts: "家族の集合場所・連絡先メモ（ブラウザ内のみ）",
-      cardFooter: "Survive72 でブラウザ内作成（番地や連絡先等はサーバーに送信されません）",
+      cardFooter:
+        "Survive72 でブラウザ内作成（番地や連絡先等はサーバーに送信されません）",
     },
     share: {
-      badge: "バディ共有",
+      badge: "ご近所共有",
       title: "集合・防災プラン",
       shelterLabel: "集合避難所",
       waterLabel: "給水拠点",
       winterLabel: "冬季最低気温",
       walkLabel: "分",
-      buddyRoleLabel: "バディ役割",
+      buddyRoleLabel: "ご近所との助け合い役割",
       checklistLabel: "チェックリスト",
       updatedLabel: "更新日時",
       privacyNote: "公開項目のみ表示しています。",

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Award,
+  Car,
   Check,
   Copy,
   ExternalLink,
@@ -18,20 +19,28 @@ import { BuddyDemoModal } from "@/components/BuddyDemoModal";
 import { useSurvive72 } from "@/components/Survive72Provider";
 import { getBackendClient } from "@/lib/backendClient";
 import { DISASTER_SCENARIOS } from "@/lib/disasterScenarios";
-import { getCitationLabel } from "@/lib/i18n";
+import { getCitationLabel, interpolate } from "@/lib/i18n";
 import { buildGoogleMapsSearchUrl } from "@/lib/mapsLink";
 import {
-  DECK_CARD_MAP,
   RECOMMENDED_DECK_IDS,
-  computeShoppingGap,
+  SUPPLEMENTAL_ITEMS,
+  computeStockDeficits,
+  getFridgeCardChecklist,
+  getStockTargets,
   normalizeDeckIds,
 } from "@/lib/simulation";
-import type { HouseholdPlanRecord } from "@/lib/types";
+import type { HouseholdPlanRecord, StockDeficitItem } from "@/lib/types";
 
 export default function PlanPage() {
   const {
     lang,
     t,
+    profile,
+    stock,
+    deficitChecked,
+    toggleDeficitChecked,
+    supplementalChecked,
+    toggleSupplemental,
     area,
     scenarioId,
     starterDeckIds,
@@ -41,6 +50,23 @@ export default function PlanPage() {
   } = useSurvive72();
 
   const activeScenario = DISASTER_SCENARIOS[scenarioId];
+  const targets = useMemo(() => getStockTargets(profile), [profile]);
+  const deficits: StockDeficitItem[] = useMemo(
+    () => computeStockDeficits(profile, stock),
+    [profile, stock],
+  );
+  const cardChecklist = useMemo(
+    () =>
+      getFridgeCardChecklist(profile, stock, lang).map((item) => ({
+        ...item,
+        ok: item.ok || Boolean(deficitChecked[item.id]),
+      })),
+    [profile, stock, lang, deficitChecked],
+  );
+  const sharedChecklist = useMemo(
+    () => cardChecklist.map((item) => item.text),
+    [cardChecklist],
+  );
 
   const effectiveWinningDeck = useMemo(
     () => normalizeDeckIds(winningRun?.deckIds ?? RECOMMENDED_DECK_IDS),
@@ -48,17 +74,7 @@ export default function PlanPage() {
   );
   const rank = winningRun?.rank ?? "S";
 
-  const shoppingGap = useMemo(
-    () => computeShoppingGap(starterDeckIds, effectiveWinningDeck),
-    [starterDeckIds, effectiveWinningDeck],
-  );
-
-  const sharedChecklist = useMemo(
-    () => effectiveWinningDeck.map((id) => DECK_CARD_MAP[id].shoppingNote[lang]),
-    [effectiveWinningDeck, lang],
-  );
-
-  // Cloud-persisted household plan fields (RLS protected)
+  // Cloud-persisted household plan fields (PostgreSQL 17 RLS protected; owner-only table, zero anon grant)
   const [savedPlan, setSavedPlan] = useState<HouseholdPlanRecord | null>(null);
   const [buddyRoleCustom, setBuddyRoleCustom] = useState<string | null>(null);
   const buddyRole = buddyRoleCustom ?? t.plan.buddyRoleDefault;
@@ -104,7 +120,9 @@ export default function PlanPage() {
     };
   }, [user]);
 
-  async function savePlan(enableShare?: boolean): Promise<HouseholdPlanRecord | null> {
+  async function savePlan(
+    enableShare?: boolean,
+  ): Promise<HouseholdPlanRecord | null> {
     if (!user) {
       openAuthModal();
       return null;
@@ -202,6 +220,23 @@ export default function PlanPage() {
       ? `/share/${savedPlan.share_token}`
       : null;
 
+  const householdSubtitle =
+    lang === "ja"
+      ? `${t.plan.cardSubtitlePrefix}｜大人${profile.adults}${
+          profile.children > 0 ? `・子ども${profile.children}` : ""
+        }${targets.infantActive ? "（乳幼児あり）" : ""}${
+          profile.hasCar ? "・車あり" : ""
+        }`
+      : `${t.plan.cardSubtitlePrefix} · ${profile.adults} Adult${
+          profile.adults > 1 ? "s" : ""
+        }${
+          profile.children > 0
+            ? `, ${profile.children} Child${profile.children > 1 ? "ren" : ""}`
+            : ""
+        }${targets.infantActive ? " (infant)" : ""}${
+          profile.hasCar ? " · Car" : ""
+        }`;
+
   return (
     <div className="space-y-5">
       {/* Header Strip */}
@@ -246,41 +281,181 @@ export default function PlanPage() {
         </button>
       </section>
 
-      {/* 1. Shopping Gap List */}
-      <section className="no-print rounded-2xl border border-[var(--color-line)] bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#111827]">
+      {/* 1. Exact Deficit Gap List */}
+      <section className="no-print space-y-4 rounded-2xl border border-[var(--color-line)] bg-white p-5">
+        <div>
+          <h2 className="text-base font-bold text-[#111827]">
             {t.plan.shoppingHeading}
           </h2>
-          <span className="rounded-md border border-[var(--color-line)] bg-[#fafaf8] px-2 py-0.5 text-[11px] font-medium text-[#52525b]">
-            {t.plan.scalingNotePrefix}:{" "}
-            {activeScenario.selfSufficiencyBadge[lang]}
-          </span>
+          <p className="mt-0.5 text-xs text-[#52525b]">
+            {t.plan.shoppingSub}
+          </p>
         </div>
-        <p className="mt-1.5 text-xs text-[#52525b]">
+
+        <p className="text-xs text-[#52525b]">
+          <span className="font-semibold text-[#3f3f46]">
+            {t.plan.scalingNotePrefix} ({activeScenario.selfSufficiencyBadge[lang]}):{" "}
+          </span>
           {activeScenario.beyond72hGuidance[lang]}
         </p>
 
-        {shoppingGap.length === 0 ? (
-          <p className="mt-3 text-sm text-[#52525b]">{t.plan.shoppingEmpty}</p>
+        {deficits.length === 0 ? (
+          <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-xs font-medium text-teal-950">
+            {t.plan.shoppingEmpty}
+          </div>
         ) : (
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {shoppingGap.map((card) => (
-              <li
-                key={card.id}
-                className="flex items-center gap-2.5 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 py-2.5 text-sm font-medium text-[#111827]"
-              >
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#111827] font-mono text-xs font-bold text-white">
-                  +
-                </span>
-                <span className="flex-1">{card.shoppingNote[lang]}</span>
-              </li>
-            ))}
-          </ul>
+          <div id="prep-gap-list" className="space-y-2">
+            {deficits.map((d) => {
+              const checked = Boolean(deficitChecked[d.id]);
+              return (
+                <label
+                  key={d.id}
+                  htmlFor={`gap-${d.id}`}
+                  data-deficit-id={d.id}
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-all ${
+                    checked
+                      ? "border-teal-200 bg-teal-50/40"
+                      : "border-[var(--color-line)] hover:bg-[#fafaf8]"
+                  }`}
+                >
+                  <input
+                    id={`gap-${d.id}`}
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleDeficitChecked(d.id)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-zinc-300 text-[#0f766e] focus:ring-[#0f766e]"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div
+                      className={`text-sm font-bold ${
+                        checked
+                          ? "text-[#52525b] line-through"
+                          : "text-[#111827]"
+                      }`}
+                    >
+                      {d.title[lang]}
+                      {lang === "ja" ? "：" : ": "}
+                      {d.plusText[lang]}
+                    </div>
+                    <p className="text-xs text-[#52525b]">
+                      {t.plan.gapCurrentLabel}: {d.current[lang]} →{" "}
+                      {t.plan.gapTargetLabel}: {d.target[lang]}
+                    </p>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
         )}
       </section>
 
-      {/* 2. Neighbor Buddy Share Link (RLS Protected) */}
+      {/* 2. Supplemental Checklist & Car Tips */}
+      <div className="no-print grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section className="space-y-3.5 rounded-2xl border border-[var(--color-line)] bg-white p-5">
+          <div>
+            <h2 className="text-sm font-bold text-[#111827]">
+              {t.plan.supplementalHeading}
+            </h2>
+            <p className="text-xs text-[#52525b]">{t.plan.supplementalSub}</p>
+          </div>
+
+          <div id="supplemental-list" className="space-y-2">
+            {SUPPLEMENTAL_ITEMS.map((item) => {
+              const checked = Boolean(supplementalChecked[item.id]);
+              return (
+                <label
+                  key={item.id}
+                  htmlFor={`supp-${item.id}`}
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 transition-all ${
+                    checked
+                      ? "border-teal-200 bg-teal-50/40"
+                      : "border-[var(--color-line)] hover:bg-[#fafaf8]"
+                  }`}
+                >
+                  <input
+                    id={`supp-${item.id}`}
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleSupplemental(item.id)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-zinc-300 text-[#0f766e] focus:ring-[#0f766e]"
+                  />
+                  <div className="text-xs">
+                    <div
+                      className={`font-bold ${
+                        checked
+                          ? "text-[#52525b] line-through"
+                          : "text-[#111827]"
+                      }`}
+                    >
+                      {item.title[lang]}
+                    </div>
+                    <div className="mt-0.5 text-[#52525b]">
+                      {item.desc[lang]}
+                    </div>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        </section>
+
+        <section
+          id="car-tips-panel"
+          className="space-y-3 rounded-2xl border border-[var(--color-line)] bg-white p-5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 text-sm font-bold text-[#111827]">
+              <Car className="h-4 w-4 text-[#52525b]" aria-hidden="true" />
+              <span>{t.plan.carTipsHeading}</span>
+            </h2>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                profile.hasCar
+                  ? "bg-sky-100 text-sky-900"
+                  : "bg-[#f4f4f1] text-[#52525b]"
+              }`}
+            >
+              {profile.hasCar ? t.plan.carOnBadge : t.plan.carOffBadge}
+            </span>
+          </div>
+
+          {profile.hasCar ? (
+            <ul className="list-disc space-y-2 pl-4 text-xs leading-relaxed text-[#3f3f46]">
+              <li>
+                <span className="font-bold text-[#111827]">
+                  {t.plan.carTip1Title}
+                </span>
+                {lang === "ja" ? "" : ": "}
+                {t.plan.carTip1Body}
+              </li>
+              <li>
+                <span className="font-bold text-[#111827]">
+                  {t.plan.carTip2Title}
+                </span>
+                {lang === "ja" ? "" : ": "}
+                {t.plan.carTip2Body}
+              </li>
+              <li>
+                <span className="font-bold text-[#111827]">
+                  {t.plan.carTip3Title}
+                </span>
+                {lang === "ja" ? "：" : ": "}
+                {t.plan.carTip3Body}
+              </li>
+            </ul>
+          ) : (
+            <p className="text-xs leading-relaxed text-[#52525b]">
+              {t.plan.carOffHint}
+            </p>
+          )}
+        </section>
+      </div>
+
+      {/* 3. Neighbor Share Link — PostgreSQL 17 RLS boundary:
+          - public.household_plans is owner-only (auth.uid() = owner_id, zero anon grant).
+          - Shared links call SECURITY DEFINER RPC public.get_buddy_plan(p_token uuid)
+            with set search_path = '' returning only minimal public shelter/kit columns.
+          - Private notes, owner_id, email, and browser-only fridge card memos are never exposed. */}
       <section className="no-print rounded-2xl border border-[var(--color-line)] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-bold text-[#111827]">
@@ -414,7 +589,10 @@ export default function PlanPage() {
                     className="flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3.5 text-sm font-semibold text-[#111827] hover:bg-[#efeee9]"
                   >
                     {shareCopied ? (
-                      <Check className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                      <Check
+                        className="h-4 w-4 text-teal-700"
+                        aria-hidden="true"
+                      />
                     ) : (
                       <Copy className="h-4 w-4" aria-hidden="true" />
                     )}
@@ -455,7 +633,7 @@ export default function PlanPage() {
         )}
       </section>
 
-      {/* 3. Zero-Server Printable Refrigerator Card */}
+      {/* 4. Zero-Server Printable Refrigerator Card */}
       <section className="space-y-4">
         <div className="no-print rounded-2xl border border-[var(--color-line)] bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -557,7 +735,7 @@ export default function PlanPage() {
         {/* Printable 1-Page Refrigerator Card Preview */}
         <article
           id="printable-fridge-card"
-          className="print-card rounded-2xl border-2 border-[#111827] bg-white p-5 sm:p-6"
+          className="print-card space-y-4 rounded-2xl border-2 border-[#111827] bg-white p-5 sm:p-6"
         >
           <header className="flex flex-wrap items-start justify-between gap-2 border-b-2 border-[#111827] pb-3">
             <div>
@@ -565,7 +743,7 @@ export default function PlanPage() {
                 {t.plan.cardTitle}
               </h3>
               <p className="text-xs font-medium text-[#52525b]">
-                {t.plan.cardSubtitle}
+                {householdSubtitle}
               </p>
               <p className="mt-0.5 font-mono text-[10px] font-semibold text-[#3f3f46]">
                 {t.plan.cardScenarioLabel}: {activeScenario.shortLabel[lang]} ·{" "}
@@ -577,12 +755,12 @@ export default function PlanPage() {
             </span>
           </header>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-lg border border-[#d4d4cd] p-3">
               <div className="font-mono text-[10px] font-bold uppercase text-[#52525b]">
                 {t.plan.cardShelter}
               </div>
-              <div className="mt-0.5 break-words text-sm font-bold text-[#111827]">
+              <div className="text-balance mt-0.5 break-words text-sm font-bold text-[#111827]">
                 {area.meetingShelter[lang]}
               </div>
               <div className="text-xs text-[#52525b]">
@@ -616,7 +794,7 @@ export default function PlanPage() {
               <div className="font-mono text-[10px] font-bold uppercase text-[#52525b]">
                 {t.plan.cardWater}
               </div>
-              <div className="mt-0.5 break-words text-sm font-bold text-[#111827]">
+              <div className="text-balance mt-0.5 break-words text-sm font-bold text-[#111827]">
                 {area.waterStation[lang]}
               </div>
               <div className="mt-1 text-xs font-semibold text-[#3f3f46]">
@@ -643,64 +821,97 @@ export default function PlanPage() {
             </div>
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-[#d4d4cd] p-3">
-              <div className="mb-1.5 font-mono text-[10px] font-bold uppercase text-[#52525b]">
-                {t.plan.cardChecklist}
-              </div>
-              <ul className="space-y-1 text-xs font-medium text-[#111827]">
-                {sharedChecklist.map((item) => (
-                  <li key={item} className="flex items-center gap-2">
-                    <span className="inline-block h-3 w-3 shrink-0 border border-[#111827]" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
+          <div className="rounded-lg border border-[#d4d4cd] p-3">
+            <div className="mb-2 font-mono text-[10px] font-bold uppercase text-[#52525b]">
+              {interpolate(t.plan.cardChecklistHeadingFormat, {
+                count: cardChecklist.length,
+              })}
             </div>
-
-            <div className="rounded-lg border border-[#d4d4cd] p-3">
-              <div className="mb-1.5 font-mono text-[10px] font-bold uppercase text-[#52525b]">
-                {t.plan.cardContacts}
-              </div>
-              <dl className="space-y-2 text-xs">
-                <div>
-                  <dt className="font-semibold text-[#52525b]">
-                    {t.plan.localMeetingPlaceLabel}
-                  </dt>
-                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
-                    {localMeetingPlace || " "}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-[#52525b]">
-                    {t.plan.localStreetLabel}
-                  </dt>
-                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
-                    {localStreetMemo || " "}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-[#52525b]">
-                    {t.plan.localPhoneLabel}
-                  </dt>
-                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-mono font-medium text-[#111827]">
-                    {localPhone || " "}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-[#52525b]">
-                    {t.plan.localAllergiesLabel}
-                  </dt>
-                  <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
-                    {localAllergies || " "}
-                  </dd>
-                </div>
-              </dl>
-            </div>
+            <ul className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
+              {cardChecklist.map((item) => (
+                <li key={item.id} className="flex items-start gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`font-bold ${
+                      item.ok ? "text-teal-700" : "text-zinc-400"
+                    }`}
+                  >
+                    {item.ok ? "☑" : "☐"}
+                  </span>
+                  <span
+                    className={
+                      item.ok
+                        ? "font-medium text-[#111827]"
+                        : "text-[#3f3f46]"
+                    }
+                  >
+                    {item.text}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <footer className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#e4e4df] pt-2 text-[10px] text-[#52525b]">
-            <span>{t.plan.cardFooter}</span>
+          <div
+            id="card-co-safety-note"
+            className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"
+          >
+            <span className="font-bold">{t.plan.cardCoSafetyLabel} </span>
+            <span>
+              {t.plan.cardCoSafetyBody}
+              {profile.hasCar ? t.plan.cardCarSafetyAddon : ""}
+            </span>
+          </div>
+
+          <div className="rounded-lg border border-[#d4d4cd] p-3">
+            <div className="mb-1.5 font-mono text-[10px] font-bold uppercase text-[#52525b]">
+              {t.plan.cardContacts}
+            </div>
+            <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+              <div>
+                <dt className="font-semibold text-[#52525b]">
+                  {t.plan.localMeetingPlaceLabel}
+                </dt>
+                <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
+                  {localMeetingPlace || " "}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-[#52525b]">
+                  {t.plan.localStreetLabel}
+                </dt>
+                <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
+                  {localStreetMemo || " "}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-[#52525b]">
+                  {t.plan.localPhoneLabel}
+                </dt>
+                <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-mono font-medium text-[#111827]">
+                  {localPhone || " "}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-[#52525b]">
+                  {t.plan.localAllergiesLabel}
+                </dt>
+                <dd className="min-h-[18px] break-words border-b border-dashed border-zinc-400 font-medium text-[#111827]">
+                  {localAllergies ||
+                    (profile.hasMeds ? (
+                      <span className="text-[#52525b]">
+                        {t.plan.medsCardHint}
+                      </span>
+                    ) : (
+                      " "
+                    ))}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e4e4df] pt-2 text-[10px] text-[#52525b]">
+            <span className="text-balance">{t.plan.cardFooter}</span>
             {area.citations[0] && (
               <span className="font-medium text-[#3f3f46]">
                 {getCitationLabel(area.citations[0], lang)}

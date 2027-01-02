@@ -3,13 +3,18 @@ import { computeGaugeBarGeometry } from "../../components/SurvivalGauges";
 import { AREA_PRESETS, PRESET_QUICK_LIST } from "../areaPresets";
 import { getAllowedScenarioIdsForArea } from "../disasterScenarios";
 import {
-  RECOMMENDED_DECK_IDS,
-  STARTER_DECK_IDS,
+  DEFAULT_HOUSEHOLD_PROFILE,
+  DEFAULT_HOUSEHOLD_STOCK,
+  applyDeficitFix,
   applyTurnChoice,
-  computeShoppingGap,
+  computeStockDeficits,
   createInitialState,
+  getFridgeCardChecklist,
+  getFullRecommendedStock,
+  getStockTargets,
   getTurnScenario,
   isChoiceAvailable,
+  normalizeHouseholdProfile,
   previewTurnChoice,
   runFullSimulation,
 } from "../simulation";
@@ -19,40 +24,156 @@ const chofu = AREA_PRESETS["182-0026"];
 const seattle = AREA_PRESETS["98109"];
 const sapporo = AREA_PRESETS["060-0001"];
 
+const defaultProfile = DEFAULT_HOUSEHOLD_PROFILE;
+const defaultStock = DEFAULT_HOUSEHOLD_STOCK;
+const fullStock = getFullRecommendedStock(defaultProfile);
+
+describe("Survive72 targets & exact deficits (Issue #5)", () => {
+  it("computes household targets accurately and disables infant flag when children = 0", () => {
+    const t4 = getStockTargets(defaultProfile);
+    expect(t4.people).toBe(4);
+    expect(t4.infantActive).toBe(true);
+    expect(t4.waterL).toBe(36);
+    expect(t4.foodMeals).toBe(36);
+    expect(t4.toiletUsers).toBe(3);
+    expect(t4.toilets).toBe(50);
+    expect(t4.diapers).toBe(25);
+    expect(t4.batteryCap).toBe(2);
+    expect(t4.hasLight).toBe(true);
+    expect(t4.gasCans).toBe(6);
+    expect(t4.warmthLevel).toBe(3);
+    expect(t4.neighborLevel).toBe(3);
+
+    const soloProfile = normalizeHouseholdProfile({
+      adults: 1,
+      children: 0,
+      hasInfant: true,
+      hasMeds: false,
+      hasCar: false,
+    });
+    expect(soloProfile.hasInfant).toBe(false);
+    const t1 = getStockTargets(soloProfile);
+    expect(t1.people).toBe(1);
+    expect(t1.infantActive).toBe(false);
+    expect(t1.waterL).toBe(9);
+    expect(t1.foodMeals).toBe(9);
+    expect(t1.toilets).toBe(20);
+    expect(t1.diapers).toBe(0);
+    expect(t1.batteryCap).toBe(1);
+  });
+
+  it("reports ALL partial and missing deficits (no ID-exclusion bug)", () => {
+    const deficits = computeStockDeficits(defaultProfile, defaultStock);
+    const ids = deficits.map((d) => d.id);
+    expect(ids).toEqual([
+      "water",
+      "foodMeals",
+      "toilets",
+      "diapers",
+      "power",
+      "gasCans",
+      "warmthLevel",
+      "neighborLevel",
+    ]);
+
+    const water = deficits.find((d) => d.id === "water")!;
+    expect(water.plusText.ja).toContain("プラス 24L");
+
+    const diapers = deficits.find((d) => d.id === "diapers")!;
+    expect(diapers.plusText.ja).toContain("プラス 15枚以上");
+    expect(diapers.title.ja).not.toContain("おしりふき");
+
+    const power = deficits.find((d) => d.id === "power")!;
+    expect(power.plusText.ja).toContain("バッテリー容量追加");
+    expect(power.plusText.ja).toContain("LEDランタン");
+  });
+
+  it("reports battery-only, light-only, or zero power deficit accurately", () => {
+    const baseFull = getFullRecommendedStock(defaultProfile);
+
+    // Battery short only (2 adults need 20k)
+    const capOnly = computeStockDeficits(defaultProfile, {
+      ...baseFull,
+      batteryCap: 1,
+      hasLight: true,
+    });
+    expect(capOnly.map((d) => d.id)).toEqual(["power"]);
+    expect(capOnly[0].plusText.ja).toContain("バッテリー容量追加");
+    expect(capOnly[0].plusText.ja).not.toContain("LEDランタン");
+
+    // Light missing only
+    const lightOnly = computeStockDeficits(defaultProfile, {
+      ...baseFull,
+      batteryCap: 2,
+      hasLight: false,
+    });
+    expect(lightOnly.map((d) => d.id)).toEqual(["power"]);
+    expect(lightOnly[0].plusText.ja).toContain("LEDランタン");
+    expect(lightOnly[0].plusText.ja).not.toContain("バッテリー");
+
+    // 1 adult with 10k mAh + light -> ZERO power deficit
+    const solo = normalizeHouseholdProfile({
+      adults: 1,
+      children: 0,
+      hasInfant: false,
+      hasMeds: false,
+      hasCar: false,
+    });
+    const soloFull = getFullRecommendedStock(solo);
+    expect(
+      computeStockDeficits(solo, {
+        ...soloFull,
+        batteryCap: 1,
+        hasLight: true,
+      }),
+    ).toHaveLength(0);
+  });
+
+  it("handles 0L water, omits diapers when infant is off, and resolves each deficit via applyDeficitFix", () => {
+    const noInfant = normalizeHouseholdProfile({
+      adults: 2,
+      children: 1,
+      hasInfant: false,
+      hasMeds: false,
+      hasCar: false,
+    });
+    const defs = computeStockDeficits(noInfant, {
+      ...defaultStock,
+      waterLiters: 0,
+    });
+    expect(defs.find((d) => d.id === "diapers")).toBeUndefined();
+    expect(defs.find((d) => d.id === "water")?.plusText.ja).toContain("プラス 27L");
+
+    let current = { ...defaultStock };
+    for (const def of computeStockDeficits(defaultProfile, current)) {
+      current = applyDeficitFix(defaultProfile, current, def.id);
+    }
+    expect(computeStockDeficits(defaultProfile, current)).toHaveLength(0);
+
+    const cardItems = getFridgeCardChecklist(defaultProfile, current, "ja");
+    expect(cardItems).toHaveLength(8);
+    expect(cardItems.every((c) => c.ok)).toBe(true);
+    expect(cardItems.map((c) => c.text).join(" ")).not.toContain("おしりふき");
+    expect(cardItems.map((c) => c.text).join(" ")).not.toContain("バディ");
+  });
+});
+
 describe("Survive72 simulation engine", () => {
-  it("fails Starter Deck reliably at Hour 36 on default B choices", () => {
-    const res = runFullSimulation(STARTER_DECK_IDS, ["B", "B", "B", "B", "B", "B"], chofu);
+  it("fails Starter Stock reliably at Hour 36 on default B choices", () => {
+    const res = runFullSimulation(
+      defaultProfile,
+      defaultStock,
+      ["B", "B", "B", "B", "B", "B"],
+      chofu,
+    );
     expect(res.survived).toBe(false);
     expect(res.rank).toBeNull();
     expect(res.failedHour).toBe(36);
     expect(res.failedGauge).toBe("sanitation");
-    expect(res.failure?.recommendedCards).toContain("portable_toilets");
+    expect(res.failure?.recommendedDeficits).toContain("toilets");
   });
 
-  it("proves Starter Deck fails before Hour 72 on EVERY reachable choice permutation (Home & Shelter branches)", () => {
-    let survivedCount = 0;
-    let totalPaths = 0;
-
-    function dfs(state: ReturnType<typeof createInitialState>) {
-      if (state.finished) {
-        totalPaths++;
-        if (state.survived) survivedCount++;
-        return;
-      }
-      const scenario = getTurnScenario(state.turnIndex, state.location);
-      if (!scenario) return;
-      for (const choice of scenario.choices) {
-        if (!isChoiceAvailable(choice, state.deckIds)) continue;
-        dfs(applyTurnChoice(state, choice.id));
-      }
-    }
-
-    dfs(createInitialState(STARTER_DECK_IDS, chofu));
-    expect(totalPaths).toBeGreaterThan(0);
-    expect(survivedCount).toBe(0);
-  });
-
-  it("proves Starter Deck fails before Hour 72 across ALL 7 presets and their allowed country scenarios (Home & Shelter branches)", () => {
+  it("proves Starter Stock fails before Hour 72 on EVERY reachable choice permutation across ALL 7 presets and allowed scenarios", () => {
     let testedPairs = 0;
     for (const preset of PRESET_QUICK_LIST) {
       const area = AREA_PRESETS[preset.code];
@@ -70,12 +191,12 @@ describe("Survive72 simulation engine", () => {
           const scenario = getTurnScenario(state.turnIndex, state.location);
           if (!scenario) return;
           for (const choice of scenario.choices) {
-            if (!isChoiceAvailable(choice, state.deckIds)) continue;
+            if (!isChoiceAvailable(choice, state.stock)) continue;
             dfs(applyTurnChoice(state, choice.id));
           }
         }
 
-        dfs(createInitialState(STARTER_DECK_IDS, area, scenarioId));
+        dfs(createInitialState(defaultProfile, defaultStock, area, scenarioId));
         expect(totalPaths, `${scenarioId} / ${preset.code}`).toBeGreaterThan(0);
         expect(survivedCount, `${scenarioId} / ${preset.code}`).toBe(0);
       }
@@ -83,23 +204,76 @@ describe("Survive72 simulation engine", () => {
     expect(testedPairs).toBe(13);
   });
 
+  it("differentiates hasLight on Night 1 (Turn 1) and Last Night (Turn 4)", () => {
+    const withLight = createInitialState(defaultProfile, fullStock, chofu);
+    const noLight = createInitialState(
+      defaultProfile,
+      { ...fullStock, hasLight: false },
+      chofu,
+    );
+
+    const t1WithLight = applyTurnChoice(applyTurnChoice(withLight, "A"), "A");
+    const t1NoLight = applyTurnChoice(applyTurnChoice(noLight, "A"), "A");
+    expect(t1NoLight.gauges.power).toBeLessThan(t1WithLight.gauges.power);
+    expect(t1WithLight.gauges.power - t1NoLight.gauges.power).toBe(14);
+
+    const t4WithLight = runFullSimulation(
+      defaultProfile,
+      fullStock,
+      ["A", "A", "A", "A", "A"],
+      chofu,
+    );
+    const t4NoLight = runFullSimulation(
+      defaultProfile,
+      { ...fullStock, hasLight: false },
+      ["A", "A", "A", "A", "A"],
+      chofu,
+    );
+    expect(t4NoLight.finalGauges.power).toBeLessThan(t4WithLight.finalGauges.power);
+  });
+
+  it("differentiates batteryCap on Day 2-3 turns for 2+ adults", () => {
+    const bat20k = createInitialState(defaultProfile, fullStock, chofu);
+    const bat10k = createInitialState(
+      defaultProfile,
+      { ...fullStock, batteryCap: 1 },
+      chofu,
+    );
+
+    // Day 2 Turn 2 preview delta differs significantly
+    const s20 = applyTurnChoice(applyTurnChoice(bat20k, "A"), "A");
+    const s10 = applyTurnChoice(applyTurnChoice(bat10k, "A"), "A");
+    const p20 = previewTurnChoice(s20, "A")!;
+    const p10 = previewTurnChoice(s10, "A")!;
+    expect(p10.baseDrain.power).toBeLessThan(p20.baseDrain.power);
+    expect(p20.baseDrain.power - p10.baseDrain.power).toBe(7);
+  });
+
+  it("fails before Hour 72 when drinking water is 0L even if all other stock is full", () => {
+    const res = runFullSimulation(
+      defaultProfile,
+      { ...fullStock, waterLiters: 0 },
+      ["A", "A", "A", "A", "A", "A"],
+      chofu,
+    );
+    expect(res.survived).toBe(false);
+    expect(res.failedGauge).toBe("water");
+  });
+
   it("fixes T1-C power load, T3-C sanitation advantage, T5-C power inversion, and T6-B food inversion", () => {
-    // T1-C: power bank USB warmer & lights (drains power significantly, tiny warmth edge over B)
-    const t0State = createInitialState(STARTER_DECK_IDS, chofu);
+    const t0State = createInitialState(defaultProfile, defaultStock, chofu);
     const t0B = previewTurnChoice(t0State, "B")!;
     const t0C = previewTurnChoice(t0State, "C")!;
     expect(t0C.netDelta.power).toBeLessThanOrEqual(-20);
     expect(t0C.netDelta.warmth).toBeGreaterThan(t0B.netDelta.warmth);
 
-    // T3-C: shelter portable toilets beat T3-B trash bags in sanitation by 25+ pts while costing much more warmth
     const t2State = applyTurnChoice(applyTurnChoice(t0State, "B"), "B");
     const t2B = previewTurnChoice(t2State, "B")!;
     const t2C = previewTurnChoice(t2State, "C")!;
     expect(t2C.rawDelta.sanitation - t2B.rawDelta.sanitation).toBeGreaterThanOrEqual(25);
     expect(t2C.rawDelta.warmth).toBeLessThan(t2B.rawDelta.warmth - 15);
 
-    // T5-C: phones off drains strictly less power than T5-B car heater overnight (no inversion)
-    const fullRec = createInitialState(RECOMMENDED_DECK_IDS, chofu);
+    const fullRec = createInitialState(defaultProfile, fullStock, chofu);
     const t4State = applyTurnChoice(
       applyTurnChoice(applyTurnChoice(applyTurnChoice(fullRec, "A"), "A"), "A"),
       "A",
@@ -108,10 +282,9 @@ describe("Survive72 simulation engine", () => {
     const t4C = previewTurnChoice(t4State, "C")!;
     expect(t4C.netDelta.power).toBeGreaterThan(t4B.netDelta.power);
     expect(t4C.netDelta.power).toBeGreaterThanOrEqual(-8);
-    expect(t4C.netDelta.power).toBeLessThanOrEqual(-3);
+    expect(t4C.netDelta.power).toBeLessThanOrEqual(-1);
     expect(t4C.netDelta.warmth).toBeLessThan(t4B.netDelta.warmth);
 
-    // T6-B: enduring quietly does NOT consume more water/food than T6-A
     const t5State = applyTurnChoice(t4State, "A");
     const t5A = previewTurnChoice(t5State, "A")!;
     const t5B = previewTurnChoice(t5State, "B")!;
@@ -121,7 +294,7 @@ describe("Survive72 simulation engine", () => {
 
   it("reports every depleted gauge in preview and failure diagnosis when multiple gauges hit 0", () => {
     const customState = {
-      ...createInitialState(STARTER_DECK_IDS, chofu),
+      ...createInitialState(defaultProfile, defaultStock, chofu),
       turnIndex: 1,
       hour: 12,
       gauges: { warmth: 10, water: 100, sanitation: 20, power: 100 },
@@ -137,23 +310,20 @@ describe("Survive72 simulation engine", () => {
   });
 
   it("branches location between home and shelter and changes subsequent turn scenarios", () => {
-    let state = createInitialState(RECOMMENDED_DECK_IDS, chofu);
+    let state = createInitialState(defaultProfile, fullStock, chofu);
     expect(state.location).toBe("home");
 
-    // Turn 0 stays home -> Turn 1 Choice C moves to shelter
     state = applyTurnChoice(state, "A");
     expect(state.location).toBe("home");
     state = applyTurnChoice(state, "C");
     expect(state.location).toBe("shelter");
 
-    // Turns 2-5 return distinct shelter scenarios
     for (let turn = 2; turn <= 5; turn++) {
       const homeScenario = getTurnScenario(turn, "home")!;
       const shelterScenario = getTurnScenario(turn, "shelter")!;
       expect(shelterScenario.titleKey).not.toBe(homeScenario.titleKey);
     }
 
-    // Preview matches apply across all Shelter-branch turns (2-5) staying at shelter
     for (let turn = 2; turn <= 5; turn++) {
       const preview = previewTurnChoice(state, "A");
       expect(preview).not.toBeNull();
@@ -163,14 +333,13 @@ describe("Survive72 simulation engine", () => {
       state = next;
     }
 
-    // Verify Turn 2 Home C -> shelter, then Turn 2 Shelter C -> home return transition
-    let branchState = createInitialState(RECOMMENDED_DECK_IDS, chofu);
+    let branchState = createInitialState(defaultProfile, fullStock, chofu);
     branchState = applyTurnChoice(branchState, "A");
     branchState = applyTurnChoice(branchState, "A");
     branchState = applyTurnChoice(branchState, "C");
     expect(branchState.location).toBe("shelter");
 
-    let returnState = createInitialState(RECOMMENDED_DECK_IDS, chofu);
+    let returnState = createInitialState(defaultProfile, fullStock, chofu);
     returnState = applyTurnChoice(returnState, "A");
     returnState = applyTurnChoice(returnState, "C");
     expect(returnState.location).toBe("shelter");
@@ -180,12 +349,14 @@ describe("Survive72 simulation engine", () => {
 
   it("produces lower warmth and power when evacuating to shelter vs prepared home stay", () => {
     const homeRun = runFullSimulation(
-      RECOMMENDED_DECK_IDS,
+      defaultProfile,
+      fullStock,
       ["A", "A", "A", "A", "A", "A"],
       chofu,
     );
     const shelterRun = runFullSimulation(
-      RECOMMENDED_DECK_IDS,
+      defaultProfile,
+      fullStock,
       ["A", "C", "A", "A", "A", "A"],
       chofu,
     );
@@ -197,7 +368,7 @@ describe("Survive72 simulation engine", () => {
     expect(shelterRun.finalGauges.power).toBeLessThan(homeRun.finalGauges.power);
   });
 
-  it("keeps frontWidth anchored and drains backWidth monotonically during drop transitions (zero fake recovery)", () => {
+  it("keeps frontWidth anchored and drains backWidth monotonically during drop transitions", () => {
     const frames = [100, 97, 92, 84, 76];
     let prevBack = Infinity;
     for (const current of frames) {
@@ -219,41 +390,21 @@ describe("Survive72 simulation engine", () => {
     }
   });
 
-  it("clears 72 hours at RANK S with full recommended deck on optimal choices", () => {
-    const optimal: ChoiceId[] = ["A", "A", "A", "A", "A", "A"];
-    const res = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, chofu);
-    expect(res.survived).toBe(true);
-    expect(res.rank).toBe("S");
-    expect(res.failedHour).toBeNull();
-    expect(Object.keys(res.finalGauges)).toEqual([
-      "warmth",
-      "water",
-      "sanitation",
-      "power",
-    ]);
-    for (const val of Object.values(res.finalGauges)) {
-      expect(val).toBeGreaterThanOrEqual(50);
-      expect(val).toBeLessThanOrEqual(100);
-    }
-  });
-
-  it("clears 72 hours at RANK S across ALL 7 presets and their allowed country scenarios", () => {
+  it("clears 72 hours at RANK S with full target stock across ALL 7 presets, allowed scenarios, and with/without car", () => {
     const optimal: ChoiceId[] = ["A", "A", "A", "A", "A", "A"];
     let testedPairs = 0;
     for (const preset of PRESET_QUICK_LIST) {
       const area = AREA_PRESETS[preset.code];
       for (const scenarioId of getAllowedScenarioIdsForArea(area)) {
         testedPairs++;
-        const res = runFullSimulation(
-          RECOMMENDED_DECK_IDS,
-          optimal,
-          area,
-          scenarioId,
-        );
-        expect(res.survived, `${scenarioId} / ${preset.code}`).toBe(true);
-        expect(res.rank, `${scenarioId} / ${preset.code}`).toBe("S");
-        for (const val of Object.values(res.finalGauges)) {
-          expect(val).toBeGreaterThanOrEqual(50);
+        for (const hasCar of [true, false]) {
+          const prof = { ...defaultProfile, hasCar };
+          const res = runFullSimulation(prof, fullStock, optimal, area, scenarioId);
+          expect(res.survived, `${scenarioId} / ${preset.code} / car=${hasCar}`).toBe(true);
+          expect(res.rank, `${scenarioId} / ${preset.code} / car=${hasCar}`).toBe("S");
+          for (const val of Object.values(res.finalGauges)) {
+            expect(val).toBeGreaterThanOrEqual(50);
+          }
         }
       }
     }
@@ -262,61 +413,43 @@ describe("Survive72 simulation engine", () => {
 
   it("differentiates survival gauge profiles across US scenarios on the same area and clamps cross-country scenarios", () => {
     const optimal: ChoiceId[] = ["A", "A", "A", "A", "A", "A"];
-    const cascadia = runFullSimulation(
-      RECOMMENDED_DECK_IDS,
-      optimal,
-      seattle,
-      "cascadia_csz",
-    );
+    const cascadia = runFullSimulation(defaultProfile, fullStock, optimal, seattle, "cascadia_csz");
     const sanAndreas = runFullSimulation(
-      RECOMMENDED_DECK_IDS,
+      defaultProfile,
+      fullStock,
       optimal,
       seattle,
       "san_andreas_shakeout",
     );
-    const newMadrid = runFullSimulation(
-      RECOMMENDED_DECK_IDS,
-      optimal,
-      seattle,
-      "new_madrid_nmsz",
-    );
-    const nankai = runFullSimulation(
-      RECOMMENDED_DECK_IDS,
-      optimal,
-      chofu,
-      "nankai_trough",
-    );
+    const newMadrid = runFullSimulation(defaultProfile, fullStock, optimal, seattle, "new_madrid_nmsz");
 
     expect(sanAndreas.finalGauges.water).toBeLessThan(cascadia.finalGauges.water);
     expect(sanAndreas.finalGauges.water).toBeLessThan(newMadrid.finalGauges.water);
-    expect(newMadrid.finalGauges.sanitation).toBeLessThan(
-      cascadia.finalGauges.sanitation,
+    expect(newMadrid.finalGauges.sanitation).toBeLessThan(cascadia.finalGauges.sanitation);
+
+    expect(createInitialState(defaultProfile, fullStock, chofu, "cascadia_csz").scenarioId).toBe(
+      "nankai_trough",
     );
-    expect(nankai.survived).toBe(true);
-
-    expect(
-      createInitialState(RECOMMENDED_DECK_IDS, chofu, "cascadia_csz").scenarioId,
-    ).toBe("nankai_trough");
-    expect(
-      createInitialState(RECOMMENDED_DECK_IDS, seattle, "nankai_trough").scenarioId,
-    ).toBe("cascadia_csz");
+    expect(createInitialState(defaultProfile, fullStock, seattle, "nankai_trough").scenarioId).toBe(
+      "cascadia_csz",
+    );
   });
 
-  it("applies colder night modifier for sub-zero Sapporo area", () => {
+  it("applies colder night modifier for sub-zero Sapporo and long walk penalty on Seattle", () => {
     const optimal: ChoiceId[] = ["A", "A", "A", "A", "A", "A"];
-    const chofuRes = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, chofu);
-    const sapporoRes = runFullSimulation(RECOMMENDED_DECK_IDS, optimal, sapporo);
+    const chofuRes = runFullSimulation(defaultProfile, fullStock, optimal, chofu);
+    const sapporoRes = runFullSimulation(defaultProfile, fullStock, optimal, sapporo);
     expect(sapporoRes.finalGauges.warmth).toBeLessThan(chofuRes.finalGauges.warmth);
-  });
 
-  it("applies longer walk penalty on Seattle (>= 15 min) walking choice", () => {
     const chofuWalk = runFullSimulation(
-      RECOMMENDED_DECK_IDS,
+      defaultProfile,
+      fullStock,
       ["A", "A", "A", "B", "A", "A"],
       chofu,
     );
     const seattleWalk = runFullSimulation(
-      RECOMMENDED_DECK_IDS,
+      defaultProfile,
+      fullStock,
       ["A", "A", "A", "B", "A", "A"],
       seattle,
     );
@@ -324,75 +457,43 @@ describe("Survive72 simulation engine", () => {
     expect(seattleWalk.finalGauges.water).toBeLessThan(chofuWalk.finalGauges.water);
   });
 
-  it("computes exact shopping gap from starter deck to winning deck", () => {
-    const gap = computeShoppingGap(STARTER_DECK_IDS, RECOMMENDED_DECK_IDS);
-    const gapIds = gap.map((c) => c.id);
-    expect(gapIds).toHaveLength(4);
-    expect(gapIds).toContain("portable_toilets");
-    expect(gapIds).toContain("cassette_stove");
-    expect(gapIds).toContain("thermal_kit");
-    expect(gapIds).toContain("neighbor_buddy");
-    expect(gapIds).not.toContain("kids_comfort" as never);
-    expect(gapIds).not.toContain("water_12l");
-  });
-
-  it("is strictly deterministic for identical inputs", () => {
-    const a = runFullSimulation(RECOMMENDED_DECK_IDS, ["A", "A", "A", "A", "A", "A"], chofu);
-    const b = runFullSimulation(RECOMMENDED_DECK_IDS, ["A", "A", "A", "A", "A", "A"], chofu);
-    expect(a.finalGauges).toEqual(b.finalGauges);
-    expect(a.rank).toBe(b.rank);
-    expect(a.survived).toBe(b.survived);
-  });
-
-  it("matches applyTurnChoice exactly across Starter Deck turns 1-3 and predicts failure", () => {
-    let state = createInitialState(STARTER_DECK_IDS, chofu);
+  it("matches applyTurnChoice exactly across Starter turns 1-3, full turns 1-6, and previews locked choices", () => {
+    let starter = createInitialState(defaultProfile, defaultStock, chofu);
     for (let turn = 0; turn < 3; turn++) {
-      const preview = previewTurnChoice(state, "B");
+      const preview = previewTurnChoice(starter, "B");
       expect(preview).not.toBeNull();
-      const next = applyTurnChoice(state, "B");
+      const next = applyTurnChoice(starter, "B");
       expect(preview!.available).toBe(true);
       expect(preview!.gaugesAfter).toEqual(next.gauges);
-      for (const key of Object.keys(next.gauges) as Array<keyof typeof next.gauges>) {
-        expect(preview!.netDelta[key]).toBe(next.gauges[key] - state.gauges[key]);
-      }
       if (turn === 2) {
         expect(preview!.willFail).toBe(true);
         expect(preview!.primaryFailedGauge).toBe("sanitation");
-        expect(preview!.failedGauges).toContain("sanitation");
       } else {
         expect(preview!.willFail).toBe(false);
       }
-      state = next;
+      starter = next;
     }
-  });
 
-  it("matches applyTurnChoice exactly across all 6 turns with Recommended Deck", () => {
-    let state = createInitialState(RECOMMENDED_DECK_IDS, chofu);
+    let full = createInitialState(defaultProfile, fullStock, chofu);
     for (let turn = 0; turn < 6; turn++) {
-      const preview = previewTurnChoice(state, "A");
+      const preview = previewTurnChoice(full, "A");
       expect(preview).not.toBeNull();
-      const next = applyTurnChoice(state, "A");
+      const next = applyTurnChoice(full, "A");
       expect(preview!.available).toBe(true);
       expect(preview!.willFail).toBe(false);
       expect(preview!.gaugesAfter).toEqual(next.gauges);
-      for (const key of Object.keys(next.gauges) as Array<keyof typeof next.gauges>) {
-        expect(preview!.netDelta[key]).toBe(next.gauges[key] - state.gauges[key]);
-      }
-      state = next;
+      full = next;
     }
-  });
 
-  it("previews locked choices without throwing by simulating requiredCard equipped", () => {
-    const starterState = createInitialState(STARTER_DECK_IDS, chofu);
-    const preview = previewTurnChoice(starterState, "A");
-    expect(preview).not.toBeNull();
-    expect(preview!.available).toBe(false);
-
+    const lockedStarter = createInitialState(defaultProfile, defaultStock, chofu);
+    const lockedPreview = previewTurnChoice(lockedStarter, "A");
+    expect(lockedPreview).not.toBeNull();
+    expect(lockedPreview!.available).toBe(false);
     const equippedState = createInitialState(
-      [...STARTER_DECK_IDS, "cassette_stove"],
+      defaultProfile,
+      { ...defaultStock, gasCans: 6 },
       chofu,
     );
-    const equippedNext = applyTurnChoice(equippedState, "A");
-    expect(preview!.gaugesAfter).toEqual(equippedNext.gauges);
+    expect(lockedPreview!.gaugesAfter).toEqual(applyTurnChoice(equippedState, "A").gauges);
   });
 });

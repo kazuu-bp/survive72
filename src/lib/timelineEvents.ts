@@ -671,7 +671,7 @@ export const TIMELINE_BEATS_BY_SCENARIO: Record<
         category: "relief",
         headline: {
           en: "Neighborhood hubs coordinate water, warmth & buddy checks",
-          ja: "地域防災拠点が給水・防寒・バディ安否確認を調整",
+          ja: "地域防災拠点が給水・防寒・ご近所との安否確認を調整",
         },
       },
       {
@@ -1813,7 +1813,11 @@ export function interpolateGauges(
   const result = {} as Gauges;
   for (const key of GAUGE_KEYS) {
     const raw = start[key] + (end[key] - start[key]) * clamped;
-    result[key] = Math.max(0, Math.min(100, Math.round(raw)));
+    const rounded = Math.max(0, Math.min(100, Math.round(raw)));
+    result[key] =
+      clamped < 1 && start[key] > 0 && end[key] === 0
+        ? Math.max(1, rounded)
+        : rounded;
   }
   return result;
 }
