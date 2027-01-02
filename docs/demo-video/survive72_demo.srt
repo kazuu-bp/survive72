@@ -1,0 +1,151 @@
+1
+00:00:00,550 --> 00:00:05,250
+Japan faces an 80% chance of a Nankai Trough megaquake within 30 years —
+
+2
+00:00:05,324 --> 00:00:10,795
+projected to trigger 34-meter tsunamis and up to 298,000 deaths. Although
+
+3
+00:00:10,845 --> 00:00:15,569
+officials urge days of home stockpiling, only 27% stock portable toilets
+
+4
+00:00:15,619 --> 00:00:20,093
+and under 19% keep winter gear. The US faces similar catastrophic quake
+
+5
+00:00:20,143 --> 00:00:24,533
+risks, from Cascadia to San Andreas, making stockpiles just as critical.
+
+6
+00:00:24,738 --> 00:00:28,319
+Survive72 lets families self-check their winter-quake readiness.
+
+7
+00:00:29,330 --> 00:00:33,646
+Start instantly in Guest Mode — no sign-in needed. Type a street address,
+
+8
+00:00:33,697 --> 00:00:37,301
+and our Zero-PII guard strips street numbers before leaving the browser.
+
+9
+00:00:37,506 --> 00:00:41,813
+Amazon Bedrock Nova Lite and AgentCore Web Search resolve local shelters,
+
+10
+00:00:41,887 --> 00:00:46,028
+water stations, and Nankai Trough — or switch to US presets like Seattle's
+
+11
+00:00:46,078 --> 00:00:49,468
+Cascadia M9. Then guess water needs and pick your kit.
+
+12
+00:00:50,328 --> 00:00:55,349
+Across six twelve-hour turns, Survive72 goes beyond choices — hour-by-hour
+
+13
+00:00:55,399 --> 00:00:59,777
+disaster dispatches unfold from official estimates: Shindo 7 blackouts,
+
+14
+00:00:59,899 --> 00:01:04,230
+tsunami warnings, congested mobile lines, freezing floors waking a toddler,
+
+15
+00:01:04,468 --> 00:01:07,859
+and widespread sewer shutoffs — helping families picture what really
+
+16
+00:01:07,909 --> 00:01:13,014
+happens. Our starter kit — 12 liters of water, zero portable toilets — drains
+
+17
+00:01:13,064 --> 00:01:19,466
+Sanitation to zero by Hour 36, revealing a 24-liter water gap and carbon monoxide risks.
+
+18
+00:01:20,676 --> 00:01:24,886
+Back on setup, every shortfall is highlighted. Upgrade all eight cards —
+
+19
+00:01:24,936 --> 00:01:27,599
+portable toilets, 36 liters of water,
+
+20
+00:01:27,816 --> 00:01:31,957
+gas canisters, a thermal tent kit, lighting, and a neighbor agreement — and
+
+21
+00:01:32,007 --> 00:01:36,505
+retry. Coordinated turns, ventilated cooking, and daytime car charging
+
+22
+00:01:36,555 --> 00:01:39,623
+carry our family through 72 hours: Rank S.
+
+23
+00:01:40,898 --> 00:01:44,741
+The Action Plan turns that run into checklists, extras, and winter car
+
+24
+00:01:44,791 --> 00:01:48,846
+safety tips. Here is a live Neighbor Share link backed by PostgreSQL Row
+
+25
+00:01:48,896 --> 00:01:53,845
+Level Security: neighbors see only the shelter, water station, role, and kit —
+
+26
+00:01:54,050 --> 00:01:58,786
+never your stock, email, or notes. Finally, print the one-page fridge card,
+
+27
+00:01:58,991 --> 00:02:02,655
+generated strictly in your browser with zero bytes sent to AWS.
+
+28
+00:02:03,728 --> 00:02:08,202
+Under the hood, Survive72 runs on the new AWS Amplify with Next.
+
+29
+00:02:08,252 --> 00:02:14,199
+js 16, managed PostgreSQL 17, Better Auth, and email verification. Every
+
+30
+00:02:14,249 --> 00:02:18,176
+table enforces Row Level Security with zero anonymous access to private
+
+31
+00:02:18,226 --> 00:02:23,258
+plans, plus a SECURITY DEFINER RPC for sharing. Bedrock calls are capped,
+
+32
+00:02:23,380 --> 00:02:27,413
+rate-limited, and verified by automated RLS and E2E tests.
+
+33
+00:02:28,328 --> 00:02:32,718
+Built with the AWS Agent Toolkit's Amplify v3 skill, local Docker
+
+34
+00:02:32,768 --> 00:02:37,156
+emulators, and a full build journal. Between Amplify's free Basic plan,
+
+35
+00:02:37,385 --> 00:02:41,061
+AgentCore's free search tier, and capped Nova Lite calls, total running
+
+36
+00:02:41,111 --> 00:02:42,870
+cost stays under fifty cents.
+
+37
+00:02:43,784 --> 00:02:48,436
+Try Survive72 live right now — no sign-up needed — and help every family
+
+38
+00:02:48,486 --> 00:02:50,138
+rehearse before the lights go out.

@@ -1,0 +1,51 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Noto Sans CJK JP,34,&H00FFFFFF,&H000000FF,&H200B1220,&H200B1220,-1,0,0,0,100,100,0,0,3,8,0,2,80,80,22,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.55,0:00:05.25,Default,,0,0,0,,Japan faces an 80% chance of a Nankai Trough megaquake within 30 years —
+Dialogue: 0,0:00:05.32,0:00:10.80,Default,,0,0,0,,projected to trigger 34-meter tsunamis and up to 298,000 deaths. Although
+Dialogue: 0,0:00:10.85,0:00:15.57,Default,,0,0,0,,officials urge days of home stockpiling, only 27% stock portable toilets
+Dialogue: 0,0:00:15.62,0:00:20.09,Default,,0,0,0,,and under 19% keep winter gear. The US faces similar catastrophic quake
+Dialogue: 0,0:00:20.14,0:00:24.53,Default,,0,0,0,,risks, from Cascadia to San Andreas, making stockpiles just as critical.
+Dialogue: 0,0:00:24.74,0:00:28.32,Default,,0,0,0,,Survive72 lets families self-check their winter-quake readiness.
+Dialogue: 0,0:00:29.33,0:00:33.65,Default,,0,0,0,,Start instantly in Guest Mode — no sign-in needed. Type a street address,
+Dialogue: 0,0:00:33.70,0:00:37.30,Default,,0,0,0,,and our Zero-PII guard strips street numbers before leaving the browser.
+Dialogue: 0,0:00:37.51,0:00:41.81,Default,,0,0,0,,Amazon Bedrock Nova Lite and AgentCore Web Search resolve local shelters,
+Dialogue: 0,0:00:41.89,0:00:46.03,Default,,0,0,0,,water stations, and Nankai Trough — or switch to US presets like Seattle's
+Dialogue: 0,0:00:46.08,0:00:49.47,Default,,0,0,0,,Cascadia M9. Then guess water needs and pick your kit.
+Dialogue: 0,0:00:50.33,0:00:55.35,Default,,0,0,0,,Across six twelve-hour turns, Survive72 goes beyond choices — hour-by-hour
+Dialogue: 0,0:00:55.40,0:00:59.78,Default,,0,0,0,,disaster dispatches unfold from official estimates: Shindo 7 blackouts,
+Dialogue: 0,0:00:59.90,0:01:04.23,Default,,0,0,0,,tsunami warnings, congested mobile lines, freezing floors waking a toddler,
+Dialogue: 0,0:01:04.47,0:01:07.86,Default,,0,0,0,,and widespread sewer shutoffs — helping families picture what really
+Dialogue: 0,0:01:07.91,0:01:13.01,Default,,0,0,0,,happens. Our starter kit — 12 liters of water,\Nzero portable toilets — drains
+Dialogue: 0,0:01:13.06,0:01:19.47,Default,,0,0,0,,Sanitation to zero by Hour 36, revealing a\N24-liter water gap and carbon monoxide risks.
+Dialogue: 0,0:01:20.68,0:01:24.89,Default,,0,0,0,,Back on setup, every shortfall is highlighted. Upgrade all eight cards —
+Dialogue: 0,0:01:24.94,0:01:27.60,Default,,0,0,0,,portable toilets, 36 liters of water,
+Dialogue: 0,0:01:27.82,0:01:31.96,Default,,0,0,0,,gas canisters, a thermal tent kit, lighting, and a neighbor agreement — and
+Dialogue: 0,0:01:32.01,0:01:36.50,Default,,0,0,0,,retry. Coordinated turns, ventilated cooking, and daytime car charging
+Dialogue: 0,0:01:36.55,0:01:39.62,Default,,0,0,0,,carry our family through 72 hours: Rank S.
+Dialogue: 0,0:01:40.90,0:01:44.74,Default,,0,0,0,,The Action Plan turns that run into checklists, extras, and winter car
+Dialogue: 0,0:01:44.79,0:01:48.85,Default,,0,0,0,,safety tips. Here is a live Neighbor Share link backed by PostgreSQL Row
+Dialogue: 0,0:01:48.90,0:01:53.85,Default,,0,0,0,,Level Security: neighbors see only the shelter,\Nwater station, role, and kit —
+Dialogue: 0,0:01:54.05,0:01:58.79,Default,,0,0,0,,never your stock, email, or notes. Finally, print the one-page fridge card,
+Dialogue: 0,0:01:58.99,0:02:02.65,Default,,0,0,0,,generated strictly in your browser with zero bytes sent to AWS.
+Dialogue: 0,0:02:03.73,0:02:08.20,Default,,0,0,0,,Under the hood, Survive72 runs on the new AWS Amplify with Next.
+Dialogue: 0,0:02:08.25,0:02:14.20,Default,,0,0,0,,js 16, managed PostgreSQL 17, Better Auth, and email verification. Every
+Dialogue: 0,0:02:14.25,0:02:18.18,Default,,0,0,0,,table enforces Row Level Security with zero anonymous access to private
+Dialogue: 0,0:02:18.23,0:02:23.26,Default,,0,0,0,,plans, plus a SECURITY DEFINER RPC for sharing. Bedrock calls are capped,
+Dialogue: 0,0:02:23.38,0:02:27.41,Default,,0,0,0,,rate-limited, and verified by automated RLS and E2E tests.
+Dialogue: 0,0:02:28.33,0:02:32.72,Default,,0,0,0,,Built with the AWS Agent Toolkit's Amplify v3 skill, local Docker
+Dialogue: 0,0:02:32.77,0:02:37.16,Default,,0,0,0,,emulators, and a full build journal. Between Amplify's free Basic plan,
+Dialogue: 0,0:02:37.39,0:02:41.06,Default,,0,0,0,,AgentCore's free search tier, and capped Nova Lite calls, total running
+Dialogue: 0,0:02:41.11,0:02:42.87,Default,,0,0,0,,cost stays under fifty cents.
+Dialogue: 0,0:02:43.78,0:02:48.44,Default,,0,0,0,,Try Survive72 live right now — no sign-up needed — and help every family
+Dialogue: 0,0:02:48.49,0:02:50.14,Default,,0,0,0,,rehearse before the lights go out.
