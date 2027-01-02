@@ -1,0 +1,203 @@
+1
+00:00:00,550 --> 00:00:02,618
+Japan faces a catastrophic threat:
+
+2
+00:00:02,875 --> 00:00:05,632
+a Magnitude 8 to 9 Nankai Trough megaquake
+
+3
+00:00:05,749 --> 00:00:09,685
+with 34-meter tsunamis and up to 298,000 deaths.
+
+4
+00:00:09,881 --> 00:00:13,175
+With an 80% chance in 30 years, it could strike tomorrow.
+
+5
+00:00:13,374 --> 00:00:15,395
+Officials urge families to stockpile
+
+6
+00:00:15,500 --> 00:00:20,149
+yet only 27% keep portable toilets and under 19% stock winter gear.
+
+7
+00:00:20,348 --> 00:00:23,654
+The US faces similar risks — Magnitude 9 Cascadia,
+
+8
+00:00:23,829 --> 00:00:27,346
+San Andreas, and New Madrid — making stockpiles just as critical.
+
+9
+00:00:27,544 --> 00:00:30,687
+Built for the AWS Amplify Your Ideas Competition,
+
+10
+00:00:30,827 --> 00:00:34,367
+Survive72 lets families self-check their winter-quake readiness.
+
+11
+00:00:35,328 --> 00:00:37,991
+Start instantly in Guest Mode — no sign-in needed.
+
+12
+00:00:38,187 --> 00:00:42,144
+Type a street address, and our Zero-PII guard strips street numbers before
+
+13
+00:00:42,194 --> 00:00:43,152
+leaving the browser.
+
+14
+00:00:43,350 --> 00:00:47,579
+Amazon Bedrock Nova Lite and AgentCore Web Search resolve local shelters,
+
+15
+00:00:47,650 --> 00:00:49,729
+water stations, and Nankai Trough
+
+16
+00:00:49,834 --> 00:00:52,941
+or switch to US presets like Seattle's Cascadia M9.
+
+17
+00:00:53,140 --> 00:00:55,091
+Then guess water needs and pick your kit.
+
+18
+00:00:55,842 --> 00:01:00,047
+Across six twelve-hour turns, Survive72 goes beyond choices
+
+19
+00:01:00,211 --> 00:01:03,517
+hour-by-hour disaster dispatches unfold from official estimates:
+
+20
+00:01:03,599 --> 00:01:06,528
+extreme shaking and blackouts, tsunami warnings,
+
+21
+00:01:06,578 --> 00:01:09,779
+congested mobile lines, freezing floors waking a toddler,
+
+22
+00:01:10,009 --> 00:01:14,051
+and widespread sewer shutoffs — helping families picture what really happens.
+
+23
+00:01:14,250 --> 00:01:18,032
+Our starter kit — 12 liters of water, zero portable toilets
+
+24
+00:01:18,082 --> 00:01:20,897
+drains Sanitation to zero by Hour 36,
+
+25
+00:01:21,026 --> 00:01:24,729
+revealing a 24-liter water gap and carbon monoxide risks.
+
+26
+00:01:25,776 --> 00:01:28,252
+Back on setup, every shortfall is highlighted.
+
+27
+00:01:28,448 --> 00:01:31,006
+Upgrade all eight cards — portable toilets,
+
+28
+00:01:31,076 --> 00:01:34,943
+36 liters of water, gas canisters, a thermal tent kit,
+
+29
+00:01:35,119 --> 00:01:37,525
+lighting, and a neighbor agreement — and retry.
+
+30
+00:01:37,724 --> 00:01:40,033
+Coordinated turns, ventilated cooking,
+
+31
+00:01:40,083 --> 00:01:44,371
+and daytime car charging carry our family through 72 hours: Rank S.
+
+32
+00:01:45,438 --> 00:01:47,903
+The Action Plan turns that run into checklists,
+
+33
+00:01:48,031 --> 00:01:50,146
+extras, and winter car safety tips.
+
+34
+00:01:50,341 --> 00:01:53,516
+Here is a live Neighbor Share link backed by PostgreSQL Row Level
+
+35
+00:01:53,566 --> 00:01:56,007
+Security: neighbors see only the shelter,
+
+36
+00:01:56,159 --> 00:02:00,610
+water station, role, and kit — never your stock, email, or notes.
+
+37
+00:02:00,809 --> 00:02:02,993
+Finally, print the one-page fridge card,
+
+38
+00:02:03,192 --> 00:02:06,790
+generated strictly in your browser with zero bytes sent to AWS.
+
+39
+00:02:07,686 --> 00:02:13,118
+Under the hood, Survive72 runs on the new AWS Amplify with Next.js 16,
+
+40
+00:02:13,329 --> 00:02:17,487
+managed PostgreSQL 17, Better Auth, and email verification.
+
+41
+00:02:17,683 --> 00:02:21,511
+Every table enforces Row Level Security with zero anonymous access to
+
+42
+00:02:21,561 --> 00:02:25,218
+private plans, plus a SECURITY DEFINER RPC for sharing.
+
+43
+00:02:25,416 --> 00:02:27,601
+Bedrock calls are capped, rate-limited,
+
+44
+00:02:27,718 --> 00:02:30,930
+and verified by automated RLS and E2E tests.
+
+45
+00:02:31,780 --> 00:02:35,355
+Built with the AWS Agent Toolkit's Amplify v3 skill,
+
+46
+00:02:35,518 --> 00:02:38,053
+local Docker emulators, and a full build journal.
+
+47
+00:02:38,249 --> 00:02:40,445
+Between Amplify's free Basic plan,
+
+48
+00:02:40,667 --> 00:02:43,669
+AgentCore's free search tier, and capped Nova Lite calls,
+
+49
+00:02:43,809 --> 00:02:46,052
+total running cost stays under fifty cents.
+
+50
+00:02:46,872 --> 00:02:50,376
+Try Survive72 live right now — no sign-up needed
+
+51
+00:02:50,458 --> 00:02:53,110
+and help every family rehearse before the lights go out.
