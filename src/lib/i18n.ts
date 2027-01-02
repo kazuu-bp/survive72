@@ -261,6 +261,10 @@ export interface Dictionary {
     savePlanBtn: string;
     savingBtn: string;
     savedBadge: string;
+    syncLoadingBadge: string;
+    syncSavingBadge: string;
+    syncSavedBadge: string;
+    syncErrorBadge: string;
     saveFailed: string;
     signInToSave: string;
     shoppingHeading: string;
@@ -286,9 +290,7 @@ export interface Dictionary {
     sharedItems: string[];
     neverSharedItems: string[];
     buddyRoleLabel: string;
-    buddyRoleDefault: string;
-    privateNotesLabel: string;
-    privateNotesPlaceholder: string;
+    buddyRoleHint: string;
     generateShareBtn: string;
     copyShareBtn: string;
     copiedBadge: string;
@@ -349,20 +351,54 @@ export interface Dictionary {
   auth: {
     signInTitle: string;
     signUpTitle: string;
+    verifyTitle: string;
+    forgotTitle: string;
     tabSignIn: string;
     tabSignUp: string;
     nameLabel: string;
     emailLabel: string;
     passwordLabel: string;
+    showPasswordAria: string;
+    hidePasswordAria: string;
     submitSignIn: string;
     submitSignUp: string;
+    submitForgot: string;
     submitting: string;
+    forgotPasswordLink: string;
+    forgotDesc: string;
+    forgotSentNotice: string;
+    verifyPendingBody: string;
+    verifyEmailLangNote: string;
+    resendBtn: string;
+    resendCooldownFormat: string;
+    resendSentNotice: string;
+    backToSignIn: string;
     guestNote: string;
     closeLabel: string;
+    verifiedPageTitle: string;
+    verifiedPageDesc: string;
+    verifiedSignedInDesc: string;
+    verifiedGoPlan: string;
+    verifiedGoHome: string;
+    verifiedSignInBtn: string;
+    resetTitle: string;
+    resetDesc: string;
+    resetNewPasswordLabel: string;
+    resetSubmitBtn: string;
+    resetSuccessTitle: string;
+    resetSuccessDesc: string;
+    resetMissingTokenTitle: string;
+    resetMissingTokenDesc: string;
+    resetOpenSignInBtn: string;
     errors: {
       invalidCreds: string;
       passwordShort: string;
       userExists: string;
+      emailNotVerified: string;
+      rateLimitedFormat: string;
+      invalidToken: string;
+      tokenExpired: string;
+      invalidCallback: string;
       unreachable: string;
       generic: string;
     };
@@ -785,6 +821,10 @@ export const DICT: Record<Locale, Dictionary> = {
       savePlanBtn: "Save",
       savingBtn: "Saving…",
       savedBadge: "Saved",
+      syncLoadingBadge: "Loading…",
+      syncSavingBadge: "Syncing…",
+      syncSavedBadge: "Auto-saved",
+      syncErrorBadge: "Sync error",
       saveFailed: "Save failed. Please try again.",
       signInToSave: "Sign In",
       shoppingHeading: "1. What Else to Prepare (Gaps)",
@@ -812,11 +852,10 @@ export const DICT: Record<Locale, Dictionary> = {
       sharedLabel: "Shared",
       neverSharedLabel: "Private",
       sharedItems: ["Shelter", "Water", "Role", "Kit"],
-      neverSharedItems: ["Notes", "Email", "Card memos"],
+      neverSharedItems: ["Stock details", "Email", "Card memos"],
       buddyRoleLabel: "Mutual-aid role",
-      buddyRoleDefault: "Water-station run & safety check-in",
-      privateNotesLabel: "Private notes",
-      privateNotesPlaceholder: "Owner only",
+      buddyRoleHint:
+        "Choose a preset only — no free-text personal notes are stored on the server.",
       generateShareBtn: "Create Link",
       copyShareBtn: "Copy",
       copiedBadge: "Copied",
@@ -831,7 +870,7 @@ export const DICT: Record<Locale, Dictionary> = {
       demoBanner:
         "DEMO PREVIEW · No sign-in needed · Only the public items below are shown to shared neighbors",
       demoBlockedTitle: "Never Shared With Neighbors",
-      demoBlockedNotes: "Private notes (visible only to you)",
+      demoBlockedNotes: "Household counts, stock quantities & checklists (visible only to you)",
       demoBlockedAccount:
         "Email address & account info (never exposed via share links)",
       demoBlockedLocal:
@@ -885,20 +924,62 @@ export const DICT: Record<Locale, Dictionary> = {
     auth: {
       signInTitle: "Sign In",
       signUpTitle: "Sign Up",
+      verifyTitle: "Check Your Email",
+      forgotTitle: "Reset Password",
       tabSignIn: "Sign In",
       tabSignUp: "Sign Up",
       nameLabel: "Name",
       emailLabel: "Email",
       passwordLabel: "Password (min 8 chars)",
+      showPasswordAria: "Show password",
+      hidePasswordAria: "Hide password",
       submitSignIn: "Sign In",
       submitSignUp: "Create Account",
+      submitForgot: "Send Reset Link",
       submitting: "Working…",
+      forgotPasswordLink: "Forgot password?",
+      forgotDesc: "Enter your email address to receive a password reset link.",
+      forgotSentNotice:
+        "If an account exists for that email, a reset link has been sent. Please check your inbox and spam folder.",
+      verifyPendingBody:
+        "Open the verification link sent to your email address before signing in.",
+      verifyEmailLangNote:
+        "If you don't see it within a minute, check your spam folder.",
+      resendBtn: "Resend verification email",
+      resendCooldownFormat: "Resend in {seconds}s",
+      resendSentNotice: "Verification email requested.",
+      backToSignIn: "Back to Sign In",
       guestNote: "Play & print need no account.",
       closeLabel: "Close sign-in dialog",
+      verifiedPageTitle: "Email Verified",
+      verifiedPageDesc:
+        "Your email address is confirmed. Sign in to sync your household plan across devices.",
+      verifiedSignedInDesc:
+        "Your email address is confirmed and you are signed in.",
+      verifiedGoPlan: "Open Plan & Card",
+      verifiedGoHome: "Go to Setup",
+      verifiedSignInBtn: "Sign In",
+      resetTitle: "Set New Password",
+      resetDesc: "Choose a new password with at least 8 characters.",
+      resetNewPasswordLabel: "New password (min 8 chars)",
+      resetSubmitBtn: "Update Password",
+      resetSuccessTitle: "Password Updated",
+      resetSuccessDesc: "You can now sign in with your new password.",
+      resetMissingTokenTitle: "Reset link missing or invalid",
+      resetMissingTokenDesc:
+        "Open the password reset link from your email, or request a new one.",
+      resetOpenSignInBtn: "Sign In",
       errors: {
         invalidCreds: "Incorrect email or password.",
         passwordShort: "Min 8 characters.",
         userExists: "Email already registered.",
+        emailNotVerified:
+          "Please verify your email address first before signing in.",
+        rateLimitedFormat:
+          "Too many requests. Please try again in {seconds}s.",
+        invalidToken: "This reset link is invalid or has already been used.",
+        tokenExpired: "This reset link has expired. Please request a new one.",
+        invalidCallback: "Verification redirect URL is not allowed.",
         unreachable: "Backend unreachable.",
         generic: "Authentication failed.",
       },
@@ -1316,6 +1397,10 @@ export const DICT: Record<Locale, Dictionary> = {
       savePlanBtn: "保存",
       savingBtn: "保存中…",
       savedBadge: "保存済",
+      syncLoadingBadge: "読込中…",
+      syncSavingBadge: "同期中…",
+      syncSavedBadge: "自動保存済",
+      syncErrorBadge: "同期失敗",
       saveFailed: "保存に失敗しました。再試行してください。",
       signInToSave: "ログインして保存",
       shoppingHeading: "1. プラスで準備するもの（不足分）",
@@ -1343,11 +1428,10 @@ export const DICT: Record<Locale, Dictionary> = {
       sharedLabel: "公開",
       neverSharedLabel: "非公開",
       sharedItems: ["避難所", "給水", "役割", "リスト"],
-      neverSharedItems: ["メモ", "メール", "印刷入力"],
+      neverSharedItems: ["備蓄詳細", "メール", "印刷入力"],
       buddyRoleLabel: "ご近所との助け合い役割",
-      buddyRoleDefault: "給水拠点の往復・安否確認",
-      privateNotesLabel: "非公開メモ",
-      privateNotesPlaceholder: "本人のみ表示",
+      buddyRoleHint:
+        "定型プリセットから選択のみ。自由記述の個人メモはサーバーに保存しません。",
       generateShareBtn: "リンク発行",
       copyShareBtn: "コピー",
       copiedBadge: "コピー済",
@@ -1362,7 +1446,7 @@ export const DICT: Record<Locale, Dictionary> = {
       demoBanner:
         "デモ表示・ログイン不要｜共有相手に表示されるのは以下の最小項目のみです",
       demoBlockedTitle: "共有先には表示されない非公開項目",
-      demoBlockedNotes: "非公開メモ（本人のみ閲覧可能）",
+      demoBlockedNotes: "世帯人数・備蓄量・チェック状況（本人のみ閲覧可能）",
       demoBlockedAccount:
         "メールアドレス・アカウント情報（共有リンクからは非公開）",
       demoBlockedLocal:
@@ -1416,20 +1500,62 @@ export const DICT: Record<Locale, Dictionary> = {
     auth: {
       signInTitle: "ログイン",
       signUpTitle: "新規登録",
+      verifyTitle: "メール確認のお願い",
+      forgotTitle: "パスワード再設定",
       tabSignIn: "ログイン",
       tabSignUp: "新規登録",
       nameLabel: "お名前",
       emailLabel: "メールアドレス",
       passwordLabel: "パスワード（8文字以上）",
+      showPasswordAria: "パスワードを表示",
+      hidePasswordAria: "パスワードを隠す",
       submitSignIn: "ログイン",
       submitSignUp: "アカウント作成",
+      submitForgot: "再設定メールを送信",
       submitting: "処理中…",
+      forgotPasswordLink: "パスワードをお忘れですか？",
+      forgotDesc: "登録済みのメールアドレスへ再設定リンクを送信します。",
+      forgotSentNotice:
+        "該当するアカウントがある場合、再設定メールを送信しました。迷惑メールフォルダもご確認ください。",
+      verifyPendingBody:
+        "ログイン前に、送信されたメール内の確認リンクを開いてください。",
+      verifyEmailLangNote:
+        "※確認メールは英語で送信されます。届かない場合は迷惑メールフォルダをご確認ください。",
+      resendBtn: "確認メールを再送",
+      resendCooldownFormat: "{seconds}秒後に再送可能",
+      resendSentNotice: "確認メールの再送をリクエストしました。",
+      backToSignIn: "ログイン画面に戻る",
       guestNote: "プレイ・印刷はログイン不要",
       closeLabel: "ログイン画面を閉じる",
+      verifiedPageTitle: "メール確認が完了しました",
+      verifiedPageDesc:
+        "メールアドレスの確認が完了しました。ログインして計画を自動同期できます。",
+      verifiedSignedInDesc:
+        "メールアドレスの確認が完了し、ログイン済みです。",
+      verifiedGoPlan: "3. 対策 & カードを開く",
+      verifiedGoHome: "1. 備えを選ぶへ戻る",
+      verifiedSignInBtn: "ログイン",
+      resetTitle: "新しいパスワードを設定",
+      resetDesc: "8文字以上の新しいパスワードを入力してください。",
+      resetNewPasswordLabel: "新しいパスワード（8文字以上）",
+      resetSubmitBtn: "パスワードを更新",
+      resetSuccessTitle: "パスワードを更新しました",
+      resetSuccessDesc: "新しいパスワードでログインできます。",
+      resetMissingTokenTitle: "再設定リンクが無効です",
+      resetMissingTokenDesc:
+        "メール内のリンクから再度アクセスするか、ログイン画面から再設定メールを再送してください。",
+      resetOpenSignInBtn: "ログイン",
       errors: {
         invalidCreds: "メールまたはパスワードが違います。",
         passwordShort: "8文字以上で入力してください。",
         userExists: "登録済みのメールアドレスです。",
+        emailNotVerified:
+          "ログイン前にメールアドレスの確認を完了してください。",
+        rateLimitedFormat:
+          "リクエストが集中しています。{seconds}秒後にお試しください。",
+        invalidToken: "この再設定リンクは無効か、すでに使用済みです。",
+        tokenExpired: "再設定リンクの有効期限が切れています。再度送信してください。",
+        invalidCallback: "確認後のリダイレクト先URLが許可されていません。",
         unreachable: "接続できません。",
         generic: "認証に失敗しました。",
       },

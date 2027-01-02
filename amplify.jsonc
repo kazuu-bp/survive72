@@ -13,7 +13,8 @@
     "auth": {
       "appName": "Survive72",
       "emailAndPassword": {
-        "enabled": true
+        "enabled": true,
+        "requireEmailVerification": true
       }
     }
   }

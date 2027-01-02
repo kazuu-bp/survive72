@@ -1,4 +1,74 @@
+import fs from "node:fs";
 import { expect, test } from "@playwright/test";
+
+function resolveMailpitUrl(): string {
+  if (process.env.MAILPIT_URL) {
+    return process.env.MAILPIT_URL.replace(/\/$/, "");
+  }
+  const cfg = JSON.parse(fs.readFileSync("amplify.local.json", "utf8")) as {
+    local?: { mail_url?: string };
+  };
+  const mailUrl = cfg.local?.mail_url;
+  if (!mailUrl) {
+    throw new Error("Missing MAILPIT_URL and local.mail_url in amplify.local.json");
+  }
+  return mailUrl.replace(/\/$/, "");
+}
+
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replaceAll("&amp;", "&")
+    .replaceAll("&#x3D;", "=")
+    .replaceAll("&#61;", "=")
+    .replaceAll("&quot;", '"');
+}
+
+async function waitForMailpitUrl(
+  mailpitUrl: string,
+  recipientEmail: string,
+  pattern: RegExp,
+  timeoutMs = 15_000,
+): Promise<string> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const listRes = await fetch(`${mailpitUrl}/api/v1/messages`);
+    if (listRes.ok) {
+      const json = (await listRes.json()) as {
+        messages?: Array<{
+          ID?: string;
+          To?: Array<{ Address?: string }>;
+        }>;
+      };
+      const matches = (json.messages ?? []).filter((msg) =>
+        (msg.To ?? []).some(
+          (addr) =>
+            String(addr.Address ?? "").toLowerCase() ===
+            recipientEmail.toLowerCase(),
+        ),
+      );
+      for (const msg of matches) {
+        if (!msg.ID) continue;
+        const detailRes = await fetch(
+          `${mailpitUrl}/api/v1/message/${encodeURIComponent(msg.ID)}`,
+        );
+        if (!detailRes.ok) continue;
+        const detail = (await detailRes.json()) as {
+          Text?: string;
+          HTML?: string;
+        };
+        const combined = decodeHtmlEntities(
+          `${detail.Text ?? ""}\n${detail.HTML ?? ""}`,
+        );
+        const found = combined.match(pattern);
+        if (found?.[0]) return found[0];
+      }
+    }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  throw new Error(
+    `Timed out waiting for Mailpit link matching ${pattern} for ${recipientEmail}`,
+  );
+}
 
 test.describe("Survive72 E2E", () => {
   test("Guest flow: Intro -> Setup A/B/C (8 items) -> Failure & reveals -> Fix -> Rank S -> Plan & 0-byte card", async ({
@@ -71,7 +141,6 @@ test.describe("Survive72 E2E", () => {
     await expect(page.locator("#scenario-btn-cascadia_csz")).toHaveCount(0);
 
     // Zero-PII guard strips street numbers before lookup leaves browser
-    // Also verify unmistakable gray-out overlay + spinner during postal search
     await page.route("**/api/area-lookup", async (route) => {
       await new Promise((r) => setTimeout(r, 450));
       await route.continue();
@@ -122,7 +191,9 @@ test.describe("Survive72 E2E", () => {
 
     // Step C: 8 cards, no wipes text on diapers, independent light checkbox
     await expect(page.locator("#deck-grid > div")).toHaveCount(8);
-    await expect(page.locator("#stock-card-diapers")).not.toContainText(/wipes|おしりふき/i);
+    await expect(page.locator("#stock-card-diapers")).not.toContainText(
+      /wipes|おしりふき/i,
+    );
     await expect(page.locator("#chk-has-light")).not.toBeChecked();
 
     // Start Game with starter stock -> verify 4 gauges + remaining water/toilets
@@ -267,6 +338,7 @@ test.describe("Survive72 E2E", () => {
     await expect(page).toHaveURL(/\/plan/);
     await expect(page.locator("#plan-gap-count")).toHaveCount(0);
     await expect(page.locator("#supp-progress")).toHaveCount(0);
+    await expect(page.locator("#private-notes-input")).toHaveCount(0);
     await page.check("#supp-water_bag");
     await expect(page.locator("#supp-water_bag")).toBeChecked();
     await expect(page.locator("#car-tips-panel")).toContainText("half full");
@@ -274,16 +346,21 @@ test.describe("Survive72 E2E", () => {
 
     // Confirm zero RLS / DB jargon in EN UI and demo modal
     const planTextEn = (await page.locator("body").textContent()) ?? "";
-    expect(planTextEn).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
+    expect(planTextEn).not.toMatch(
+      /\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/,
+    );
 
-    // Guest Buddy Demo <dialog> hides private notes and uses plain wording
-    await page.fill("#private-notes-input", "SECRET_GUEST_NOTE");
+    // Guest Buddy Demo <dialog> displays preset role and uses plain wording
+    await page.selectOption("#buddy-role-select", "info_relay");
     await page.click("#buddy-demo-btn");
     await expect(page.locator("#buddy-demo-dialog")).toBeVisible();
-    const demoTextEn = (await page.locator("#buddy-demo-dialog").textContent()) ?? "";
+    const demoTextEn =
+      (await page.locator("#buddy-demo-dialog").textContent()) ?? "";
     expect(demoTextEn).toContain("Chofu Daiichi");
-    expect(demoTextEn).not.toContain("SECRET_GUEST_NOTE");
-    expect(demoTextEn).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
+    expect(demoTextEn).toContain("Share official municipal & relief updates");
+    expect(demoTextEn).not.toMatch(
+      /\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/,
+    );
     await page.click("#buddy-demo-close-btn");
 
     // Switch to Japanese and confirm no forbidden legacy words or RLS jargon appear
@@ -294,14 +371,19 @@ test.describe("Survive72 E2E", () => {
     expect(planTextJa).not.toContain("買い足し");
     expect(planTextJa).not.toContain("備えを追加");
     expect(planTextJa).toContain("プラスで準備するもの");
-    expect(planTextJa).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
+    expect(planTextJa).not.toMatch(
+      /\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/,
+    );
     await expect(page.locator("#printable-fridge-card")).not.toContainText(
       "~12 min",
     );
     await page.click("#buddy-demo-btn");
     await expect(page.locator("#buddy-demo-dialog")).toBeVisible();
-    const demoTextJa = (await page.locator("#buddy-demo-dialog").textContent()) ?? "";
-    expect(demoTextJa).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
+    const demoTextJa =
+      (await page.locator("#buddy-demo-dialog").textContent()) ?? "";
+    expect(demoTextJa).not.toMatch(
+      /\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/,
+    );
     await page.click("#buddy-demo-close-btn");
     await page.click("#lang-toggle-btn");
 
@@ -330,56 +412,229 @@ test.describe("Survive72 E2E", () => {
     );
   });
 
-  test("Auth + RLS Buddy Share: private notes never leak & revoke hides view", async ({
+  test("Email Verification + Auto-Sync & Restore + Share/Revoke + Password Reset", async ({
     page,
     browser,
   }) => {
+    const mailpitUrl = resolveMailpitUrl();
     const email = `e2e-${Date.now()}@example.com`;
-    const password = `TestPass!${Date.now()}`;
+    const initialPassword = `TestPass!${Date.now()}`;
+    const newPassword = `NewPass!${Date.now()}A`;
     console.log(`E2E_TEST_USER:${email}`);
 
     await page.goto("/plan");
     await page.click("#open-auth-btn");
+    await expect(page.locator("#auth-modal-dialog")).toBeVisible();
     await page.click("#auth-tab-signup");
     await page.fill("#auth-name", "E2E Family");
     await page.fill("#auth-email", email);
-    await page.fill("#auth-password", password);
+    await page.fill("#auth-password", initialPassword);
     await page.click("#auth-submit-btn");
 
-    await expect(page.locator("#sign-out-btn")).toBeVisible({ timeout: 15_000 });
+    // Verification pending screen shown (not signed in yet)
+    await expect(page.locator("#auth-verify-pending")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator("#sign-out-btn")).toHaveCount(0);
 
-    await page.fill("#buddy-role-input", "Water-station run & safety check-in");
-    await page.fill("#private-notes-input", "DO_NOT_LEAK_NOTE");
+    // Unverified sign-in is refused and guides back to verify_pending
+    await page.click("#auth-back-signin-btn");
+    await page.fill("#auth-email", email);
+    await page.fill("#auth-password", initialPassword);
+    await page.click("#auth-submit-btn");
+    await expect(page.locator("#auth-verify-pending")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // Fetch verification email specifically targeting auth%2Fverified (ignoring the 2nd email from unverified sign-in)
+    const verifyLink = await waitForMailpitUrl(
+      mailpitUrl,
+      email,
+      /https?:\/\/[^\s"'<>]*verify-email[^\s"'<>]*auth%2Fverified[^\s"'<>]*/i,
+    );
+    await page.goto(verifyLink);
+    await expect(page.locator("#auth-verified-card")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // Ensure signed in (redirected verification may already establish session; otherwise sign in)
+    const signOutVisible = await page
+      .locator("#sign-out-btn")
+      .isVisible()
+      .catch(() => false);
+    if (!signOutVisible) {
+      await page.click("#verified-signin-btn");
+      await page.fill("#auth-email", email);
+      await page.fill("#auth-password", initialPassword);
+      await page.click("#auth-submit-btn");
+      await expect(page.locator("#sign-out-btn")).toBeVisible({
+        timeout: 15_000,
+      });
+    }
+
+    // Navigate via SPA links so Survive72Provider stays mounted; wait for initial cloud row on /plan first
+    await page.click("#verified-go-home-link");
+    await expect(page.locator("#view-setup")).toBeVisible();
+    await page.locator('#step-nav a[href="/plan"]').click();
+    await expect(page).toHaveURL(/\/plan/);
+    await expect(page.locator("#plan-sync-status-badge")).toContainText(
+      /Auto-saved|自動保存済/,
+      { timeout: 15_000 },
+    );
+
+    // Customize structured state on Setup via SPA navigation: Seattle 98109 / Cascadia, water guess 3, adults 3, stock water 36
+    await page.locator('#step-nav a[href="/"]').click();
+    await expect(page.locator("#view-setup")).toBeVisible();
+    await page.click("#preset-btn-98109");
+    await expect(page.locator("#area-input")).toHaveValue("98109");
+    await expect(page.locator("#scenario-btn-cascadia_csz")).toBeVisible();
+    await page.click("#water-guess-3");
+    await page.click("#btn-adults-plus");
+    await expect(page.locator("#val-adults")).toHaveText("3");
+    await page.click("#stock-water-36");
+
+    // Navigate to /plan via SPA link, set buddy role preset and supplemental checkbox, and wait for the debounced PATCH to commit
+    const syncSavePromise = page.waitForResponse(
+      (res) =>
+        res.url().includes("/rest/household_plans") &&
+        (res.request().method() === "PATCH" ||
+          res.request().method() === "POST") &&
+        res.request().postData()?.includes("supply_sharing") === true &&
+        res.request().postData()?.includes("98109") === true,
+      { timeout: 15_000 },
+    );
+    await page.locator('#step-nav a[href="/plan"]').click();
+    await expect(page).toHaveURL(/\/plan/);
+    await expect(page.locator("#private-notes-input")).toHaveCount(0);
+    await page.selectOption("#buddy-role-select", "supply_sharing");
+    await page.check("#supp-cash");
+    await syncSavePromise;
+    await expect(page.locator("#plan-sync-status-badge")).toContainText(
+      /Auto-saved|自動保存済/,
+      { timeout: 15_000 },
+    );
+    // Allow any trailing debounce to settle cleanly before checking 0-byte card edits
+    await page.waitForTimeout(1_000);
+
+    // Verify local-only fridge card memos still send ZERO network requests while signed in
+    const signedInOutgoing: string[] = [];
+    const reqListener = (req: { url: () => string }) => {
+      signedInOutgoing.push(req.url());
+    };
+    page.on("request", reqListener);
+    await page.fill("#local-meeting-place-input", "PRIVATE_MEETING_SPOT");
+    await page.fill("#local-street-input", "PRIVATE_HOME_MEMO");
+    await page.fill("#local-phone-input", "206-555-0199");
+    await page.fill("#local-allergies-input", "PRIVATE_ALLERGY_MEMO");
+    await page.waitForTimeout(1_100);
+    page.off("request", reqListener);
+    expect(signedInOutgoing).toEqual([]);
+
+    // Fresh browser context -> sign in -> confirm automatic restoration of all structured fields
+    const restoreCtx = await browser.newContext();
+    const restorePage = await restoreCtx.newPage();
+    await restorePage.goto("/plan");
+    await restorePage.click("#open-auth-btn");
+    await restorePage.fill("#auth-email", email);
+    await restorePage.fill("#auth-password", initialPassword);
+    await restorePage.click("#auth-submit-btn");
+    await expect(restorePage.locator("#sign-out-btn")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(restorePage.locator("#plan-sync-status-badge")).toContainText(
+      /Auto-saved|自動保存済/,
+      { timeout: 15_000 },
+    );
+    await expect(restorePage.locator("#buddy-role-select")).toHaveValue(
+      "supply_sharing",
+    );
+    await expect(restorePage.locator("#supp-cash")).toBeChecked();
+    await expect(restorePage.locator("#plan-scenario-badge")).toContainText(
+      "Cascadia",
+    );
+
+    await restorePage.goto("/?step=setup");
+    await expect(restorePage.locator("#area-input")).toHaveValue("98109");
+    await expect(restorePage.locator("#water-guess-3")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(restorePage.locator("#val-adults")).toHaveText("3");
+    await expect(restorePage.locator("#stock-water-36")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await restoreCtx.close();
+
+    // Generate share link & verify anonymous share page leaks zero private data
     await page.click("#generate-share-btn");
-
-    await expect(page.locator("#open-share-link")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("#open-share-link")).toBeVisible({
+      timeout: 15_000,
+    });
     const shareHref = await page.locator("#open-share-link").getAttribute("href");
     expect(shareHref).toMatch(/^\/share\/[0-9a-f-]{36}$/i);
 
     const anonCtx = await browser.newContext();
     const anonPage = await anonCtx.newPage();
     await anonPage.goto(new URL(shareHref!, page.url()).toString());
-
     await expect(anonPage.locator("#share-buddy-card")).toBeVisible({
       timeout: 15_000,
     });
     await expect(anonPage.locator("#share-buddy-card")).toContainText(
-      "Water-station run & safety check-in",
+      "Queen Anne",
+    );
+    await expect(anonPage.locator("#share-buddy-card")).toContainText(
+      "Share spare water, batteries & warmth gear",
     );
     const bodyText = await anonPage.textContent("body");
-    expect(bodyText).not.toContain("DO_NOT_LEAK_NOTE");
     expect(bodyText).not.toContain(email);
+    expect(bodyText).not.toContain("PRIVATE_MEETING_SPOT");
+    expect(bodyText).not.toContain("PRIVATE_HOME_MEMO");
+    expect(bodyText).not.toContain("206-555-0199");
+    expect(bodyText).not.toContain("PRIVATE_ALLERGY_MEMO");
 
+    // Revoke share link -> anonymous view immediately unavailable
     await page.click("#revoke-share-btn");
     await expect(page.locator("#share-status-badge")).toContainText(/Off|無効/, {
       timeout: 15_000,
     });
-
     await anonPage.reload();
     await expect(anonPage.locator("#share-not-found")).toBeVisible({
       timeout: 15_000,
     });
-
     await anonCtx.close();
+
+    // Sign out -> Password Reset via Mailpit -> Sign in with new password
+    await page.click("#sign-out-btn");
+    await expect(page.locator("#open-auth-btn")).toBeVisible({ timeout: 10_000 });
+    await page.click("#open-auth-btn");
+    await page.click("#auth-forgot-link");
+    await page.fill("#auth-email", email);
+    await page.click("#auth-submit-btn");
+    await expect(page.locator("#auth-modal-dialog")).toContainText(
+      /reset link has been sent|再設定メールを送信しました/,
+      { timeout: 15_000 },
+    );
+
+    const resetLink = await waitForMailpitUrl(
+      mailpitUrl,
+      email,
+      /https?:\/\/[^\s"'<>]*reset-password[^\s"'<>]*/i,
+    );
+    await page.goto(resetLink);
+    await expect(page.locator("#reset-password-form")).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.fill("#reset-new-password", newPassword);
+    await page.click("#reset-submit-btn");
+    await expect(page.locator("#reset-success-card")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.click("#reset-open-signin-btn");
+    await page.fill("#auth-email", email);
+    await page.fill("#auth-password", newPassword);
+    await page.click("#auth-submit-btn");
+    await expect(page.locator("#sign-out-btn")).toBeVisible({ timeout: 15_000 });
   });
 });

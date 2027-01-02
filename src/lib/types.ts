@@ -285,6 +285,15 @@ export interface SimulationResult {
   completedAt: string;
 }
 
+export type BuddyRoleId =
+  | "water_and_checkin"
+  | "shelter_meetup"
+  | "child_and_senior_watch"
+  | "supply_sharing"
+  | "info_relay";
+
+export type PlanSyncStatus = "idle" | "loading" | "saving" | "saved" | "error";
+
 export interface HouseholdPlanRecord {
   id: number;
   owner_id: string;
@@ -302,6 +311,14 @@ export interface HouseholdPlanRecord {
   best_rank: SurvivalRank;
   private_notes: string;
   buddy_role: string;
+  buddy_role_id: BuddyRoleId;
+  water_guess: WaterGuessPerPersonPerDay;
+  household_profile: Partial<HouseholdProfile>;
+  household_stock: Partial<HouseholdStock>;
+  scenario_id: DisasterScenarioId;
+  area_snapshot: Partial<AreaLookupResult>;
+  deficit_checked: Partial<Record<StockDeficitId, boolean>>;
+  supplemental_checked: Partial<SupplementalChecklistState>;
   share_token: string;
   is_share_enabled: boolean;
   created_at: string;
