@@ -34,16 +34,40 @@ test.describe("Survive72 E2E", () => {
     await page.click("#intro-start-btn");
     await expect(page.locator("#view-setup")).toBeVisible();
 
-    // Instant preset switching keeps #area-input synced & country-scoped scenarios
+    // Instant preset switching keeps #area-input synced, shows gray-out overlay on refresh, & scopes scenarios
+    await page.route("**/api/area-lookup", async (route) => {
+      await new Promise((r) => setTimeout(r, 450));
+      await route.continue();
+    });
     await page.click("#preset-btn-98109");
     await expect(page.locator("#area-input")).toHaveValue("98109");
     await expect(page.locator("#area-summary")).toContainText("Queen Anne");
+    await expect(page.locator("#area-loading-overlay")).toBeVisible();
+    await expect(page.locator("#area-summary")).toHaveClass(/grayscale/);
+    await expect(page.locator("#scenario-selector-box")).toHaveClass(/grayscale/);
+    const presetSpinnerBox = await page
+      .locator("#area-loading-overlay progress.loading-spinner")
+      .boundingBox();
+    expect(presetSpinnerBox).not.toBeNull();
+    expect(presetSpinnerBox!.width).toBeGreaterThanOrEqual(28);
+    expect(presetSpinnerBox!.height).toBeGreaterThanOrEqual(28);
+    await expect(page.locator("#area-loading-overlay")).toBeHidden({
+      timeout: 10_000,
+    });
+    await page.unroute("**/api/area-lookup");
     await expect(page.locator("#scenario-btn-cascadia_csz")).toBeVisible();
     await expect(page.locator("#scenario-btn-nankai_trough")).toHaveCount(0);
 
     await page.click("#preset-btn-182-0026");
     await expect(page.locator("#area-input")).toHaveValue("182-0026");
-    await expect(page.locator("#scenario-btn-nankai_trough")).toBeVisible();
+    await expect(page.locator("#scenario-btn-nankai_trough")).toHaveText(
+      "Nankai Trough",
+    );
+    await page.click("#lang-toggle-btn");
+    await expect(page.locator("#scenario-btn-nankai_trough")).toHaveText(
+      "南海トラフ",
+    );
+    await page.click("#lang-toggle-btn");
     await expect(page.locator("#scenario-btn-cascadia_csz")).toHaveCount(0);
 
     // Zero-PII guard strips street numbers before lookup leaves browser

@@ -193,11 +193,11 @@ function SetupContent() {
       controller.abort();
     }, timeoutMs);
 
+    setSearchingQuery(check.sanitized);
     if (background) {
       setBackgroundRefreshing(true);
       setLookingUp(false);
     } else {
-      setSearchingQuery(check.sanitized);
       setLookingUp(true);
       setBackgroundRefreshing(false);
     }
@@ -609,6 +609,8 @@ function SetupContent() {
     neighborLevel: "neighborLevel",
   };
 
+  const isAreaSearching = lookingUp || backgroundRefreshing;
+
   return (
     <div id="view-setup" className="space-y-5">
       {/* Screen-reader & page heading */}
@@ -624,38 +626,29 @@ function SetupContent() {
           <span
             id="area-source-badge"
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-              lookingUp
+              isAreaSearching
                 ? "border-teal-300 bg-teal-50 text-teal-900"
                 : area.sourceMode === "agentcore"
                   ? "border-teal-200 bg-teal-50 text-teal-800"
                   : "border-[var(--color-line)] bg-[#f4f4f1] text-[#52525b]"
             }`}
           >
-            {lookingUp ? (
+            {isAreaSearching ? (
               <>
                 <Loader2
                   className="h-3 w-3 motion-safe:animate-spin"
                   aria-hidden="true"
                 />
-                <span>{t.setup.areaLookingUp}</span>
+                <span>
+                  {lookingUp ? t.setup.areaLookingUp : t.setup.sourceRefreshing}
+                </span>
               </>
             ) : (
-              <>
-                <span>
-                  {area.sourceMode === "agentcore"
-                    ? t.setup.sourceAgentCore
-                    : t.setup.sourcePreset}
-                </span>
-                {backgroundRefreshing && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-medium opacity-80">
-                    <Loader2
-                      className="h-3 w-3 motion-safe:animate-spin"
-                      aria-hidden="true"
-                    />
-                    <span>· {t.setup.sourceRefreshing}</span>
-                  </span>
-                )}
-              </>
+              <span>
+                {area.sourceMode === "agentcore"
+                  ? t.setup.sourceAgentCore
+                  : t.setup.sourcePreset}
+              </span>
             )}
           </span>
         </div>
@@ -838,13 +831,13 @@ function SetupContent() {
             <div
               id="area-results-region"
               className="relative mt-3.5 space-y-3"
-              aria-busy={lookingUp}
+              aria-busy={isAreaSearching}
             >
               <div
                 id="area-summary"
-                inert={lookingUp || undefined}
+                inert={isAreaSearching || undefined}
                 className={`grid gap-3 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 transition-[opacity,filter] duration-150 sm:grid-cols-3 ${
-                  lookingUp
+                  isAreaSearching
                     ? "pointer-events-none select-none opacity-40 grayscale"
                     : ""
                 }`}
@@ -941,9 +934,9 @@ function SetupContent() {
               {/* Official Disaster Scenario Selector & Regional Hazard Bar */}
               <div
                 id="scenario-selector-box"
-                inert={lookingUp || undefined}
+                inert={isAreaSearching || undefined}
                 className={`rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 transition-[opacity,filter] duration-150 ${
-                  lookingUp
+                  isAreaSearching
                     ? "pointer-events-none select-none opacity-40 grayscale"
                     : ""
                 }`}
@@ -1053,7 +1046,7 @@ function SetupContent() {
                 </details>
               </div>
 
-              {lookingUp && (
+              {isAreaSearching && (
                 <div
                   id="area-loading-overlay"
                   role="status"
