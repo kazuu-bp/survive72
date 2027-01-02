@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Generate en-US-AndrewNeural narration, ambient BGM, punctuated SRT/ASS subtitles, and mixed master audio."""
+"""Generate en-US-AndrewNeural narration, ambient BGM, sentence-aligned SRT/ASS subtitles, and mixed master audio."""
 
 import argparse
 import asyncio
+import hashlib
 import json
 import math
 import pathlib
@@ -23,14 +24,14 @@ VOICE = "en-US-AndrewNeural"
 XFADE_SEC = 0.40
 
 SCENE_PADS = {
-    1: (0.45, 0.80),
-    2: (0.30, 0.65),
-    3: (0.30, 1.00),
-    4: (0.30, 1.05),
-    5: (0.30, 0.85),
-    6: (0.30, 0.70),
-    7: (0.30, 0.70),
-    8: (0.30, 1.75),
+    1: (0.45, 0.75),
+    2: (0.30, 0.55),
+    3: (0.30, 0.85),
+    4: (0.30, 0.85),
+    5: (0.30, 0.70),
+    6: (0.30, 0.65),
+    7: (0.30, 0.60),
+    8: (0.30, 1.50),
 }
 
 
@@ -62,7 +63,6 @@ def ffprobe_duration(path: pathlib.Path) -> float:
 
 
 async def synth_scene(scene_num: int, text: str, rate: str, audio_dir: pathlib.Path) -> tuple[pathlib.Path, list[dict], float]:
-    import hashlib
     key = hashlib.sha256(f"{VOICE}|{rate}|{text}".encode("utf-8")).hexdigest()[:12]
     out_mp3 = audio_dir / f"scene_{scene_num:02d}_{key}.mp3"
     out_meta = audio_dir / f"scene_{scene_num:02d}_{key}.json"
@@ -114,103 +114,191 @@ def norm_word(w: str) -> str:
     return re.sub(r"[^a-z0-9]", "", w.lower())
 
 
-def group_subtitles(words: list[dict], max_chars: int = 72) -> list[dict]:
+def display_tok(tok: str) -> str:
+    return tok.replace("—", " —") if "—" in tok else tok
+
+
+def align_word_punctuation(words: list[dict], ref_text: str) -> list[dict]:
+    """Attach exact punctuation from script.md onto individual WordBoundary entries before chunking."""
     if not words:
         return []
-    chunks = []
-    cur_words = []
-    cur_len = 0
-    for w in words:
-        wt = w["text"]
-        add_len = len(wt) + (1 if cur_words else 0)
-        force_break = False
-        if cur_words:
-            prev_text = cur_words[-1]["text"]
-            if cur_len + add_len > max_chars:
-                force_break = True
-            elif cur_len >= 42 and prev_text[-1:] in ".?!":
-                force_break = True
-            elif cur_len >= 52 and (prev_text[-1:] in ",:;" or prev_text == "—"):
-                force_break = True
-            elif (w["start"] - cur_words[-1]["end"]) > 0.35 and cur_len >= 24:
-                force_break = True
-        if force_break:
-            chunks.append({
-                "start": cur_words[0]["start"],
-                "end": cur_words[-1]["end"],
-                "text": " ".join(x["text"] for x in cur_words),
-            })
-            cur_words = []
-            cur_len = 0
-        cur_words.append(w)
-        cur_len += len(wt) + (1 if len(cur_words) > 1 else 0)
-    if cur_words:
-        chunks.append({
-            "start": cur_words[0]["start"],
-            "end": cur_words[-1]["end"],
-            "text": " ".join(x["text"] for x in cur_words),
-        })
-    for c in chunks:
-        t = re.sub(r"\s+([,.!?;:])", r"\1", c["text"])
-        t = t.replace("Survive 72", "Survive72").replace(" - ", "-")
-        c["text"] = t.strip()
-    return chunks
+    # Fallback only when edge-tts returned SentenceBoundary chunks (most items are multi-word)
+    if sum(" " in w["text"].strip() for w in words) > len(words) // 2:
+        return [dict(w) for w in words]
 
-
-def align_punctuation(cues: list[dict], ref_tokens: list[str]) -> list[dict]:
+    ref_tokens = re.sub(r"\s+—\s+", "— ", ref_text).split()
     ri = 0
+    wi = 0
     out = []
-    for cue in cues:
-        mapped = []
-        for cw in cue["text"].split():
-            nw = norm_word(cw)
-            if not nw:
-                continue
-            matched = False
-            for k in range(5):
-                if ri + k >= len(ref_tokens):
-                    break
-                rt = ref_tokens[ri + k]
-                if norm_word(rt) == nw:
-                    mapped.append(rt.replace("—", " —") if "—" in rt else rt)
-                    ri = ri + k + 1
+    while wi < len(words):
+        w = words[wi]
+        nw = norm_word(w["text"])
+        if not nw:
+            wi += 1
+            continue
+        matched = False
+        # First check exact single-token or double-token merge in ref_tokens
+        for k in range(5):
+            if ri + k >= len(ref_tokens):
+                break
+            rt = ref_tokens[ri + k]
+            nrt = norm_word(rt)
+            if nrt == nw:
+                out.append({"text": display_tok(rt), "start": w["start"], "end": w["end"]})
+                ri = ri + k + 1
+                wi += 1
+                matched = True
+                break
+            # Two consecutive edge-tts words matching one ref token (e.g. "Survive"+"72", "34"+"meter")
+            if k == 0 and wi + 1 < len(words):
+                nw2 = norm_word(w["text"] + words[wi + 1]["text"])
+                if nw2 == nrt:
+                    out.append({"text": display_tok(rt), "start": w["start"], "end": words[wi + 1]["end"]})
+                    ri = ri + 1
+                    wi += 2
                     matched = True
                     break
-                if k == 0 and ri + 1 < len(ref_tokens) and norm_word(rt + ref_tokens[ri + 1]) == nw:
-                    mapped.append((rt + " " + ref_tokens[ri + 1]).replace("—", " —"))
-                    ri = ri + 2
+            # Three consecutive edge-tts words matching one ref token (rare hyphenated terms)
+            if k == 0 and wi + 2 < len(words):
+                nw3 = norm_word(w["text"] + words[wi + 1]["text"] + words[wi + 2]["text"])
+                if nw3 == nrt:
+                    out.append({"text": display_tok(rt), "start": w["start"], "end": words[wi + 2]["end"]})
+                    ri = ri + 1
+                    wi += 3
                     matched = True
                     break
-            if not matched:
-                mapped.append(cw)
-        new_text = re.sub(r"\s*—\s*", " — ", " ".join(mapped))
-        new_text = re.sub(r"\s+([,.!?;:])", r"\1", new_text)
-        new_text = re.sub(r"\s+", " ", new_text).strip()
-        out.append({"start": cue["start"], "end": cue["end"], "text": new_text})
+            # One edge-tts word matching two consecutive ref tokens
+            if k == 0 and ri + 1 < len(ref_tokens) and norm_word(rt + ref_tokens[ri + 1]) == nw:
+                out.append({
+                    "text": display_tok(rt) + " " + display_tok(ref_tokens[ri + 1]),
+                    "start": w["start"],
+                    "end": w["end"],
+                })
+                ri = ri + 2
+                wi += 1
+                matched = True
+                break
+        if not matched:
+            out.append({"text": w["text"], "start": w["start"], "end": w["end"]})
+            wi += 1
     return out
 
 
-def merge_orphans(cues: list[dict], min_chars: int = 18) -> list[dict]:
-    merged = [dict(c) for c in cues]
+def is_sentence_end(text: str) -> bool:
+    t = text.rstrip().rstrip("\"'”’)")
+    return bool(t) and t[-1] in ".?!"
+
+
+def is_clause_end(text: str) -> bool:
+    t = text.rstrip()
+    return bool(t) and (t[-1] in ",;:" or t.endswith("—"))
+
+
+def clean_cue_text(text: str) -> str:
+    t = re.sub(r"\s*—\s*", " — ", text)
+    t = re.sub(r"\s+([,.!?;:])", r"\1", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    t = t.replace("Survive 72", "Survive72").replace(" - ", "-")
+    # Remove dangling em-dash only at the very end/start of a split subtitle cue
+    t = re.sub(r"\s*—\s*$", "", t)
+    t = re.sub(r"^—\s*", "", t)
+    return t.strip()
+
+
+def group_subtitles(words: list[dict], max_chars: int = 74) -> list[dict]:
+    """Group punctuated words into readable cues that respect sentence and clause boundaries."""
+    if not words:
+        return []
+    chunks = []
+    cur_words: list[dict] = []
+    cur_len = 0
+
+    def emit(ws: list[dict]):
+        if not ws:
+            return
+        chunks.append({
+            "start": ws[0]["start"],
+            "end": ws[-1]["end"],
+            "text": clean_cue_text(" ".join(x["text"] for x in ws)),
+        })
+
+    for w in words:
+        wt = w["text"]
+        add_len = len(wt) + (1 if cur_words else 0)
+        if cur_words:
+            prev_text = cur_words[-1]["text"]
+            if is_sentence_end(prev_text):
+                # Always break cleanly at sentence boundaries
+                emit(cur_words)
+                cur_words = []
+                cur_len = 0
+            elif cur_len + add_len > max_chars:
+                # Prefer breaking at an earlier clause boundary (>= 34 chars) instead of stranding 1-2 words
+                split_idx = None
+                acc = 0
+                for j, cw in enumerate(cur_words[:-1]):
+                    acc += len(cw["text"]) + (1 if j > 0 else 0)
+                    if is_clause_end(cw["text"]) and acc >= 34:
+                        split_idx = j + 1
+                if split_idx is not None:
+                    emit(cur_words[:split_idx])
+                    cur_words = cur_words[split_idx:]
+                    cur_len = len(clean_cue_text(" ".join(x["text"] for x in cur_words)))
+                else:
+                    emit(cur_words)
+                    cur_words = []
+                    cur_len = 0
+            elif is_clause_end(prev_text) and cur_len >= 40:
+                emit(cur_words)
+                cur_words = []
+                cur_len = 0
+            elif (w["start"] - cur_words[-1]["end"]) > 0.35 and cur_len >= 24:
+                emit(cur_words)
+                cur_words = []
+                cur_len = 0
+
+        cur_words.append(w)
+        cur_len = len(clean_cue_text(" ".join(x["text"] for x in cur_words)))
+
+    if cur_words:
+        emit(cur_words)
+    return chunks
+
+
+def merge_orphans(cues: list[dict], min_chars: int = 18, max_len: int = 76) -> list[dict]:
+    """Merge very short orphan cues without crossing sentence-ending punctuation whenever possible."""
+    merged = [dict(c) for c in cues if c["text"].strip()]
     changed = True
     while changed:
         changed = False
         for i, cue in enumerate(merged):
-            if len(cue["text"]) < min_chars:
-                gap_prev = cue["start"] - merged[i - 1]["end"] if i > 0 else 999.0
-                gap_next = merged[i + 1]["start"] - cue["end"] if i + 1 < len(merged) else 999.0
-                if gap_prev <= gap_next and i > 0:
-                    merged[i - 1]["text"] = merged[i - 1]["text"].rstrip() + " " + cue["text"].lstrip()
-                    merged[i - 1]["end"] = cue["end"]
-                    merged.pop(i)
-                    changed = True
-                    break
-                if i + 1 < len(merged):
-                    merged[i + 1]["text"] = cue["text"].rstrip() + " " + merged[i + 1]["text"].lstrip()
-                    merged[i + 1]["start"] = cue["start"]
-                    merged.pop(i)
-                    changed = True
-                    break
+            if len(cue["text"]) >= min_chars:
+                continue
+            can_prev = i > 0 and not is_sentence_end(merged[i - 1]["text"])
+            can_next = i + 1 < len(merged) and not is_sentence_end(cue["text"])
+            prev_len = (len(merged[i - 1]["text"]) + 1 + len(cue["text"])) if can_prev else 999
+            next_len = (len(cue["text"]) + 1 + len(merged[i + 1]["text"])) if can_next else 999
+
+            # Merge with same-sentence neighbor first if within max_len
+            if can_prev and prev_len <= max_len and (not can_next or prev_len <= next_len):
+                merged[i - 1]["text"] = clean_cue_text(merged[i - 1]["text"] + " " + cue["text"])
+                merged[i - 1]["end"] = cue["end"]
+                merged.pop(i)
+                changed = True
+                break
+            if can_next and next_len <= max_len:
+                merged[i + 1]["text"] = clean_cue_text(cue["text"] + " " + merged[i + 1]["text"])
+                merged[i + 1]["start"] = cue["start"]
+                merged.pop(i)
+                changed = True
+                break
+            # Only for ultra-tiny trailing fragments (< 10 chars) allow fallback merge
+            if len(cue["text"]) < 10 and i > 0 and len(merged[i - 1]["text"]) + 1 + len(cue["text"]) <= 84:
+                merged[i - 1]["text"] = clean_cue_text(merged[i - 1]["text"] + " " + cue["text"])
+                merged[i - 1]["end"] = cue["end"]
+                merged.pop(i)
+                changed = True
+                break
     return merged
 
 
@@ -225,6 +313,13 @@ def wrap_wide(text: str, max_line: int = 76) -> str:
             if d < best_d:
                 best_d, best = d, i
     return text if best is None else text[:best] + r"\N" + text[best + 1:]
+
+
+def find_word_start(words: list[dict], predicate, fallback: float, after: float = 0.0) -> float:
+    for i, w in enumerate(words):
+        if w["start"] >= after and predicate(words, i):
+            return float(w["start"])
+    return fallback
 
 
 def fmt_srt(sec: float) -> str:
@@ -293,9 +388,9 @@ async def run(work_dir: pathlib.Path, copy_srt: pathlib.Path | None):
     audio_dir.mkdir(parents=True, exist_ok=True)
     narrations = load_narrations()
 
-    chosen_rate = "+5%"
+    chosen_rate = "+7%"
     results = []
-    for attempt_rate in ["+5%", "+8%", "+11%"]:
+    for attempt_rate in ["+7%", "+8%", "+10%"]:
         chosen_rate = attempt_rate
         print(f"Synthesizing 8 scenes with {VOICE} at rate={chosen_rate}...", flush=True)
         results = []
@@ -304,17 +399,52 @@ async def run(work_dir: pathlib.Path, copy_srt: pathlib.Path | None):
             results.append((snum, txt, mp3, words, dur))
         clip_durs = [SCENE_PADS[s][0] + dur + SCENE_PADS[s][1] for s, _, _, _, dur in results]
         total_vid = sum(clip_durs) - XFADE_SEC * (len(results) - 1)
-        print(f"Estimated total video duration: {total_vid:.2f}s (target <= 174s)", flush=True)
-        if total_vid <= 174.0:
+        print(f"Estimated total video duration: {total_vid:.2f}s (target <= 175.5s)", flush=True)
+        if total_vid <= 175.5:
             break
 
     scenes_meta = []
     all_subs = []
+    s1_transitions = {}
     cur_start = 0.0
     for idx, (snum, txt, mp3, words, dur) in enumerate(results):
         pad_pre, pad_post = SCENE_PADS[snum]
         clip_dur = pad_pre + dur + pad_post
         voice_start = cur_start + pad_pre
+
+        if snum == 1:
+            v_gap = find_word_start(
+                words,
+                lambda ws, i: norm_word(ws[i]["text"]) == "officials",
+                fallback=dur * 0.38,
+            )
+            v_us = find_word_start(
+                words,
+                lambda ws, i: (
+                    norm_word(ws[i]["text"]) == "the"
+                    and i + 1 < len(ws)
+                    and norm_word(ws[i + 1]["text"]) in ("us", "u")
+                ),
+                fallback=dur * 0.60,
+                after=v_gap + 0.5,
+            )
+            v_intro = find_word_start(
+                words,
+                lambda ws, i: (
+                    norm_word(ws[i]["text"]) == "built"
+                    and i + 1 < len(ws)
+                    and norm_word(ws[i + 1]["text"]) == "for"
+                ),
+                fallback=dur * 0.82,
+                after=v_us + 0.5,
+            )
+            s1_transitions = {
+                "t_gap": round(pad_pre + v_gap, 4),
+                "t_us": round(pad_pre + v_us, 4),
+                "t_intro": round(pad_pre + v_intro, 4),
+            }
+            print(f"  Scene 1 visual beat transitions: {s1_transitions}", flush=True)
+
         scenes_meta.append({
             "scene": snum,
             "mp3": str(mp3),
@@ -326,10 +456,9 @@ async def run(work_dir: pathlib.Path, copy_srt: pathlib.Path | None):
             "voice_start": round(voice_start, 4),
             "timeline_end": round(cur_start + clip_dur, 4),
         })
-        raw_chunks = group_subtitles(words)
-        ref_tokens = re.sub(r"\s+—\s+", "— ", txt).split()
-        pol = align_punctuation(raw_chunks, ref_tokens)
-        pol = merge_orphans(pol, min_chars=18)
+        aligned_words = align_word_punctuation(words, txt)
+        raw_chunks = group_subtitles(aligned_words, max_chars=74)
+        pol = merge_orphans(raw_chunks, min_chars=18, max_len=76)
         for c in pol:
             all_subs.append({
                 "start": voice_start + c["start"],
@@ -376,8 +505,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         shutil.copy2(SRT_OUT, copy_srt)
 
     bgm_wav = work_dir / "bgm.wav"
-    print(f"Generating subtle ambient BGM ({total_dur:.2f}s)...", flush=True)
-    generate_ambient_bgm(total_dur + 0.5, bgm_wav)
+    target_bgm_dur = total_dur + 0.5
+    if bgm_wav.exists() and abs(ffprobe_duration(bgm_wav) - target_bgm_dur) < 0.1:
+        print(f"Reusing existing ambient BGM ({target_bgm_dur:.2f}s)...", flush=True)
+    else:
+        print(f"Generating original ambient BGM ({total_dur:.2f}s)...", flush=True)
+        generate_ambient_bgm(target_bgm_dur, bgm_wav)
 
     inputs = ["-i", str(bgm_wav)]
     filter_parts = [f"[0:a]atrim=0:{total_dur:.3f},asetpts=PTS-STARTPTS[bgm]"]
@@ -415,12 +548,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         "rate": chosen_rate,
         "xfade_sec": XFADE_SEC,
         "total_duration": round(total_dur, 4),
+        "s1_transitions": s1_transitions,
         "scenes": scenes_meta,
         "subtitle_count": len(all_subs),
     }
     (work_dir / "scene_timings.json").write_text(json.dumps(timings_out, indent=2), encoding="utf-8")
     short_cues = [s for s in all_subs if len(s["text"]) < 18]
-    print(f"Done! total_duration={total_dur:.2f}s, cues={len(all_subs)}, short_orphans={len(short_cues)}")
+    print(f"Done! total_duration={total_dur:.2f}s, rate={chosen_rate}, cues={len(all_subs)}, short_orphans={len(short_cues)}")
 
 
 def main():

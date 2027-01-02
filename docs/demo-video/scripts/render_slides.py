@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render custom 1920x1080 HTML/CSS slides for the Survive72 contest demo video."""
+"""Render all 6 custom 1920x1080 HTML/CSS/SVG slides for the Survive72 contest demo video."""
 
 import argparse
 import base64
@@ -7,6 +7,7 @@ import pathlib
 from playwright.sync_api import sync_playwright
 
 DEMO_DIR = pathlib.Path(__file__).resolve().parents[1]
+ASSETS_DIR = DEMO_DIR / "assets"
 SLIDES_DIR = DEMO_DIR / "slides"
 SHOTS_DIR = DEMO_DIR / "screenshots"
 DEFAULT_WORK_DIR = DEMO_DIR / ".work"
@@ -29,6 +30,7 @@ html, body {
   width: 1920px; height: 1080px; position: relative;
   padding: 54px 96px 104px; display: flex; flex-direction: column; justify-content: space-between;
 }
+.canvas.s1 { padding: 46px 96px 104px; }
 .grid-bg {
   position: absolute; inset: 0; pointer-events: none; opacity: 0.14;
   background-image:
@@ -45,6 +47,11 @@ html, body {
   position: absolute; width: 520px; height: 520px; border-radius: 999px;
   background: rgba(245, 158, 11, 0.12); filter: blur(110px); bottom: -160px; left: -120px; pointer-events: none;
 }
+.glow-red {
+  position: absolute; width: 520px; height: 520px; border-radius: 999px;
+  background: rgba(239, 68, 68, 0.10); filter: blur(120px); top: 180px; right: 200px; pointer-events: none;
+}
+.top-row { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; }
 .badge {
   display: inline-flex; align-items: center; gap: 10px;
   padding: 9px 18px; border-radius: 999px;
@@ -56,127 +63,87 @@ html, body {
   border-color: rgba(251, 191, 36, 0.45);
   background: rgba(180, 83, 9, 0.25); color: #fcd34d;
 }
+.badge-red {
+  border-color: rgba(248, 113, 113, 0.5);
+  background: rgba(127, 29, 29, 0.35); color: #fecaca;
+}
+.svg-wrap svg {
+  display: block; width: 100%; height: auto;
+  border-radius: 20px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.50);
+}
 .mono { font-family: "Noto Sans Mono CJK JP", "DejaVu Sans Mono", ui-monospace, monospace; }
 """
 
 
-def slide_01_title() -> str:
+def slide_01a_map_jp(jp_svg: str) -> str:
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>{COMMON_CSS}
-.top-row {{ display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; }}
 .main {{
-  display: grid; grid-template-columns: 0.96fr 1.04fr; gap: 58px; align-items: center;
-  position: relative; z-index: 2; flex: 1; padding: 14px 0 10px;
+  display: grid; grid-template-columns: 816px 860px; gap: 52px; align-items: center;
+  position: relative; z-index: 2; flex: 1; padding: 12px 0;
 }}
 .kicker {{
-  font-size: 22px; font-weight: 700; color: #f59e0b; letter-spacing: 0.05em;
-  display: flex; align-items: center; gap: 12px; margin-bottom: 14px;
+  font-size: 20px; font-weight: 800; color: #f59e0b; letter-spacing: 0.06em;
+  display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+  text-transform: uppercase;
 }}
 .dot-red {{
   width: 13px; height: 13px; border-radius: 50%; background: #ef4444;
   box-shadow: 0 0 18px rgba(239,68,68,0.9);
 }}
 h1 {{
-  font-size: 108px; font-weight: 800; letter-spacing: -0.04em; line-height: 0.98;
+  font-size: 104px; font-weight: 800; letter-spacing: -0.04em; line-height: 0.96;
   color: #ffffff;
 }}
 h1 span {{ color: #2dd4bf; }}
+.headline {{
+  margin-top: 22px; font-size: 38px; font-weight: 800; line-height: 1.18;
+  letter-spacing: -0.02em; color: #fecaca;
+}}
 .subtitle {{
-  margin-top: 20px; font-size: 29px; line-height: 1.38; color: #cbd5e1; font-weight: 500;
-  max-width: 720px;
+  margin-top: 12px; font-size: 24px; line-height: 1.42; color: #cbd5e1; font-weight: 500;
 }}
-.us-card {{
-  margin-top: 30px; padding: 24px 28px; border-radius: 22px;
-  background: rgba(15, 23, 42, 0.86);
-  border: 1px solid rgba(251, 191, 36, 0.42);
-  box-shadow: 0 18px 46px rgba(0,0,0,0.34);
-}}
-.us-tag {{
-  font-size: 15px; font-weight: 800; color: #fcd34d; letter-spacing: 0.09em; text-transform: uppercase;
-  margin-bottom: 10px;
-}}
-.us-row {{
-  font-size: 21px; color: #f1f5f9; font-weight: 700; line-height: 1.4;
-}}
-.us-sub {{
-  font-size: 17px; color: #cbd5e1; margin-top: 4px; line-height: 1.42;
-}}
-.chips {{ display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }}
-.chip {{
-  padding: 9px 16px; border-radius: 12px; font-size: 17px; font-weight: 600;
-  background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.24); color: #e2e8f0;
-}}
-.card {{
-  background: rgba(15, 23, 42, 0.90);
-  border: 1px solid rgba(248, 113, 113, 0.34);
-  border-radius: 26px; padding: 34px 38px 28px;
-  box-shadow: 0 28px 80px rgba(0,0,0,0.48);
-}}
-.card-header {{
-  display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px;
-}}
-.card-title {{ font-size: 24px; font-weight: 800; color: #fecaca; }}
-.card-sub {{ font-size: 16px; color: #94a3b8; }}
 .kpis {{
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 28px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 30px;
 }}
 .kpi {{
-  padding: 20px 14px; border-radius: 18px; text-align: center;
-  background: rgba(127, 29, 29, 0.44); border: 1px solid rgba(248, 113, 113, 0.48);
+  padding: 24px 16px; border-radius: 20px; text-align: center;
+  background: rgba(127, 29, 29, 0.42); border: 1.5px solid rgba(248, 113, 113, 0.50);
+  box-shadow: 0 16px 36px rgba(0,0,0,0.32);
 }}
 .kpi.amber {{
-  background: rgba(120, 53, 15, 0.36); border-color: rgba(251, 191, 36, 0.48);
+  background: rgba(120, 53, 15, 0.36); border-color: rgba(251, 191, 36, 0.50);
 }}
-.kpi .num {{ font-size: 52px; font-weight: 800; color: #fca5a5; letter-spacing: -0.03em; line-height: 1.05; }}
+.kpi .num {{ font-size: 56px; font-weight: 800; color: #fca5a5; letter-spacing: -0.03em; line-height: 1.04; }}
 .kpi.amber .num {{ color: #fcd34d; }}
-.kpi .lbl {{ font-size: 16px; font-weight: 700; color: #f8fafc; margin-top: 6px; }}
-.kpi .detail {{ font-size: 13px; color: #cbd5e1; margin-top: 2px; }}
-.chart-title {{ font-size: 16px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px; }}
-.bar-row {{ margin-bottom: 18px; }}
-.bar-meta {{ display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }}
-.bar-name {{ font-size: 21px; font-weight: 700; color: #f1f5f9; }}
-.bar-val {{ font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }}
-.bar-track {{ height: 18px; border-radius: 999px; background: rgba(51, 65, 85, 0.85); overflow: hidden; }}
-.bar-fill {{ height: 100%; border-radius: 999px; }}
-.source {{ margin-top: 14px; font-size: 14px; color: #94a3b8; line-height: 1.4; }}
+.kpi .lbl {{ font-size: 18px; font-weight: 800; color: #f8fafc; margin-top: 8px; }}
+.kpi .detail {{ font-size: 14px; color: #e2e8f0; margin-top: 4px; opacity: 0.9; }}
+.meta-card {{
+  margin-top: 24px; padding: 18px 24px; border-radius: 16px;
+  background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.25);
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+}}
+.meta-card .left {{ font-size: 18px; font-weight: 700; color: #f1f5f9; }}
+.meta-card .right {{ font-size: 15px; color: #94a3b8; text-align: right; }}
+.map-box {{ width: 860px; height: 720px; display: flex; align-items: center; justify-content: center; }}
 .footer {{
   display: flex; justify-content: space-between; align-items: center;
-  position: relative; z-index: 2; font-size: 18px; color: #94a3b8;
-  padding-top: 14px; border-top: 1px solid rgba(148,163,184,0.18);
+  position: relative; z-index: 2; font-size: 17px; color: #94a3b8;
+  padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.18);
 }}
-</style></head><body><div class="canvas">
-  <div class="grid-bg"></div><div class="glow-teal"></div><div class="glow-amber"></div>
+</style></head><body><div class="canvas s1">
+  <div class="grid-bg"></div><div class="glow-teal"></div><div class="glow-red"></div>
   <div class="top-row">
-    <div class="badge">BUILT ON AWS AMPLIFY &nbsp;·&nbsp; SOCIAL GOOD</div>
-    <div class="badge badge-amber">JAPAN &amp; US EARTHQUAKE PREPAREDNESS</div>
+    <div class="badge">AWS AMPLIFY YOUR IDEAS COMPETITION &nbsp;·&nbsp; SOCIAL GOOD</div>
+    <div class="badge badge-red">JAPAN EARTHQUAKE RISK</div>
   </div>
   <div class="main">
     <div>
-      <div class="kicker"><span class="dot-red"></span>72-HOUR WINTER EARTHQUAKE SELF-CHECK</div>
+      <div class="kicker"><span class="dot-red"></span>72-Hour Winter Earthquake Self-Check</div>
       <h1>Survive<span>72</span></h1>
-      <p class="subtitle">Rehearse 72 winter hours without power or water — before a megaquake exposes your blind spots.</p>
-      <div class="us-card">
-        <div class="us-tag">Similar Threats in the United States</div>
-        <div class="us-row">Cascadia Subduction Zone (M8.7–9.2)</div>
-        <div class="us-sub">15–30m coastal tsunami · 13k–25k deaths · FEMA advises <strong>“2 Weeks Ready”</strong></div>
-        <div class="us-sub" style="margin-top:8px; color:#fde68a;">Also covers San Andreas (M7.8) &amp; New Madrid (M7.7) — home stockpiles are critical.</div>
-      </div>
-      <div class="chips">
-        <div class="chip">No Sign-In Guest Mode</div>
-        <div class="chip">Zero-PII Area Lookup</div>
-        <div class="chip">0-Byte Fridge Card</div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title">Nankai Trough Megaquake (Japan)</div>
-        <div class="card-sub">Cabinet Office 2025 Max Estimate</div>
-      </div>
+      <div class="headline">Nankai Trough Megaquake<br/>(Magnitude 8–9)</div>
+      <p class="subtitle">A maximum-class subduction quake off Japan's Pacific coast threatens major cities across Honshu, Shikoku, and Kyushu.</p>
       <div class="kpis">
-        <div class="kpi amber">
-          <div class="num">~80%</div>
-          <div class="lbl">Within 30 Years</div>
-          <div class="detail">M8–9 probability</div>
-        </div>
         <div class="kpi">
           <div class="num">34m</div>
           <div class="lbl">Max Tsunami</div>
@@ -187,21 +154,239 @@ h1 span {{ color: #2dd4bf; }}
           <div class="lbl">Projected Deaths</div>
           <div class="detail">~215K from tsunami</div>
         </div>
+        <div class="kpi amber">
+          <div class="num">~80%</div>
+          <div class="lbl">Within 30 Years</div>
+          <div class="detail">Could strike tomorrow</div>
+        </div>
       </div>
-      <div class="chart-title">Household Stockpile Gap (Japan · Target: 3–7+ Days)</div>
-      <div class="bar-row">
-        <div class="bar-meta"><span class="bar-name">Basic Quake Supplies</span><span class="bar-val" style="color:#f59e0b">46.1%</span></div>
-        <div class="bar-track"><div class="bar-fill" style="width:46.1%; background:linear-gradient(90deg,#d97706,#fbbf24);"></div></div>
+      <div class="meta-card">
+        <div class="left">12.3M evacuees · Winter blackout scenario</div>
+        <div class="right">Source: Cabinet Office of Japan<br/>Mar 2025 Max Estimate</div>
       </div>
-      <div class="bar-row">
-        <div class="bar-meta"><span class="bar-name">Portable Toilets (3+ days)</span><span class="bar-val" style="color:#fb7185">27.2%</span></div>
-        <div class="bar-track"><div class="bar-fill" style="width:27.2%; background:linear-gradient(90deg,#e11d48,#fb7185);"></div></div>
+    </div>
+    <div class="map-box svg-wrap">
+      {jp_svg}
+    </div>
+  </div>
+  <div class="footer">
+    <span>survive72.amplify.app</span>
+    <span>#AWSAmplifyCompetition</span>
+  </div>
+</div></body></html>"""
+
+
+def slide_01b_gap(jp_svg: str) -> str:
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{COMMON_CSS}
+.main {{
+  display: grid; grid-template-columns: 1024px 648px; gap: 56px; align-items: center;
+  position: relative; z-index: 2; flex: 1; padding: 12px 0;
+}}
+.kicker {{
+  font-size: 19px; font-weight: 800; color: #fcd34d; letter-spacing: 0.08em;
+  text-transform: uppercase; margin-bottom: 14px;
+}}
+h2 {{
+  font-size: 64px; font-weight: 800; line-height: 1.06; letter-spacing: -0.03em; color: #fff;
+}}
+h2 span {{ color: #fb7185; }}
+.lead {{
+  margin-top: 14px; font-size: 24px; color: #cbd5e1; line-height: 1.4;
+}}
+.bars-card {{
+  margin-top: 30px; padding: 34px 38px; border-radius: 24px;
+  background: rgba(15, 23, 42, 0.90); border: 1.5px solid rgba(248, 113, 113, 0.34);
+  box-shadow: 0 24px 64px rgba(0,0,0,0.42);
+}}
+.bar-row {{ margin-bottom: 28px; }}
+.bar-row:last-child {{ margin-bottom: 0; }}
+.bar-meta {{ display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }}
+.bar-name {{ font-size: 27px; font-weight: 700; color: #f8fafc; }}
+.bar-note {{ font-size: 17px; font-weight: 600; color: #94a3b8; margin-left: 10px; }}
+.bar-val {{ font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }}
+.bar-track {{
+  height: 28px; border-radius: 999px; background: rgba(51, 65, 85, 0.85); overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}}
+.bar-fill {{ height: 100%; border-radius: 999px; }}
+.outages {{
+  margin-top: 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+}}
+.out-pill {{
+  padding: 18px 20px; border-radius: 18px; text-align: center;
+  background: rgba(30, 41, 59, 0.86); border: 1px solid rgba(251, 191, 36, 0.38);
+}}
+.out-pill .v {{ font-size: 32px; font-weight: 800; color: #fde68a; letter-spacing: -0.02em; }}
+.out-pill .k {{ font-size: 16px; font-weight: 600; color: #cbd5e1; margin-top: 4px; }}
+.src {{ margin-top: 14px; font-size: 15px; color: #94a3b8; }}
+.side-card {{
+  position: relative; border-radius: 26px; overflow: hidden;
+  background: #08101c; border: 1.5px solid rgba(45, 212, 191, 0.35);
+  box-shadow: 0 28px 80px rgba(0,0,0,0.48);
+  padding: 20px;
+}}
+.side-map {{
+  opacity: 0.24; filter: blur(2.6px) saturate(0.75);
+  transform: scale(1.06);
+}}
+.side-overlay {{
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  padding: 40px; text-align: center;
+  background: radial-gradient(circle at center, rgba(11,18,32,0.58) 0%, rgba(11,18,32,0.90) 100%);
+}}
+.so-badge {{
+  padding: 9px 18px; border-radius: 999px; font-size: 15px; font-weight: 800;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  background: rgba(15, 118, 110, 0.40); border: 1px solid #2dd4bf; color: #99f6e4;
+  margin-bottom: 20px;
+}}
+.so-title {{
+  font-size: 46px; font-weight: 800; line-height: 1.12; color: #ffffff; letter-spacing: -0.02em;
+}}
+.so-title span {{ color: #2dd4bf; }}
+.so-sub {{
+  margin-top: 18px; font-size: 22px; color: #e2e8f0; line-height: 1.45; max-width: 440px;
+}}
+.so-stats {{
+  margin-top: 28px; padding: 18px 26px; border-radius: 18px;
+  background: rgba(15, 23, 42, 0.90); border: 1px solid rgba(248, 113, 113, 0.42);
+  font-size: 20px; font-weight: 700; color: #fecaca;
+}}
+.footer {{
+  display: flex; justify-content: space-between; align-items: center;
+  position: relative; z-index: 2; font-size: 17px; color: #94a3b8;
+  padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.18);
+}}
+</style></head><body><div class="canvas s1">
+  <div class="grid-bg"></div><div class="glow-teal"></div><div class="glow-amber"></div>
+  <div class="top-row">
+    <div class="badge badge-amber">HOUSEHOLD PREPAREDNESS GAP</div>
+    <div class="badge">OFFICIAL TARGET: 3–7+ DAYS</div>
+  </div>
+  <div class="main">
+    <div>
+      <div class="kicker">Cabinet Office Survey · Aug 2025 (n=1,707)</div>
+      <h2>Stockpiles lag far<br/><span>behind the threat.</span></h2>
+      <p class="lead">Most homes lack the sanitation and winter gear to stay put for 72 hours.</p>
+      <div class="bars-card">
+        <div class="bar-row">
+          <div class="bar-meta">
+            <div><span class="bar-name">Basic Quake Supplies</span><span class="bar-note">food, water &amp; meds</span></div>
+            <span class="bar-val" style="color:#fbbf24">46.1%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:46.1%; background:linear-gradient(90deg,#d97706,#fbbf24);"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta">
+            <div><span class="bar-name">Portable Toilets</span><span class="bar-note">3+ days stock</span></div>
+            <span class="bar-val" style="color:#fb7185">27.2%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:27.2%; background:linear-gradient(90deg,#e11d48,#fb7185);"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta">
+            <div><span class="bar-name">Cold-Weather Gear</span><span class="bar-note">3+ days stock</span></div>
+            <span class="bar-val" style="color:#f87171">18.6%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:18.6%; background:linear-gradient(90deg,#dc2626,#f87171);"></div></div>
+        </div>
       </div>
-      <div class="bar-row">
-        <div class="bar-meta"><span class="bar-name">Cold-Weather Gear (3+ days)</span><span class="bar-val" style="color:#f87171">18.6%</span></div>
-        <div class="bar-track"><div class="bar-fill" style="width:18.6%; background:linear-gradient(90deg,#dc2626,#f87171);"></div></div>
+      <div class="outages">
+        <div class="out-pill"><div class="v">36.9M</div><div class="k">Water Outages</div></div>
+        <div class="out-pill"><div class="v">35.7M</div><div class="k">Sewer Shutoffs</div></div>
+        <div class="out-pill"><div class="v">29.5M</div><div class="k">Power Outages</div></div>
       </div>
-      <div class="source">Sources: Cabinet Office of Japan (Mar &amp; Aug 2025, n=1,707) · FEMA Region X / USGS</div>
+      <div class="src">Sources: Cabinet Office Public Opinion Survey (Aug 2025) &amp; Nankai Trough Max Estimate (Mar 2025)</div>
+    </div>
+    <div class="side-card">
+      <div class="side-map svg-wrap">{jp_svg}</div>
+      <div class="side-overlay">
+        <div class="so-badge">Winter Quake Self-Check</div>
+        <div class="so-title">72 Hours<br/><span>Without Lifelines</span></div>
+        <div class="so-sub">What happens when taps stop, toilets cannot flush, and indoor temperatures plunge overnight?</div>
+        <div class="so-stats">Over 70% lack 3-day portable toilets<br/>Over 81% lack 3-day winter gear</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>survive72.amplify.app</span>
+    <span>#AWSAmplifyCompetition</span>
+  </div>
+</div></body></html>"""
+
+
+def slide_01c_map_us(us_svg: str) -> str:
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{COMMON_CSS}
+.main {{
+  display: grid; grid-template-columns: 1140px 548px; gap: 40px; align-items: center;
+  position: relative; z-index: 2; flex: 1; padding: 12px 0;
+}}
+.map-box {{ width: 1140px; height: 620px; display: flex; align-items: center; justify-content: center; }}
+.side {{ display: flex; flex-direction: column; gap: 18px; }}
+.kicker {{
+  font-size: 17px; font-weight: 800; color: #fcd34d; letter-spacing: 0.08em; text-transform: uppercase;
+}}
+h2 {{
+  font-size: 62px; font-weight: 800; line-height: 1.04; letter-spacing: -0.03em; color: #fff;
+}}
+h2 span {{ color: #2dd4bf; }}
+.sc-card {{
+  padding: 20px 24px; border-radius: 18px;
+  background: rgba(15, 23, 42, 0.90);
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  box-shadow: 0 18px 42px rgba(0,0,0,0.34);
+}}
+.sc-card.cas {{ border-color: rgba(248, 113, 113, 0.55); background: rgba(69, 10, 10, 0.30); }}
+.sc-card.sa {{ border-color: rgba(251, 191, 36, 0.55); background: rgba(69, 26, 3, 0.28); }}
+.sc-card.nm {{ border-color: rgba(192, 132, 252, 0.55); background: rgba(46, 16, 101, 0.30); }}
+.sc-top {{ display: flex; justify-content: space-between; align-items: baseline; }}
+.sc-name {{ font-size: 23px; font-weight: 800; color: #f8fafc; }}
+.sc-mag {{ font-size: 22px; font-weight: 800; color: #fca5a5; }}
+.sc-card.sa .sc-mag {{ color: #fcd34d; }}
+.sc-card.nm .sc-mag {{ color: #d8b4fe; }}
+.sc-desc {{ font-size: 17px; color: #e2e8f0; margin-top: 6px; line-height: 1.38; }}
+.cta-box {{
+  padding: 20px 24px; border-radius: 18px;
+  background: linear-gradient(135deg, rgba(15,118,110,0.38), rgba(15,23,42,0.92));
+  border: 1.5px solid rgba(45, 212, 191, 0.55);
+  font-size: 19px; font-weight: 700; color: #ccfbf1; line-height: 1.4;
+}}
+.footer {{
+  display: flex; justify-content: space-between; align-items: center;
+  position: relative; z-index: 2; font-size: 17px; color: #94a3b8;
+  padding-top: 12px; border-top: 1px solid rgba(148,163,184,0.18);
+}}
+</style></head><body><div class="canvas s1">
+  <div class="grid-bg"></div><div class="glow-teal"></div><div class="glow-amber"></div>
+  <div class="top-row">
+    <div class="badge badge-amber">UNITED STATES SEISMIC RISK</div>
+    <div class="badge">HOME STOCKPILES JUST AS CRITICAL</div>
+  </div>
+  <div class="main">
+    <div class="map-box svg-wrap">
+      {us_svg}
+    </div>
+    <div class="side">
+      <div>
+        <div class="kicker">Same Preparedness Reality</div>
+        <h2>Not just <span>Japan.</span></h2>
+      </div>
+      <div class="sc-card cas">
+        <div class="sc-top"><span class="sc-name">Cascadia Zone</span><span class="sc-mag">M8.7–9.2</span></div>
+        <div class="sc-desc">15–30m tsunami · 13k–25k deaths<br/>FEMA urges <strong>“2 Weeks Ready”</strong></div>
+      </div>
+      <div class="sc-card sa">
+        <div class="sc-top"><span class="sc-name">San Andreas Fault</span><span class="sc-mag">M7.8</span></div>
+        <div class="sc-desc">“The Big One” · Aqueduct breaks, fires &amp; multi-day blackouts</div>
+      </div>
+      <div class="sc-card nm">
+        <div class="sc-top"><span class="sc-name">New Madrid Zone</span><span class="sc-mag">M7.7</span></div>
+        <div class="sc-desc">8 central states · 2.6M blackouts · 7.2M displaced residents</div>
+      </div>
+      <div class="cta-box">
+        Built-in Japan &amp; US presets — test your household kit in minutes.
+      </div>
     </div>
   </div>
   <div class="footer">
@@ -516,10 +701,19 @@ def main():
     SLIDES_DIR.mkdir(parents=True, exist_ok=True)
 
     intro_path = SHOTS_DIR / "01_intro.png"
+    jp_svg_path = ASSETS_DIR / "map_jp.svg"
+    us_svg_path = ASSETS_DIR / "map_us.svg"
     assert intro_path.exists(), f"Missing {intro_path} — run capture_live.py first!"
+    assert jp_svg_path.exists(), f"Missing {jp_svg_path}!"
+    assert us_svg_path.exists(), f"Missing {us_svg_path}!"
+
+    jp_svg = jp_svg_path.read_text(encoding="utf-8")
+    us_svg = us_svg_path.read_text(encoding="utf-8")
 
     slides = [
-        ("slide_01_title", slide_01_title()),
+        ("slide_01a_map_jp", slide_01a_map_jp(jp_svg)),
+        ("slide_01b_gap", slide_01b_gap(jp_svg)),
+        ("slide_01c_map_us", slide_01c_map_us(us_svg)),
         ("slide_06_architecture", slide_06_architecture()),
         ("slide_07_toolkit_cost", slide_07_toolkit_cost()),
         ("slide_08_closing", slide_08_closing(b64_img(intro_path))),
@@ -536,7 +730,7 @@ def main():
             hf = html_dir / f"{name}.html"
             hf.write_text(html, encoding="utf-8")
             page.goto(hf.as_uri(), wait_until="load")
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(250)
             out_png = SLIDES_DIR / f"{name}.png"
             page.screenshot(path=str(out_png))
             print(f"Rendered {out_png} ({out_png.stat().st_size // 1024} KB)")

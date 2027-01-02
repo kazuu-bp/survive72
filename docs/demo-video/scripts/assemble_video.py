@@ -179,7 +179,7 @@ def main():
 
     work_dir = args.work_dir.resolve()
     out_mp4 = args.out_mp4.resolve() if args.out_mp4 else (work_dir / "survive72_demo.mp4")
-    clips_dir = work_dir / "clips_v2"
+    clips_dir = work_dir / "clips_v3"
     clips_dir.mkdir(parents=True, exist_ok=True)
     chrome = args.chrome_path if pathlib.Path(args.chrome_path).exists() else None
 
@@ -193,14 +193,25 @@ def main():
 
     bars = render_bars(work_dir / "overlays", chrome)
 
-    # Scene 1: Title slide (Nankai Trough + US risks) -> Intro screen (~4.9s tail matching cue)
-    s1_xf = 0.60
-    d1b = 4.90
-    d1a = sdur[1] - d1b + s1_xf
-    s01a, s01b, s01 = clips_dir / "s01a.mp4", clips_dir / "s01b.mp4", clips_dir / "s01.mp4"
-    make_slide_clip(SLIDES_DIR / "slide_01_title.png", d1a, s01a, zoom_end=1.028)
-    make_web_image_clip(SHOTS_DIR / "01_intro.png", d1b, s01b, bars["bar_live"], zoom_end=1.022)
-    xfade_join([(s01a, d1a), (s01b, d1b)], s1_xf, s01)
+    # Scene 1: 4 word-synced beats (JP map -> Preparedness Gap -> US map -> live Intro screen)
+    s1_xf = 0.50
+    s1_tr = timings["s1_transitions"]
+    t_gap = float(s1_tr["t_gap"])
+    t_us = float(s1_tr["t_us"])
+    t_intro = float(s1_tr["t_intro"])
+    d1a = t_gap + s1_xf / 2.0
+    d1b = (t_us - t_gap) + s1_xf
+    d1c = (t_intro - t_us) + s1_xf
+    d1d = (sdur[1] - t_intro) + s1_xf / 2.0
+    assert min(d1a, d1b, d1c, d1d) >= 2.0, f"Scene 1 beat too short: {(d1a, d1b, d1c, d1d)}"
+    s01a, s01b, s01c, s01d, s01 = [
+        clips_dir / n for n in ("s01a.mp4", "s01b.mp4", "s01c.mp4", "s01d.mp4", "s01.mp4")
+    ]
+    make_slide_clip(SLIDES_DIR / "slide_01a_map_jp.png", d1a, s01a, zoom_end=1.028)
+    make_slide_clip(SLIDES_DIR / "slide_01b_gap.png", d1b, s01b, zoom_end=1.026)
+    make_slide_clip(SLIDES_DIR / "slide_01c_map_us.png", d1c, s01c, zoom_end=1.028)
+    make_web_image_clip(SHOTS_DIR / "01_intro.png", d1d, s01d, bars["bar_live"], zoom_end=1.024)
+    xfade_join([(s01a, d1a), (s01b, d1b), (s01c, d1c), (s01d, d1d)], s1_xf, s01)
 
     # Scene 2: Setup live recording
     s02 = clips_dir / "s02.mp4"
@@ -228,6 +239,7 @@ def main():
     s5_xf = 0.35
     d5a, d5b, d5c = 5.40, 10.60, 4.30
     d5d = sdur[5] - (d5a + d5b + d5c - 3 * s5_xf)
+    assert d5d >= 2.0, f"Scene 5 fridge card hold too short: {d5d:.2f}s"
     s05a, s05b, s05c, s05d, s05 = [clips_dir / n for n in ("s05a.mp4", "s05b.mp4", "s05c.mp4", "s05d.mp4", "s05.mp4")]
     make_web_video_slice(main_vid, marks["scene5a_start"], marks["scene5a_end"], d5a, s05a, bars["bar_live"])
     make_web_video_slice(share_vid, 0.0, min(10.20, ts["share_duration"]), d5b, s05b, bars["bar_share"])
@@ -241,7 +253,7 @@ def main():
     make_slide_clip(SLIDES_DIR / "slide_07_toolkit_cost.png", sdur[7], s07, zoom_end=1.024)
     make_slide_clip(SLIDES_DIR / "slide_08_closing.png", sdur[8], s08, zoom_end=1.024, fade_out=1.0)
 
-    vid_only = work_dir / "video_subtitled_v2.mp4"
+    vid_only = work_dir / "video_subtitled_v3.mp4"
     all_clips = [(c, sdur[i]) for i, c in enumerate((s01, s02, s03, s04, s05, s06, s07, s08), 1)]
     xfade_join(all_clips, xf, vid_only, extra_ass=ASS_FILE)
 
