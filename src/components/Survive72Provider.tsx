@@ -52,6 +52,7 @@ interface PersistedSessionState {
   waterGuess: WaterGuessPerPersonPerDay;
   profile: HouseholdProfile;
   stock: HouseholdStock;
+  deficitChecked: Partial<Record<StockDeficitId, boolean>>;
   supplementalChecked: SupplementalChecklistState;
   area: AreaLookupResult;
   scenarioId?: DisasterScenarioId;
@@ -98,6 +99,8 @@ interface Survive72ContextValue {
   updateStock: (patch: Partial<HouseholdStock>) => void;
   resetStock: () => void;
   applyStockFix: (id: StockDeficitId) => void;
+  deficitChecked: Partial<Record<StockDeficitId, boolean>>;
+  toggleDeficitChecked: (id: StockDeficitId) => void;
   supplementalChecked: SupplementalChecklistState;
   toggleSupplemental: (id: SupplementalItemId) => void;
   area: AreaLookupResult;
@@ -134,6 +137,9 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
   const [stock, setStockState] = useState<HouseholdStock>(
     DEFAULT_HOUSEHOLD_STOCK,
   );
+  const [deficitChecked, setDeficitCheckedState] = useState<
+    Partial<Record<StockDeficitId, boolean>>
+  >({});
   const [supplementalChecked, setSupplementalCheckedState] =
     useState<SupplementalChecklistState>(DEFAULT_SUPPLEMENTAL_CHECKED);
   const [area, setAreaState] = useState<AreaLookupResult>(
@@ -204,6 +210,9 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
           if (parsed.stock) {
             setStockState(normalizeHouseholdStock(parsed.stock));
           }
+          if (parsed.deficitChecked && typeof parsed.deficitChecked === "object") {
+            setDeficitCheckedState({ ...parsed.deficitChecked });
+          }
           if (parsed.supplementalChecked) {
             setSupplementalCheckedState({
               ...DEFAULT_SUPPLEMENTAL_CHECKED,
@@ -262,6 +271,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
         waterGuess,
         profile,
         stock,
+        deficitChecked,
         supplementalChecked,
         area,
         scenarioId: effectiveScenarioId,
@@ -280,6 +290,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     waterGuess,
     profile,
     stock,
+    deficitChecked,
     supplementalChecked,
     area,
     effectiveScenarioId,
@@ -375,11 +386,32 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
 
   const updateStock = useCallback((patch: Partial<HouseholdStock>) => {
     setStockState((prev) => normalizeHouseholdStock({ ...prev, ...patch }));
+    const keysToClear: StockDeficitId[] = [];
+    if ("waterLiters" in patch) keysToClear.push("water");
+    if ("foodMeals" in patch) keysToClear.push("foodMeals");
+    if ("toiletUses" in patch) keysToClear.push("toilets");
+    if ("diapers" in patch) keysToClear.push("diapers");
+    if ("batteryCap" in patch || "hasLight" in patch) keysToClear.push("power");
+    if ("gasCans" in patch) keysToClear.push("gasCans");
+    if ("warmthLevel" in patch) keysToClear.push("warmthLevel");
+    if ("neighborLevel" in patch) keysToClear.push("neighborLevel");
+    if (keysToClear.length > 0) {
+      setDeficitCheckedState((prev) => {
+        const hasAny = keysToClear.some((k) => prev[k]);
+        if (!hasAny) return prev;
+        const next = { ...prev };
+        for (const k of keysToClear) {
+          delete next[k];
+        }
+        return next;
+      });
+    }
   }, []);
 
   const resetStock = useCallback(() => {
     setWaterGuessState(DEFAULT_WATER_GUESS);
     setStockState(DEFAULT_HOUSEHOLD_STOCK);
+    setDeficitCheckedState({});
   }, []);
 
   const applyStockFix = useCallback(
@@ -388,6 +420,13 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     },
     [profile],
   );
+
+  const toggleDeficitChecked = useCallback((id: StockDeficitId) => {
+    setDeficitCheckedState((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  }, []);
 
   const toggleSupplemental = useCallback((id: SupplementalItemId) => {
     setSupplementalCheckedState((prev) => ({
@@ -450,6 +489,8 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       updateStock,
       resetStock,
       applyStockFix,
+      deficitChecked,
+      toggleDeficitChecked,
       supplementalChecked,
       toggleSupplemental,
       area,
@@ -486,6 +527,8 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       updateStock,
       resetStock,
       applyStockFix,
+      deficitChecked,
+      toggleDeficitChecked,
       supplementalChecked,
       toggleSupplemental,
       area,

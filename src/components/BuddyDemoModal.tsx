@@ -229,7 +229,11 @@ export function BuddyDemoModal({
           </div>
         )}
 
-        {/* Strictly Hidden / Redacted RLS Boundary Demonstration */}
+        {/* Strictly Hidden / Redacted RLS Boundary Demonstration:
+            - public.household_plans has zero anon grant; owner reads/writes require auth.uid() = owner_id.
+            - Shared views call SECURITY DEFINER RPC public.get_buddy_plan(p_token uuid) with set search_path = ''.
+            - Private notes, owner_id, and email are excluded from the RPC return table.
+            - Fridge card memos stay strictly in browser React state (0 bytes sent to server). */}
         <div
           id="buddy-demo-blocked"
           className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50 p-4"

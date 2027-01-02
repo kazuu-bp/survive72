@@ -46,9 +46,28 @@ test.describe("Survive72 E2E", () => {
     await expect(page.locator("#scenario-btn-cascadia_csz")).toHaveCount(0);
 
     // Zero-PII guard strips street numbers before lookup leaves browser
+    // Also verify unmistakable gray-out overlay + spinner during postal search
+    await page.route("**/api/area-lookup", async (route) => {
+      await new Promise((r) => setTimeout(r, 450));
+      await route.continue();
+    });
     await page.fill("#area-input", "182-0026 Chofu 1-2-3");
     await expect(page.locator("#pii-guard-notice")).toBeVisible();
     await page.click("#area-lookup-btn");
+    await expect(page.locator("#area-lookup-btn")).toContainText("Searching…");
+    await expect(page.locator("#area-loading-overlay")).toBeVisible();
+    await expect(page.locator("#area-summary")).toHaveClass(/grayscale/);
+    await expect(page.locator("#scenario-selector-box")).toHaveClass(/grayscale/);
+    const spinnerBox = await page
+      .locator("#area-loading-overlay progress.loading-spinner")
+      .boundingBox();
+    expect(spinnerBox).not.toBeNull();
+    expect(spinnerBox!.width).toBeGreaterThanOrEqual(28);
+    expect(spinnerBox!.height).toBeGreaterThanOrEqual(28);
+    await expect(page.locator("#area-loading-overlay")).toBeHidden({
+      timeout: 10_000,
+    });
+    await page.unroute("**/api/area-lookup");
     await expect(page.locator("#area-summary")).toContainText("Chofu Daiichi");
     await expect(page.locator("#area-input")).toHaveValue("182-0026");
 
@@ -123,9 +142,25 @@ test.describe("Survive72 E2E", () => {
     await expect(page.locator("#outcome-deficits-list")).toContainText("24L");
     await expect(page.locator("#outcome-co-safety-note")).toBeVisible();
 
+    // Verify Section 1 deficits use non-disappearing checkboxes matching Section 2 & sync with fridge card
+    await page.click("#open-plan-btn");
+    await expect(page).toHaveURL(/\/plan/);
+    await expect(page.locator("#plan-gap-count")).toContainText("0 / 8");
+    await page.check("#gap-water");
+    await expect(page.locator('[data-deficit-id="water"]')).toBeVisible();
+    await expect(page.locator("#gap-water")).toBeChecked();
+    await expect(page.locator("#plan-gap-count")).toContainText("1 / 8");
+    await expect(
+      page.locator("#printable-fridge-card li", { hasText: "Drinking water" }),
+    ).toContainText("☑");
+    await page.uncheck("#gap-water");
+    await expect(page.locator("#plan-gap-count")).toContainText("0 / 8");
+    await expect(
+      page.locator("#printable-fridge-card li", { hasText: "Drinking water" }),
+    ).toContainText("☐");
+
     // Return to Step 1 -> select full target stock -> RANK S
-    await page.click("#fix-and-retry-btn");
-    await expect(page).toHaveURL(/\/\?fix=/);
+    await page.goto("/?step=setup");
     await page.click("#stock-water-36");
     await page.click("#stock-foodMeals-36");
     await page.click("#stock-toiletUses-50");
@@ -160,26 +195,37 @@ test.describe("Survive72 E2E", () => {
     await expect(page.locator("#car-tips-panel")).toContainText("half full");
     await expect(page.locator("#card-co-safety-note")).toBeVisible();
 
-    // Switch to Japanese and confirm no forbidden legacy words appear
+    // Confirm zero RLS / DB jargon in EN UI and demo modal
+    const planTextEn = (await page.locator("body").textContent()) ?? "";
+    expect(planTextEn).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
+
+    // Guest Buddy Demo <dialog> hides private notes and uses plain wording
+    await page.fill("#private-notes-input", "SECRET_GUEST_NOTE");
+    await page.click("#buddy-demo-btn");
+    await expect(page.locator("#buddy-demo-dialog")).toBeVisible();
+    const demoTextEn = (await page.locator("#buddy-demo-dialog").textContent()) ?? "";
+    expect(demoTextEn).toContain("Chofu Daiichi");
+    expect(demoTextEn).not.toContain("SECRET_GUEST_NOTE");
+    expect(demoTextEn).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
+    await page.click("#buddy-demo-close-btn");
+
+    // Switch to Japanese and confirm no forbidden legacy words or RLS jargon appear
     await page.click("#lang-toggle-btn");
-    const planTextJa = await page.locator("body").textContent();
+    const planTextJa = (await page.locator("body").textContent()) ?? "";
     expect(planTextJa).not.toContain("近隣バディ");
     expect(planTextJa).not.toContain("買い出し");
     expect(planTextJa).not.toContain("買い足し");
     expect(planTextJa).toContain("プラスで準備するもの");
+    expect(planTextJa).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
     await expect(page.locator("#printable-fridge-card")).not.toContainText(
       "~12 min",
     );
-    await page.click("#lang-toggle-btn");
-
-    // Guest Buddy Demo <dialog> hides private notes
-    await page.fill("#private-notes-input", "SECRET_GUEST_NOTE");
     await page.click("#buddy-demo-btn");
     await expect(page.locator("#buddy-demo-dialog")).toBeVisible();
-    const demoText = await page.locator("#buddy-demo-dialog").textContent();
-    expect(demoText).toContain("Chofu Daiichi");
-    expect(demoText).not.toContain("SECRET_GUEST_NOTE");
+    const demoTextJa = (await page.locator("#buddy-demo-dialog").textContent()) ?? "";
+    expect(demoTextJa).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
     await page.click("#buddy-demo-close-btn");
+    await page.click("#lang-toggle-btn");
 
     // Verify typing local-only card fields triggers ZERO network requests
     const outgoing: string[] = [];

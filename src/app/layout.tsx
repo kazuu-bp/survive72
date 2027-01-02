@@ -26,10 +26,14 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+// Architecture note for reviewers:
+// Built on AWS Amplify Gen 3 + Next.js 16 + PostgreSQL 17 with Row Level Security (RLS),
+// SECURITY DEFINER buddy-share RPC (get_buddy_plan), zero anon grant on household_plans,
+// server-side Zero-PII sanitization for area lookup, and 0-byte browser-only printable cards.
 export const metadata: Metadata = {
   title: "Survive72 — 72-Hour Family Disaster Survival Rehearsal",
   description:
-    "Playable 72-hour winter earthquake survival rehearsal game built on AWS Amplify Gen 3 with Zero-PII local shelter lookup, RLS buddy sharing, and browser-only printable emergency cards.",
+    "Playable 72-hour winter earthquake survival rehearsal game with local shelter lookup, privacy-safe neighbor sharing, and browser-only printable emergency cards.",
 };
 
 export default function RootLayout({

@@ -114,6 +114,7 @@ function SetupContent() {
       : area.postalArea;
 
   const [lookingUp, setLookingUp] = useState(false);
+  const [searchingQuery, setSearchingQuery] = useState("");
   const [backgroundRefreshing, setBackgroundRefreshing] = useState(false);
   const [piiStrippedNotice, setPiiStrippedNotice] = useState<string | null>(null);
   const [rateLimitedNotice, setRateLimitedNotice] = useState<
@@ -196,6 +197,7 @@ function SetupContent() {
       setBackgroundRefreshing(true);
       setLookingUp(false);
     } else {
+      setSearchingQuery(check.sanitized);
       setLookingUp(true);
       setBackgroundRefreshing(false);
     }
@@ -287,6 +289,7 @@ function SetupContent() {
       window.clearTimeout(timer);
       if (seq === lookupSeqRef.current) {
         setLookingUp(false);
+        setSearchingQuery("");
         setBackgroundRefreshing(false);
       }
     }
@@ -621,24 +624,38 @@ function SetupContent() {
           <span
             id="area-source-badge"
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-              area.sourceMode === "agentcore"
-                ? "border-teal-200 bg-teal-50 text-teal-800"
-                : "border-[var(--color-line)] bg-[#f4f4f1] text-[#52525b]"
+              lookingUp
+                ? "border-teal-300 bg-teal-50 text-teal-900"
+                : area.sourceMode === "agentcore"
+                  ? "border-teal-200 bg-teal-50 text-teal-800"
+                  : "border-[var(--color-line)] bg-[#f4f4f1] text-[#52525b]"
             }`}
           >
-            <span>
-              {area.sourceMode === "agentcore"
-                ? t.setup.sourceAgentCore
-                : t.setup.sourcePreset}
-            </span>
-            {backgroundRefreshing && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium opacity-80">
+            {lookingUp ? (
+              <>
                 <Loader2
                   className="h-3 w-3 motion-safe:animate-spin"
                   aria-hidden="true"
                 />
-                <span>· {t.setup.sourceRefreshing}</span>
-              </span>
+                <span>{t.setup.areaLookingUp}</span>
+              </>
+            ) : (
+              <>
+                <span>
+                  {area.sourceMode === "agentcore"
+                    ? t.setup.sourceAgentCore
+                    : t.setup.sourcePreset}
+                </span>
+                {backgroundRefreshing && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium opacity-80">
+                    <Loader2
+                      className="h-3 w-3 motion-safe:animate-spin"
+                      aria-hidden="true"
+                    />
+                    <span>· {t.setup.sourceRefreshing}</span>
+                  </span>
+                )}
+              </>
             )}
           </span>
         </div>
@@ -657,6 +674,7 @@ function SetupContent() {
             <input
               id="area-input"
               type="text"
+              disabled={lookingUp}
               value={query}
               onChange={(e) => {
                 setQueryDraft({ base: area.postalArea, value: e.target.value });
@@ -664,14 +682,18 @@ function SetupContent() {
                 setPresetSelectNotice(false);
               }}
               placeholder={t.setup.areaPlaceholder}
-              className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3.5 text-sm text-[#111827] placeholder:text-[#71717a] focus:border-[#111827] focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3.5 text-sm text-[#111827] placeholder:text-[#71717a] focus:border-[#111827] focus:outline-none disabled:cursor-wait disabled:bg-zinc-100 disabled:text-[#71717a]"
             />
           </div>
           <button
             type="submit"
             id="area-lookup-btn"
             disabled={lookingUp}
-            className="flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#111827] bg-white px-4 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#111827] hover:text-white disabled:opacity-60"
+            className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-4 text-sm font-semibold transition-colors disabled:cursor-wait ${
+              lookingUp
+                ? "border-[#111827] bg-[#111827] text-white"
+                : "border-[#111827] bg-white text-[#111827] hover:bg-[#111827] hover:text-white"
+            }`}
           >
             {lookingUp ? (
               <Loader2
@@ -798,7 +820,7 @@ function SetupContent() {
           <p className="mt-2 text-xs font-medium text-red-700">{lookupError}</p>
         )}
 
-        {/* Compact Area Summary Grid */}
+        {/* Compact Area Summary Grid + Disaster Scenario Selector (unified loading overlay) */}
         {(() => {
           const shelterMapUrl = buildGoogleMapsSearchUrl(
             area.meetingShelter[lang],
@@ -813,13 +835,17 @@ function SetupContent() {
               ? `約${area.walkMinutes}${t.setup.walkMinLabel}`
               : `~${area.walkMinutes} ${t.setup.walkMinLabel}`;
           return (
-            <div className="relative mt-3.5" aria-busy={lookingUp}>
+            <div
+              id="area-results-region"
+              className="relative mt-3.5 space-y-3"
+              aria-busy={lookingUp}
+            >
               <div
                 id="area-summary"
                 inert={lookingUp || undefined}
                 className={`grid gap-3 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 transition-[opacity,filter] duration-150 sm:grid-cols-3 ${
                   lookingUp
-                    ? "pointer-events-none select-none opacity-45 grayscale"
+                    ? "pointer-events-none select-none opacity-40 grayscale"
                     : ""
                 }`}
               >
@@ -911,138 +937,150 @@ function SetupContent() {
                   </div>
                 </div>
               </div>
+
+              {/* Official Disaster Scenario Selector & Regional Hazard Bar */}
+              <div
+                id="scenario-selector-box"
+                inert={lookingUp || undefined}
+                className={`rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 transition-[opacity,filter] duration-150 ${
+                  lookingUp
+                    ? "pointer-events-none select-none opacity-40 grayscale"
+                    : ""
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#52525b]">
+                    {t.setup.scenarioLabel} ·{" "}
+                    {areaCountry === "JP"
+                      ? t.setup.regionJapan
+                      : t.setup.regionUs}
+                  </span>
+                  <span className="rounded-md border border-[var(--color-line)] bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#3f3f46]">
+                    {isManualOverride
+                      ? t.setup.manualOverrideBadge
+                      : t.setup.autoMatchedBadge}
+                  </span>
+                </div>
+
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {allowedScenarioIds.map((id) => {
+                    const profileItem = DISASTER_SCENARIOS[id];
+                    const selected = scenarioId === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        id={`scenario-btn-${id}`}
+                        aria-pressed={selected}
+                        onClick={() => setScenarioId(id)}
+                        className={`min-h-9 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                          selected
+                            ? "border-[#0f766e] bg-[#0f766e] text-white"
+                            : "border-[var(--color-line)] bg-white text-[#3f3f46] hover:bg-[#efeee9]"
+                        }`}
+                      >
+                        {profileItem.shortLabel[lang]}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="rounded-md border border-[var(--color-line)] bg-white px-2 py-0.5 font-mono font-semibold text-[#111827]">
+                    {activeScenario.magnitude} ·{" "}
+                    {activeScenario.authority[lang]}
+                  </span>
+                  <span className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 font-mono font-semibold text-teal-900">
+                    {t.setup.targetDurationLabel}:{" "}
+                    {activeScenario.selfSufficiencyBadge[lang]}
+                  </span>
+                  <span
+                    className={`rounded-md border px-2 py-0.5 font-semibold ${
+                      isExtremeHazard
+                        ? "border-red-200 bg-red-50 text-red-700"
+                        : "border-amber-200 bg-amber-50 text-amber-900"
+                    }`}
+                  >
+                    {hazardText}
+                  </span>
+                </div>
+
+                <details id="scenario-facts-details" className="mt-2.5 group">
+                  <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-[#52525b] hover:text-[#111827]">
+                    <ChevronDown
+                      className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {t.setup.officialFactsToggle} ·{" "}
+                      {activeScenario.probabilityOrCycle[lang]}
+                    </span>
+                  </summary>
+                  <div className="mt-2 space-y-2">
+                    <div className="grid gap-1.5 sm:grid-cols-2">
+                      {activeScenario.keyStats.map((stat) => (
+                        <div
+                          key={stat.label.en}
+                          className="rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-2"
+                        >
+                          <div className="text-[10px] font-semibold uppercase text-[#52525b]">
+                            {stat.label[lang]}
+                          </div>
+                          <div className="mt-0.5 font-mono text-xs font-bold text-[#111827]">
+                            {stat.value[lang]}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      <span className="font-semibold text-[#52525b]">
+                        {t.setup.officialSourcesLabel}:
+                      </span>
+                      {activeScenario.officialCitations.map((cite) => (
+                        <a
+                          key={cite.url}
+                          href={cite.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
+                        >
+                          <span>{getCitationLabel(cite, lang)}</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                </details>
+              </div>
+
               {lookingUp && (
                 <div
                   id="area-loading-overlay"
                   role="status"
                   aria-live="polite"
-                  className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-white/60 backdrop-blur-[1px]"
+                  className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-zinc-200/75 p-4 backdrop-blur-[1.5px]"
                 >
-                  <div className="flex items-center gap-2.5 rounded-full border border-[var(--color-line)] bg-white/95 px-4 py-2 text-xs font-semibold text-[#111827] shadow-sm">
+                  <div className="flex flex-col items-center gap-2 rounded-2xl border border-zinc-300 bg-white px-5 py-4 text-center shadow-md">
                     <progress
                       aria-label={t.setup.areaSearchingOverlay}
                       className="loading-spinner"
                     />
-                    <span>{t.setup.areaSearchingOverlay}</span>
+                    <span className="text-sm font-bold text-[#111827]">
+                      {t.setup.areaSearchingOverlay}
+                    </span>
+                    {searchingQuery && (
+                      <span className="text-xs text-[#52525b]">
+                        {interpolate(t.setup.areaSearchingSubFormat, {
+                          query: searchingQuery,
+                        })}
+                      </span>
+                    )}
                   </div>
                 </div>
               )}
             </div>
           );
         })()}
-
-        {/* Official Disaster Scenario Selector & Regional Hazard Bar */}
-        <div
-          id="scenario-selector-box"
-          aria-busy={lookingUp}
-          inert={lookingUp || undefined}
-          className={`mt-3 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3 transition-[opacity,filter] duration-150 ${
-            lookingUp
-              ? "pointer-events-none select-none opacity-45 grayscale"
-              : ""
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-[#52525b]">
-              {t.setup.scenarioLabel} ·{" "}
-              {areaCountry === "JP" ? t.setup.regionJapan : t.setup.regionUs}
-            </span>
-            <span className="rounded-md border border-[var(--color-line)] bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#3f3f46]">
-              {isManualOverride
-                ? t.setup.manualOverrideBadge
-                : t.setup.autoMatchedBadge}
-            </span>
-          </div>
-
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {allowedScenarioIds.map((id) => {
-              const profileItem = DISASTER_SCENARIOS[id];
-              const selected = scenarioId === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  id={`scenario-btn-${id}`}
-                  aria-pressed={selected}
-                  onClick={() => setScenarioId(id)}
-                  className={`min-h-9 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
-                    selected
-                      ? "border-[#0f766e] bg-[#0f766e] text-white"
-                      : "border-[var(--color-line)] bg-white text-[#3f3f46] hover:bg-[#efeee9]"
-                  }`}
-                >
-                  {profileItem.shortLabel[lang]}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="rounded-md border border-[var(--color-line)] bg-white px-2 py-0.5 font-mono font-semibold text-[#111827]">
-              {activeScenario.magnitude} · {activeScenario.authority[lang]}
-            </span>
-            <span className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 font-mono font-semibold text-teal-900">
-              {t.setup.targetDurationLabel}:{" "}
-              {activeScenario.selfSufficiencyBadge[lang]}
-            </span>
-            <span
-              className={`rounded-md border px-2 py-0.5 font-semibold ${
-                isExtremeHazard
-                  ? "border-red-200 bg-red-50 text-red-700"
-                  : "border-amber-200 bg-amber-50 text-amber-900"
-              }`}
-            >
-              {hazardText}
-            </span>
-          </div>
-
-          <details id="scenario-facts-details" className="mt-2.5 group">
-            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-[#52525b] hover:text-[#111827]">
-              <ChevronDown
-                className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
-                aria-hidden="true"
-              />
-              <span>
-                {t.setup.officialFactsToggle} ·{" "}
-                {activeScenario.probabilityOrCycle[lang]}
-              </span>
-            </summary>
-            <div className="mt-2 space-y-2">
-              <div className="grid gap-1.5 sm:grid-cols-2">
-                {activeScenario.keyStats.map((stat) => (
-                  <div
-                    key={stat.label.en}
-                    className="rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-2"
-                  >
-                    <div className="text-[10px] font-semibold uppercase text-[#52525b]">
-                      {stat.label[lang]}
-                    </div>
-                    <div className="mt-0.5 font-mono text-xs font-bold text-[#111827]">
-                      {stat.value[lang]}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                <span className="font-semibold text-[#52525b]">
-                  {t.setup.officialSourcesLabel}:
-                </span>
-                {activeScenario.officialCitations.map((cite) => (
-                  <a
-                    key={cite.url}
-                    href={cite.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
-                  >
-                    <span>{getCitationLabel(cite, lang)}</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
-                ))}
-              </div>
-            </div>
-          </details>
-        </div>
 
         {/* Official Citations (Collapsed by default) */}
         <details className="mt-2.5 group">

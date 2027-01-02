@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Award,
@@ -37,7 +37,8 @@ export default function PlanPage() {
     t,
     profile,
     stock,
-    applyStockFix,
+    deficitChecked,
+    toggleDeficitChecked,
     supplementalChecked,
     toggleSupplemental,
     area,
@@ -55,8 +56,12 @@ export default function PlanPage() {
     [profile, stock],
   );
   const cardChecklist = useMemo(
-    () => getFridgeCardChecklist(profile, stock, lang),
-    [profile, stock, lang],
+    () =>
+      getFridgeCardChecklist(profile, stock, lang).map((item) => ({
+        ...item,
+        ok: item.ok || Boolean(deficitChecked[item.id]),
+      })),
+    [profile, stock, lang, deficitChecked],
   );
   const sharedChecklist = useMemo(
     () => cardChecklist.map((item) => item.text),
@@ -69,11 +74,17 @@ export default function PlanPage() {
   );
   const rank = winningRun?.rank ?? "S";
 
+  const checkedDeficitCount = deficits.filter((d) =>
+    Boolean(deficitChecked[d.id]),
+  ).length;
+  const allDeficitsChecked =
+    deficits.length > 0 && checkedDeficitCount === deficits.length;
+
   const supplementalCheckedCount = Object.values(supplementalChecked).filter(
     Boolean,
   ).length;
 
-  // Cloud-persisted household plan fields (RLS protected)
+  // Cloud-persisted household plan fields (PostgreSQL 17 RLS protected; owner-only table, zero anon grant)
   const [savedPlan, setSavedPlan] = useState<HouseholdPlanRecord | null>(null);
   const [buddyRoleCustom, setBuddyRoleCustom] = useState<string | null>(null);
   const buddyRole = buddyRoleCustom ?? t.plan.buddyRoleDefault;
@@ -82,26 +93,12 @@ export default function PlanPage() {
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
   const [demoModalOpen, setDemoModalOpen] = useState(false);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
 
   // Zero-Server printable refrigerator card fields (browser React state ONLY — 0 bytes sent to server)
   const [localMeetingPlace, setLocalMeetingPlace] = useState("");
   const [localStreetMemo, setLocalStreetMemo] = useState("");
   const [localPhone, setLocalPhone] = useState("");
   const [localAllergies, setLocalAllergies] = useState("");
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    };
-  }, []);
-
-  function showToast(msg: string) {
-    setToastMsg(msg);
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 2400);
-  }
 
   // Load owner's latest saved plan when signed in
   useEffect(() => {
@@ -307,15 +304,15 @@ export default function PlanPage() {
           </div>
           <span
             id="plan-gap-count"
-            className={`self-start rounded-full px-3 py-1 text-xs font-bold sm:self-auto ${
-              deficits.length > 0
-                ? "bg-amber-100 text-amber-900"
-                : "bg-teal-100 text-teal-900"
+            className={`self-start rounded-full px-3 py-1 text-xs font-semibold tabular-nums sm:self-auto ${
+              deficits.length === 0 || allDeficitsChecked
+                ? "bg-teal-100 text-teal-900"
+                : "bg-sky-50 text-sky-800"
             }`}
           >
-            {deficits.length > 0
-              ? interpolate(t.plan.gapCountFormat, { count: deficits.length })
-              : t.plan.gapAllReadyBadge}
+            {deficits.length === 0
+              ? t.plan.gapAllReadyBadge
+              : `${checkedDeficitCount} / ${deficits.length}`}
           </span>
         </div>
 
@@ -331,54 +328,62 @@ export default function PlanPage() {
             {t.plan.shoppingEmpty}
           </div>
         ) : (
-          <div id="prep-gap-list" className="space-y-2.5">
-            {deficits.map((d) => (
-              <div
-                key={d.id}
-                data-deficit-id={d.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--color-line)] bg-[#fafaf8] p-3.5 sm:flex-row sm:items-center"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                        d.kind === "action"
-                          ? "bg-sky-100 text-sky-900"
-                          : "bg-amber-200 text-amber-950"
-                      }`}
-                    >
-                      {d.kind === "action"
-                        ? t.plan.gapActionBadge
-                        : t.plan.gapItemBadge}
-                    </span>
-                    <span className="text-sm font-bold text-[#111827]">
-                      {d.title[lang]}
-                      {lang === "ja" ? "：" : ": "}
-                      {d.plusText[lang]}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#52525b]">
-                    {t.plan.gapCurrentLabel}: {d.current[lang]} →{" "}
-                    {t.plan.gapTargetLabel}: {d.target[lang]}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  data-fix-id={d.id}
-                  onClick={() => {
-                    applyStockFix(d.id);
-                    showToast(
-                      interpolate(t.plan.markReadyToastFormat, {
-                        title: d.title[lang],
-                      }),
-                    );
-                  }}
-                  className="min-h-10 shrink-0 self-start rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-bold text-teal-900 hover:bg-teal-50 sm:self-auto"
+          <div id="prep-gap-list" className="space-y-2">
+            {deficits.map((d) => {
+              const checked = Boolean(deficitChecked[d.id]);
+              return (
+                <label
+                  key={d.id}
+                  htmlFor={`gap-${d.id}`}
+                  data-deficit-id={d.id}
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-all ${
+                    checked
+                      ? "border-teal-200 bg-teal-50/40"
+                      : "border-[var(--color-line)] hover:bg-[#fafaf8]"
+                  }`}
                 >
-                  {t.plan.markReadyBtn}
-                </button>
-              </div>
-            ))}
+                  <input
+                    id={`gap-${d.id}`}
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleDeficitChecked(d.id)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-zinc-300 text-[#0f766e] focus:ring-[#0f766e]"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition-opacity ${
+                          checked ? "opacity-60" : ""
+                        } ${
+                          d.kind === "action"
+                            ? "bg-sky-100 text-sky-900"
+                            : "bg-amber-200 text-amber-950"
+                        }`}
+                      >
+                        {d.kind === "action"
+                          ? t.plan.gapActionBadge
+                          : t.plan.gapItemBadge}
+                      </span>
+                      <span
+                        className={`text-sm font-bold ${
+                          checked
+                            ? "text-[#52525b] line-through"
+                            : "text-[#111827]"
+                        }`}
+                      >
+                        {d.title[lang]}
+                        {lang === "ja" ? "：" : ": "}
+                        {d.plusText[lang]}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#52525b]">
+                      {t.plan.gapCurrentLabel}: {d.current[lang]} →{" "}
+                      {t.plan.gapTargetLabel}: {d.target[lang]}
+                    </p>
+                  </div>
+                </label>
+              );
+            })}
           </div>
         )}
       </section>
@@ -493,7 +498,11 @@ export default function PlanPage() {
         </section>
       </div>
 
-      {/* 3. Neighbor Share Link (RLS Protected) */}
+      {/* 3. Neighbor Share Link — PostgreSQL 17 RLS boundary:
+          - public.household_plans is owner-only (auth.uid() = owner_id, zero anon grant).
+          - Shared links call SECURITY DEFINER RPC public.get_buddy_plan(p_token uuid)
+            with set search_path = '' returning only minimal public shelter/kit columns.
+          - Private notes, owner_id, email, and browser-only fridge card memos are never exposed. */}
       <section className="no-print rounded-2xl border border-[var(--color-line)] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-bold text-[#111827]">
@@ -966,16 +975,6 @@ export default function PlanPage() {
         buddyRole={buddyRole}
         sharedChecklist={sharedChecklist}
       />
-
-      {toastMsg && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="no-print fixed right-5 bottom-5 z-50 rounded-xl bg-[#111827] px-4 py-2.5 text-xs font-medium text-white shadow-lg"
-        >
-          {toastMsg}
-        </div>
-      )}
     </div>
   );
 }

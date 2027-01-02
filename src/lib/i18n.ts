@@ -78,6 +78,7 @@ export interface Dictionary {
     areaPrivacyCue: string;
     areaPiiStripped: string;
     areaSearchingOverlay: string;
+    areaSearchingSubFormat: string;
     presetSelectTitle: string;
     presetSelectBody: string;
     rateLimitTitle: string;
@@ -443,10 +444,12 @@ export const DICT: Record<Locale, Dictionary> = {
       areaHeading: "Area & Disaster Scenario",
       areaPlaceholder: "182-0026 / Chofu",
       areaLookupBtn: "Search",
-      areaLookingUp: "…",
+      areaLookingUp: "Searching…",
       areaPrivacyCue: "No street numbers",
       areaPiiStripped: "Street details stripped",
       areaSearchingOverlay: "Searching shelters & water stations…",
+      areaSearchingSubFormat:
+        'Looking up official shelter & water info for "{query}"',
       presetSelectTitle: "Couldn't confirm shelters for this area",
       presetSelectBody:
         "Pick one of the preset areas above, or try a different city name or postal code.",
@@ -850,13 +853,15 @@ export const DICT: Record<Locale, Dictionary> = {
       shareActiveBadge: "Active",
       shareDisabledBadge: "Off",
       demoShareBtn: "Preview Shared View (Demo)",
-      demoModalTitle: "Sample Neighbor Share View (RLS Boundary Demo)",
+      // Backed by PostgreSQL 17 RLS + SECURITY DEFINER RPC public.get_buddy_plan(p_token uuid)
+      // with zero anon grant on public.household_plans. Keep user-facing UI free of DB jargon.
+      demoModalTitle: "Sample Neighbor Share View",
       demoBanner:
-        "DEMO PREVIEW · No sign-in needed · Shows the exact public-only fields returned by PostgreSQL RPC get_buddy_plan()",
-      demoBlockedTitle: "Strictly Hidden by RLS & Client Isolation",
-      demoBlockedNotes: "Private notes (blocked from anon & RPC)",
+        "DEMO PREVIEW · No sign-in needed · Only the public items below are shown to shared neighbors",
+      demoBlockedTitle: "Never Shared With Neighbors",
+      demoBlockedNotes: "Private notes (visible only to you)",
       demoBlockedAccount:
-        "Owner email & user ID (zero anon grant on household_plans)",
+        "Email address & account info (never exposed via share links)",
       demoBlockedLocal:
         "Fridge card family reunion spot, home memo, phone & allergies (browser only · never sent to server)",
       demoRedactedTag: "Hidden",
@@ -987,10 +992,12 @@ export const DICT: Record<Locale, Dictionary> = {
       areaHeading: "エリア・想定災害",
       areaPlaceholder: "182-0026 / 調布",
       areaLookupBtn: "検索",
-      areaLookingUp: "…",
+      areaLookingUp: "検索中…",
       areaPrivacyCue: "番地は自動除去",
       areaPiiStripped: "番地を自動除去",
       areaSearchingOverlay: "避難所・給水拠点を検索中…",
+      areaSearchingSubFormat:
+        "「{query}」の避難所・給水拠点を調べています",
       presetSelectTitle: "このエリアの避難所を特定できませんでした",
       presetSelectBody:
         "上のプリセットからエリアを選ぶか、別の市区町村名・郵便番号で検索してください。",
@@ -1391,13 +1398,15 @@ export const DICT: Record<Locale, Dictionary> = {
       shareActiveBadge: "共有中",
       shareDisabledBadge: "無効",
       demoShareBtn: "共有ビューのサンプルを見る（デモ）",
-      demoModalTitle: "ご近所共有ビュー サンプル（RLS分離デモ）",
+      // Backed by PostgreSQL 17 RLS + SECURITY DEFINER RPC public.get_buddy_plan(p_token uuid)
+      // with zero anon grant on public.household_plans. Keep user-facing UI free of DB jargon.
+      demoModalTitle: "ご近所共有ビュー サンプル",
       demoBanner:
-        "デモ表示・ログイン不要｜PostgreSQL RLS＋get_buddy_plan() が公開する最小項目のみ表示",
-      demoBlockedTitle: "RLS・端末内分離により共有先へ絶対に渡らない項目",
-      demoBlockedNotes: "非公開メモ（RLSにより未認証・RPCから遮断）",
+        "デモ表示・ログイン不要｜共有相手に表示されるのは以下の最小項目のみです",
+      demoBlockedTitle: "共有先には表示されない非公開項目",
+      demoBlockedNotes: "非公開メモ（本人のみ閲覧可能）",
       demoBlockedAccount:
-        "メール・アカウントID（household_plans に anon 権限なし）",
+        "メールアドレス・アカウント情報（共有リンクからは非公開）",
       demoBlockedLocal:
         "冷蔵庫カードの集合場所・自宅メモ・電話・アレルギー（ブラウザ内のみ・サーバー非送信）",
       demoRedactedTag: "非公開（遮断済）",
