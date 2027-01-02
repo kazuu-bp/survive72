@@ -1813,7 +1813,11 @@ export function interpolateGauges(
   const result = {} as Gauges;
   for (const key of GAUGE_KEYS) {
     const raw = start[key] + (end[key] - start[key]) * clamped;
-    result[key] = Math.max(0, Math.min(100, Math.round(raw)));
+    const rounded = Math.max(0, Math.min(100, Math.round(raw)));
+    result[key] =
+      clamped < 1 && start[key] > 0 && end[key] === 0
+        ? Math.max(1, rounded)
+        : rounded;
   }
   return result;
 }

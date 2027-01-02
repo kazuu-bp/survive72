@@ -21,6 +21,7 @@ test.describe("Survive72 E2E", () => {
     expect(introTextJa).toContain("南海トラフ");
     expect(introTextJa).toContain("カスケード");
     expect(introTextJa).not.toMatch(/所要時間|約\d+分/);
+    await expect(page.locator("#intro-start-btn")).toHaveText("スタート");
     await page.click("#lang-toggle-btn");
 
     // Start -> 3-step nav appears; clicking logo returns to Intro
@@ -107,16 +108,22 @@ test.describe("Survive72 E2E", () => {
     await expect(page.locator("#game-rem-water")).toContainText("12L");
     await expect(page.locator("#game-rem-toilet")).toContainText("0");
 
-    // Dynamic choice preview updates shared gauge
-    await page.click("#choice-B");
+    // No pre-choice preview spoilers on Turn 1
     const powerBefore = await page
       .locator('[data-testid="gauge-power"]')
-      .getAttribute("data-preview-value");
+      .getAttribute("data-value");
+    await page.click("#choice-B");
+    await expect(page.locator("#gauge-preview-badge")).toHaveCount(0);
     await page.click("#choice-C");
-    const powerAfterC = await page
+    await expect(page.locator("#gauge-preview-badge")).toHaveCount(0);
+    const powerAfterSelectC = await page
       .locator('[data-testid="gauge-power"]')
-      .getAttribute("data-preview-value");
-    expect(Number(powerAfterC)).toBeLessThan(Number(powerBefore));
+      .getAttribute("data-value");
+    expect(powerAfterSelectC).toBe(powerBefore);
+    await expect(page.locator("#survival-gauges-panel")).not.toContainText(
+      /Depleted|枯渇/,
+    );
+    await expect(page.locator("#choice-C")).not.toContainText(/Depletes|枯渇/);
 
     // Turn 1 -> Turn 2 (night lighting chip shown) -> Turn 3 failure
     await page.click("#choice-B");
@@ -131,9 +138,50 @@ test.describe("Survive72 E2E", () => {
     await page.click("#confirm-choice-btn");
     await page.click("#timeline-skip-btn");
 
+    // Turn 3: verify Choice B has no pre-choice depletion spoilers & beats drain monotonically
     await page.click("#choice-B");
+    const sanitationStart = Number(
+      await page
+        .locator('[data-testid="gauge-sanitation"]')
+        .getAttribute("data-value"),
+    );
+    expect(sanitationStart).toBeGreaterThan(0);
+    await expect(page.locator("#choice-B")).not.toContainText(/Depletes|枯渇/);
+    await expect(page.locator("#confirm-choice-btn")).not.toContainText(
+      /depletes|枯渇/i,
+    );
+    await expect(page.locator("#survival-gauges-panel")).not.toContainText(
+      /Depleted|枯渇/,
+    );
+
     await page.click("#confirm-choice-btn");
-    await page.click("#timeline-skip-btn");
+    await expect(page.locator("#timeline-event-card")).toBeVisible();
+    const beatValues: number[] = [];
+    for (let step = 0; step < 6; step++) {
+      const val = Number(
+        await page
+          .locator('[data-testid="gauge-sanitation"]')
+          .getAttribute("data-value"),
+      );
+      beatValues.push(val);
+      if (step < 5) {
+        expect(val).toBeGreaterThan(0);
+      } else {
+        expect(val).toBe(0);
+      }
+      if (step > 0) {
+        expect(val).toBeLessThanOrEqual(beatValues[step - 1]);
+      }
+      await expect(page.locator("#survival-gauges-panel")).not.toContainText(
+        /Depleted|枯渇/,
+      );
+      if (val < 25) {
+        await expect(
+          page.locator('[data-testid="gauge-sanitation"] svg.lucide-triangle-alert'),
+        ).toBeVisible();
+      }
+      await page.click("#timeline-next-btn");
+    }
 
     await expect(page.locator("#outcome-failure-card")).toBeVisible({
       timeout: 10_000,
@@ -142,19 +190,24 @@ test.describe("Survive72 E2E", () => {
     await expect(page.locator("#outcome-deficits-list")).toContainText("24L");
     await expect(page.locator("#outcome-co-safety-note")).toBeVisible();
 
-    // Verify Section 1 deficits use non-disappearing checkboxes matching Section 2 & sync with fridge card
+    // Verify Section 1 deficits use non-disappearing checkboxes without badges or progress counters
     await page.click("#open-plan-btn");
     await expect(page).toHaveURL(/\/plan/);
-    await expect(page.locator("#plan-gap-count")).toContainText("0 / 8");
+    await expect(page.locator("#plan-gap-count")).toHaveCount(0);
+    await expect(page.locator("#supp-progress")).toHaveCount(0);
+    await expect(page.locator("#prep-gap-list")).not.toContainText("Add stock");
+    await expect(page.locator("#prep-gap-list")).not.toContainText("Pre-agree");
+    await page.click("#lang-toggle-btn");
+    await expect(page.locator("#prep-gap-list")).not.toContainText("備えを追加");
+    await expect(page.locator("#prep-gap-list")).not.toContainText("事前の約束");
+    await page.click("#lang-toggle-btn");
     await page.check("#gap-water");
     await expect(page.locator('[data-deficit-id="water"]')).toBeVisible();
     await expect(page.locator("#gap-water")).toBeChecked();
-    await expect(page.locator("#plan-gap-count")).toContainText("1 / 8");
     await expect(
       page.locator("#printable-fridge-card li", { hasText: "Drinking water" }),
     ).toContainText("☑");
     await page.uncheck("#gap-water");
-    await expect(page.locator("#plan-gap-count")).toContainText("0 / 8");
     await expect(
       page.locator("#printable-fridge-card li", { hasText: "Drinking water" }),
     ).toContainText("☐");
@@ -188,10 +241,10 @@ test.describe("Survive72 E2E", () => {
     // Open Plan & Fridge Card
     await page.click("#open-plan-btn");
     await expect(page).toHaveURL(/\/plan/);
-    await expect(page.locator("#plan-gap-count")).toContainText("All ready");
-    await expect(page.locator("#supp-progress")).toContainText("0 / 5");
+    await expect(page.locator("#plan-gap-count")).toHaveCount(0);
+    await expect(page.locator("#supp-progress")).toHaveCount(0);
     await page.check("#supp-water_bag");
-    await expect(page.locator("#supp-progress")).toContainText("1 / 5");
+    await expect(page.locator("#supp-water_bag")).toBeChecked();
     await expect(page.locator("#car-tips-panel")).toContainText("half full");
     await expect(page.locator("#card-co-safety-note")).toBeVisible();
 
@@ -215,6 +268,7 @@ test.describe("Survive72 E2E", () => {
     expect(planTextJa).not.toContain("近隣バディ");
     expect(planTextJa).not.toContain("買い出し");
     expect(planTextJa).not.toContain("買い足し");
+    expect(planTextJa).not.toContain("備えを追加");
     expect(planTextJa).toContain("プラスで準備するもの");
     expect(planTextJa).not.toMatch(/\b(RLS|PostgreSQL|get_buddy_plan|household_plans|anon)\b/);
     await expect(page.locator("#printable-fridge-card")).not.toContainText(

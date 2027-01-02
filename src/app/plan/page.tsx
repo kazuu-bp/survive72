@@ -74,16 +74,6 @@ export default function PlanPage() {
   );
   const rank = winningRun?.rank ?? "S";
 
-  const checkedDeficitCount = deficits.filter((d) =>
-    Boolean(deficitChecked[d.id]),
-  ).length;
-  const allDeficitsChecked =
-    deficits.length > 0 && checkedDeficitCount === deficits.length;
-
-  const supplementalCheckedCount = Object.values(supplementalChecked).filter(
-    Boolean,
-  ).length;
-
   // Cloud-persisted household plan fields (PostgreSQL 17 RLS protected; owner-only table, zero anon grant)
   const [savedPlan, setSavedPlan] = useState<HouseholdPlanRecord | null>(null);
   const [buddyRoleCustom, setBuddyRoleCustom] = useState<string | null>(null);
@@ -293,27 +283,13 @@ export default function PlanPage() {
 
       {/* 1. Exact Deficit Gap List */}
       <section className="no-print space-y-4 rounded-2xl border border-[var(--color-line)] bg-white p-5">
-        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-base font-bold text-[#111827]">
-              {t.plan.shoppingHeading}
-            </h2>
-            <p className="mt-0.5 text-xs text-[#52525b]">
-              {t.plan.shoppingSub}
-            </p>
-          </div>
-          <span
-            id="plan-gap-count"
-            className={`self-start rounded-full px-3 py-1 text-xs font-semibold tabular-nums sm:self-auto ${
-              deficits.length === 0 || allDeficitsChecked
-                ? "bg-teal-100 text-teal-900"
-                : "bg-sky-50 text-sky-800"
-            }`}
-          >
-            {deficits.length === 0
-              ? t.plan.gapAllReadyBadge
-              : `${checkedDeficitCount} / ${deficits.length}`}
-          </span>
+        <div>
+          <h2 className="text-base font-bold text-[#111827]">
+            {t.plan.shoppingHeading}
+          </h2>
+          <p className="mt-0.5 text-xs text-[#52525b]">
+            {t.plan.shoppingSub}
+          </p>
         </div>
 
         <p className="text-xs text-[#52525b]">
@@ -350,31 +326,16 @@ export default function PlanPage() {
                     className="mt-0.5 h-4 w-4 shrink-0 rounded border-zinc-300 text-[#0f766e] focus:ring-[#0f766e]"
                   />
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition-opacity ${
-                          checked ? "opacity-60" : ""
-                        } ${
-                          d.kind === "action"
-                            ? "bg-sky-100 text-sky-900"
-                            : "bg-amber-200 text-amber-950"
-                        }`}
-                      >
-                        {d.kind === "action"
-                          ? t.plan.gapActionBadge
-                          : t.plan.gapItemBadge}
-                      </span>
-                      <span
-                        className={`text-sm font-bold ${
-                          checked
-                            ? "text-[#52525b] line-through"
-                            : "text-[#111827]"
-                        }`}
-                      >
-                        {d.title[lang]}
-                        {lang === "ja" ? "：" : ": "}
-                        {d.plusText[lang]}
-                      </span>
+                    <div
+                      className={`text-sm font-bold ${
+                        checked
+                          ? "text-[#52525b] line-through"
+                          : "text-[#111827]"
+                      }`}
+                    >
+                      {d.title[lang]}
+                      {lang === "ja" ? "：" : ": "}
+                      {d.plusText[lang]}
                     </div>
                     <p className="text-xs text-[#52525b]">
                       {t.plan.gapCurrentLabel}: {d.current[lang]} →{" "}
@@ -391,19 +352,11 @@ export default function PlanPage() {
       {/* 2. Supplemental Checklist & Car Tips */}
       <div className="no-print grid grid-cols-1 gap-5 lg:grid-cols-2">
         <section className="space-y-3.5 rounded-2xl border border-[var(--color-line)] bg-white p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold text-[#111827]">
-                {t.plan.supplementalHeading}
-              </h2>
-              <p className="text-xs text-[#52525b]">{t.plan.supplementalSub}</p>
-            </div>
-            <span
-              id="supp-progress"
-              className="shrink-0 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800 tabular-nums"
-            >
-              {supplementalCheckedCount} / {SUPPLEMENTAL_ITEMS.length}
-            </span>
+          <div>
+            <h2 className="text-sm font-bold text-[#111827]">
+              {t.plan.supplementalHeading}
+            </h2>
+            <p className="text-xs text-[#52525b]">{t.plan.supplementalSub}</p>
           </div>
 
           <div id="supplemental-list" className="space-y-2">

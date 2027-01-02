@@ -93,6 +93,23 @@ describe("timelineEvents", () => {
       sanitation: 40,
       power: 95,
     });
+
+    const nearlyZeroStart: Gauges = {
+      warmth: 2,
+      water: 100,
+      sanitation: 1,
+      power: 100,
+    };
+    const zeroEnd: Gauges = {
+      warmth: 0,
+      water: 100,
+      sanitation: 0,
+      power: 100,
+    };
+    const mid = interpolateGauges(nearlyZeroStart, zeroEnd, 5 / 6);
+    expect(mid.warmth).toBeGreaterThanOrEqual(1);
+    expect(mid.sanitation).toBeGreaterThanOrEqual(1);
+    expect(interpolateGauges(nearlyZeroStart, zeroEnd, 1)).toEqual(zeroEnd);
   });
 
   it("uses shelter-consistent timeline beats (no home category or home-only copy) across all 4 scenarios for Turns 1–5", () => {

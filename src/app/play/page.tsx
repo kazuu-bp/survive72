@@ -34,7 +34,6 @@ import {
   getStockTargets,
   getTurnScenario,
   isChoiceAvailable,
-  previewTurnChoice,
   stateToResult,
 } from "@/lib/simulation";
 import {
@@ -49,13 +48,14 @@ import type {
   Gauges,
   SimulationState,
   StockDeficitItem,
-  TurnChoicePreview,
 } from "@/lib/types";
 
 interface TurnTransitionState {
   turnIndex: number;
   choiceId: ChoiceId;
   startGauges: Gauges;
+  startWaterLiters: number;
+  startToiletUses: number;
   nextState: SimulationState;
   beats: TimelineBeat[];
   beatIndex: number;
@@ -100,7 +100,6 @@ export default function PlayPage() {
   const [sim, setSim] = useState<SimulationState>(() =>
     createInitialState(profile, stock, area, scenarioId),
   );
-  const [hoveredChoiceId, setHoveredChoiceId] = useState<ChoiceId | null>(null);
   const [selectedChoiceByTurn, setSelectedChoiceByTurn] = useState<{
     turnIndex: number;
     choiceId: ChoiceId;
@@ -203,7 +202,6 @@ export default function PlayPage() {
   function handleReset() {
     persistedRef.current = false;
     setRunSaved(false);
-    setHoveredChoiceId(null);
     setSelectedChoiceByTurn(null);
     setTransition(null);
     setEventLog([]);
@@ -212,7 +210,6 @@ export default function PlayPage() {
 
   function handleChoose(choiceId: ChoiceId) {
     if (activeSim.finished || transition) return;
-    setHoveredChoiceId(null);
     setSelectedChoiceByTurn(null);
     const next = applyTurnChoice(activeSim, choiceId);
     const beats = getTurnTimelineBeats(
@@ -231,6 +228,8 @@ export default function PlayPage() {
       turnIndex: activeSim.turnIndex,
       choiceId,
       startGauges: activeSim.gauges,
+      startWaterLiters: activeSim.remWaterLiters,
+      startToiletUses: activeSim.remToiletUses,
       nextState: next,
       beats,
       beatIndex: 0,
@@ -285,29 +284,30 @@ export default function PlayPage() {
 
   const currentBeat = transition ? transition.beats[transition.beatIndex] : null;
   const displayHour = currentBeat ? currentBeat.hour : activeSim.hour;
+  const transitionProgress = transition
+    ? (transition.beatIndex + 1) / transition.beats.length
+    : 1;
   const displayWater = transition
-    ? transition.nextState.remWaterLiters
+    ? Math.round(
+        transition.startWaterLiters +
+          (transition.nextState.remWaterLiters - transition.startWaterLiters) *
+            transitionProgress,
+      )
     : activeSim.remWaterLiters;
   const displayToilets = transition
-    ? transition.nextState.remToiletUses
+    ? Math.round(
+        transition.startToiletUses +
+          (transition.nextState.remToiletUses - transition.startToiletUses) *
+            transitionProgress,
+      )
     : activeSim.remToiletUses;
   const displayGauges = transition
     ? interpolateGauges(
         transition.startGauges,
         transition.nextState.gauges,
-        (transition.beatIndex + 1) / transition.beats.length,
+        transitionProgress,
       )
     : activeSim.gauges;
-
-  const choicePreviews: Partial<Record<ChoiceId, TurnChoicePreview | null>> =
-    !activeSim.finished && !transition && scenario
-      ? Object.fromEntries(
-          scenario.choices.map((c) => [
-            c.id,
-            previewTurnChoice(activeSim, c.id),
-          ]),
-        )
-      : {};
 
   const defaultChoiceId: ChoiceId | null = scenario
     ? (scenario.choices.find((c) => isChoiceAvailable(c, activeSim.stock))
@@ -321,40 +321,12 @@ export default function PlayPage() {
         ? selectedChoiceByTurn.choiceId
         : defaultChoiceId
       : null;
-  const activePreviewChoiceId: ChoiceId | null =
-    !activeSim.finished && !transition && scenario
-      ? (hoveredChoiceId ?? effectiveSelectedChoiceId)
-      : null;
-  const activePreview: TurnChoicePreview | null = activePreviewChoiceId
-    ? (choicePreviews[activePreviewChoiceId] ?? null)
-    : null;
-
-  const activePreviewChoice =
-    scenario && activePreviewChoiceId
-      ? (scenario.choices.find((c) => c.id === activePreviewChoiceId) ?? null)
-      : null;
-  const previewReqLabel = activePreviewChoice?.requiredStock
-    ? t.play.requiresStockLabels[activePreviewChoice.requiredStock.key]
-    : null;
-  const previewBadgeText = activePreview
-    ? !activePreview.available && previewReqLabel
-      ? `${interpolate(t.play.previewBadge, { choice: activePreview.choiceId })} · ${interpolate(
-          t.play.previewLockedSuffix,
-          { card: previewReqLabel },
-        )}`
-      : `${interpolate(t.play.previewBadge, { choice: activePreview.choiceId })}${
-          activePreview.willFail ? ` · ${t.play.previewFailSuffix}` : ""
-        }`
-    : null;
 
   const selectedChoice =
     scenario && effectiveSelectedChoiceId
       ? (scenario.choices.find((c) => c.id === effectiveSelectedChoiceId) ??
         null)
       : null;
-  const selectedPreview = effectiveSelectedChoiceId
-    ? (choicePreviews[effectiveSelectedChoiceId] ?? null)
-    : null;
   const selectedAvailable = Boolean(
     selectedChoice && isChoiceAvailable(selectedChoice, activeSim.stock),
   );
@@ -652,12 +624,6 @@ export default function PlayPage() {
         lang={lang}
         gauges={displayGauges}
         labels={labels}
-        preview={activePreview}
-        transitionTarget={transition ? transition.nextState.gauges : null}
-        previewBadgeText={previewBadgeText}
-        previewLossLegend={t.play.gaugeLossLegend}
-        previewGainLegend={t.play.gaugeGainLegend}
-        depletedLabel={t.play.depletedLabel}
       />
 
       {/* Hourly Event Confirmation OR Active Event Card OR Outcome / Diagnosis */}
@@ -830,39 +796,28 @@ export default function PlayPage() {
                   : choice.id === "C"
                     ? turnCopy.warningC
                     : undefined;
-              const preview = choicePreviews[choice.id] ?? null;
               const reqLabel = choice.requiredStock
                 ? t.play.requiresStockLabels[choice.requiredStock.key]
                 : null;
-              const willFail = Boolean(available && preview?.willFail);
-              const failedGauges = willFail ? (preview?.failedGauges ?? []) : [];
               const changesLocation = Boolean(
                 choice.nextLocation &&
                   choice.nextLocation !== activeSim.location,
               );
               const showStatusRow =
-                (!available && Boolean(reqLabel)) ||
-                failedGauges.length > 0 ||
-                changesLocation;
+                (!available && Boolean(reqLabel)) || changesLocation;
 
               const cardClass = !available
                 ? isSelected
                   ? "border-dashed border-amber-500 bg-amber-50/50 ring-1 ring-amber-400/60"
                   : "border-dashed border-zinc-300 bg-zinc-50/70 hover:border-amber-400 hover:bg-amber-50/30"
                 : isSelected
-                  ? willFail
-                    ? "border-red-500 bg-red-50/50 ring-1 ring-red-400/50"
-                    : "border-[#0f766e] bg-teal-50/40 ring-1 ring-[#0f766e]/30"
-                  : willFail
-                    ? "border-red-200 bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)] hover:border-red-400 hover:bg-red-50/30"
-                    : "border-[#d4d4cd] bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)] hover:border-[#0f766e] hover:bg-teal-50/25";
+                  ? "border-[#0f766e] bg-teal-50/40 ring-1 ring-[#0f766e]/30"
+                  : "border-[#d4d4cd] bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)] hover:border-[#0f766e] hover:bg-teal-50/25";
 
               const radioDotClass = isSelected
                 ? !available
                   ? "border-amber-500 bg-amber-500"
-                  : willFail
-                    ? "border-red-600 bg-red-600"
-                    : "border-[#0f766e] bg-[#0f766e]"
+                  : "border-[#0f766e] bg-[#0f766e]"
                 : "border-zinc-300 bg-white";
 
               return (
@@ -878,27 +833,13 @@ export default function PlayPage() {
                       choiceId: choice.id,
                     })
                   }
-                  onMouseEnter={() => setHoveredChoiceId(choice.id)}
-                  onMouseLeave={() =>
-                    setHoveredChoiceId((prev) =>
-                      prev === choice.id ? null : prev,
-                    )
-                  }
-                  onFocus={() => setHoveredChoiceId(choice.id)}
-                  onBlur={() =>
-                    setHoveredChoiceId((prev) =>
-                      prev === choice.id ? null : prev,
-                    )
-                  }
                   className={`flex min-h-[60px] w-full items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all active:scale-[0.99] ${cardClass}`}
                 >
                   <span className="flex min-w-0 items-start gap-3">
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
                         available
-                          ? willFail
-                            ? "bg-red-600 text-white"
-                            : "bg-[#0f766e] text-white"
+                          ? "bg-[#0f766e] text-white"
                           : "bg-zinc-200 text-zinc-600"
                       }`}
                     >
@@ -950,20 +891,6 @@ export default function PlayPage() {
                                 : t.play.returnsHomeTag}
                             </span>
                           )}
-                          {failedGauges.map((g) => (
-                            <span
-                              key={g}
-                              className="inline-flex items-center gap-1 rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white"
-                            >
-                              <AlertTriangle
-                                className="h-3 w-3"
-                                aria-hidden="true"
-                              />
-                              {interpolate(t.play.willFailBadge, {
-                                gauge: labels[g],
-                              })}
-                            </span>
-                          ))}
                         </span>
                       )}
                     </span>
@@ -995,29 +922,16 @@ export default function PlayPage() {
                   handleChoose(effectiveSelectedChoiceId);
                 }
               }}
-              className={`flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white shadow-sm transition-colors active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600 disabled:shadow-none ${
-                selectedAvailable && selectedPreview?.willFail
-                  ? "bg-red-600 hover:bg-red-700"
-                  : "bg-[#0f766e] hover:bg-[#115e59]"
-              }`}
+              className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#115e59] active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600 disabled:shadow-none"
             >
               <span>
                 {!selectedAvailable && selectedReqLabel
                   ? interpolate(t.play.confirmChoiceLockedBtn, {
                       card: selectedReqLabel,
                     })
-                  : effectiveSelectedChoiceId &&
-                      selectedPreview?.willFail &&
-                      selectedPreview.failedGauges.length > 0
-                    ? interpolate(t.play.confirmChoiceFailBtn, {
-                        choice: effectiveSelectedChoiceId,
-                        gauge: selectedPreview.failedGauges
-                          .map((g) => labels[g])
-                          .join(lang === "ja" ? "・" : " & "),
-                      })
-                    : interpolate(t.play.confirmChoiceBtn, {
-                        choice: effectiveSelectedChoiceId ?? "",
-                      })}
+                  : interpolate(t.play.confirmChoiceBtn, {
+                      choice: effectiveSelectedChoiceId ?? "",
+                    })}
               </span>
               {selectedAvailable && (
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

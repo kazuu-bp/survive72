@@ -184,16 +184,8 @@ export interface Dictionary {
     scenarioTargetPrefix: string;
     beyond72hLabel: string;
     officialContextLabel: string;
-    willFailBadge: string;
-    depletedLabel: string;
-    previewBadge: string;
-    previewFailSuffix: string;
-    previewLockedSuffix: string;
-    gaugeLossLegend: string;
-    gaugeGainLegend: string;
     selectHint: string;
     confirmChoiceBtn: string;
-    confirmChoiceFailBtn: string;
     confirmChoiceLockedBtn: string;
     fastForwardOn: string;
     fastForwardOff: string;
@@ -274,14 +266,8 @@ export interface Dictionary {
     shoppingHeading: string;
     shoppingSub: string;
     shoppingEmpty: string;
-    gapCountFormat: string;
-    gapAllReadyBadge: string;
-    gapActionBadge: string;
-    gapItemBadge: string;
     gapCurrentLabel: string;
     gapTargetLabel: string;
-    markReadyBtn: string;
-    markReadyToastFormat: string;
     supplementalHeading: string;
     supplementalSub: string;
     carTipsHeading: string;
@@ -591,16 +577,8 @@ export const DICT: Record<Locale, Dictionary> = {
       scenarioTargetPrefix: "Goal",
       beyond72hLabel: "Beyond 72h",
       officialContextLabel: "Official context",
-      willFailBadge: "Depletes {gauge}",
-      depletedLabel: "Depleted",
-      previewBadge: "Choice {choice}",
-      previewFailSuffix: "Depleted",
-      previewLockedSuffix: "If equipped: {card}",
-      gaugeLossLegend: "Drop",
-      gaugeGainLegend: "Gain",
-      selectHint: "Select a choice to preview exact gauge changes",
+      selectHint: "Select an action to proceed",
       confirmChoiceBtn: "Proceed with Choice {choice}",
-      confirmChoiceFailBtn: "Proceed with {choice} ({gauge} depletes)",
       confirmChoiceLockedBtn: "Locked · Needs {card}",
       fastForwardOn: "Auto-advance ON",
       fastForwardOff: "Auto-advance OFF",
@@ -814,14 +792,8 @@ export const DICT: Record<Locale, Dictionary> = {
         "Calculated directly from your current home stock vs. 72-hour household targets.",
       shoppingEmpty:
         "All core 72-hour supplies are covered. Check supplemental items and your fridge card below.",
-      gapCountFormat: "{count} short",
-      gapAllReadyBadge: "All ready",
-      gapActionBadge: "Pre-agree",
-      gapItemBadge: "Add stock",
       gapCurrentLabel: "Now",
       gapTargetLabel: "72h target",
-      markReadyBtn: "Mark ready",
-      markReadyToastFormat: "Updated {title} to ready",
       supplementalHeading: "2. Good-to-Have Extras",
       supplementalSub: "Everyday items and advance habits that prevent friction",
       carTipsHeading: "If You Have a Car",
@@ -959,7 +931,7 @@ export const DICT: Record<Locale, Dictionary> = {
       titleHighlight: "72時間",
       titleLine2: "家族は乗り切れる？",
       lead: "自宅の備蓄量をかんたんに選んで、真冬・停電・断水の3日間を体験。「あと何がどれだけ足りないか」を具体的に見つけ、冷蔵庫に貼れる家族の防災カードまで作成できます。",
-      startBtn: "スタートする",
+      startBtn: "スタート",
       privacyNote:
         "登録不要・入力データはブラウザ内のみで処理（外部送信なし）",
       whyTitle: "なぜ「72時間」なの？",
@@ -1139,16 +1111,8 @@ export const DICT: Record<Locale, Dictionary> = {
       scenarioTargetPrefix: "目安",
       beyond72hLabel: "72時間以降",
       officialContextLabel: "公式想定",
-      willFailBadge: "{gauge}枯渇",
-      depletedLabel: "枯渇",
-      previewBadge: "選択肢 {choice}",
-      previewFailSuffix: "枯渇",
-      previewLockedSuffix: "所持時目安: {card}",
-      gaugeLossLegend: "減少分",
-      gaugeGainLegend: "回復",
-      selectHint: "選択肢を選ぶと上のゲージ変動（数値・減少後）が変化します",
+      selectHint: "このターンの行動を選んで進んでください",
       confirmChoiceBtn: "選択肢 {choice} で進む",
-      confirmChoiceFailBtn: "選択肢 {choice} で進む（{gauge}枯渇）",
       confirmChoiceLockedBtn: "選択不可 · 必要: {card}",
       fastForwardOn: "自動進行 ON",
       fastForwardOff: "自動進行 OFF",
@@ -1359,14 +1323,8 @@ export const DICT: Record<Locale, Dictionary> = {
         "選んだ現在の備えから、72時間乗り切るために追加で必要な量を算出しています。",
       shoppingEmpty:
         "72時間に必要な主要な備えはすべて揃っています。下のチェック項目と冷蔵庫カードを確認してください。",
-      gapCountFormat: "不足 {count}件",
-      gapAllReadyBadge: "すべて準備OK",
-      gapActionBadge: "事前の約束",
-      gapItemBadge: "備えを追加",
       gapCurrentLabel: "現在",
       gapTargetLabel: "72時間の目安",
-      markReadyBtn: "準備済みにする",
-      markReadyToastFormat: "{title} を準備済みに更新しました",
       supplementalHeading: "2. あわせて用意・確認しておきたいこと",
       supplementalSub: "あると困らない生活用品と事前の約束",
       carTipsHeading: "車があるご家庭の備え",
