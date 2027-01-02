@@ -76,16 +76,17 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
 ### Screen 3: Real Plan, RLS Buddy Share & Zero-Server Printable Card (`/plan` + `/share/[token]`)
 ```text
 +-------------------------------------------------------------------+
-| YOUR 72-HOUR WINNING PLAN (RANK S)     [Save Plan (Sign In)]      |
+| YOUR 72-HOUR WINNING PLAN (RANK S) [Auto-saved]  [Save / Sign In] |
 +-------------------------------------------------------------------+
 | 1. REAL-WORLD SHOPPING GAP (Starter -> Winning Loadout diff)      |
 |   + Portable Toilets (40 pack)   + Extra Diapers (25+) + Bags     |
 |   + Cassette Stove & 6 Canisters + Foil Blankets / Sleeping Bags  |
 +-------------------------------------------------------------------+
 | 2. NEIGHBOR BUDDY SHARE LINK (Postgres RLS Protected)             |
+|   Fixed preset role selector (5 presets; no free-text notes).     |
 |   Shared publicly via token ONLY: Area, Meeting Shelter,          |
-|   Buddy Role ("Water-station run / spare diapers").               |
-|   NEVER exposed: Private family notes, child details, email.      |
+|   Water Station, Buddy Role, Checklist.                           |
+|   NEVER exposed: Stock quantities, checklists state, email.       |
 |   [ Preview Shared View (Demo) ] (native <dialog>, no sign-in!)   |
 |   [ Generate / Copy Share Link ]  [ Revoke Link ]                 |
 +-------------------------------------------------------------------+
@@ -123,21 +124,34 @@ UI supports **English (default for global judges) and Japanese (1-click EN/JA to
 
 ---
 
-## 4. Database Schema & Row Level Security (3 Tables in `public` for MVP)
+## 4. Database Schema, Auth Verification & Row Level Security (3 Tables in `public` for MVP)
 
 All migrations live in `migrations/`, explicitly enable RLS, grant only required roles, wrap `auth.uid()` as `(select auth.uid())`, and pass `aws amplifygen3 local db lint --level info --fail-on error`.
 
 | Table | Purpose | Roles & RLS Policy |
 | :--- | :--- | :--- |
-| `public.household_plans` | Signed-in user's saved winning plan (including chosen `area_label`, `meeting_shelter`, `shelter_source_url`), private notes, optional buddy share token (`share_token uuid unique`, `buddy_role`, `is_share_enabled`) | `authenticated` ONLY (`owner_id = (select auth.uid())` for SELECT/INSERT/UPDATE/DELETE). `anon` has **NO** grant on this table. |
+| `public.household_plans` | Signed-in user's auto-synced, structurally Zero-PII household plan (`area_label`, `postal_area`, `meeting_shelter`, `shelter_source_url`, `water_guess`, `household_profile`, `household_stock`, `scenario_id`, `area_snapshot`, `deficit_checked`, `supplemental_checked`, CHECK-constrained `buddy_role_id`, `share_token uuid unique`, `buddy_role`, `is_share_enabled`). Free-text `private_notes` UI is removed and always written as `""`. | `authenticated` ONLY (`owner_id = (select auth.uid())` for SELECT/INSERT/UPDATE/DELETE). `anon` has **NO** grant on this table. |
 | `public.simulation_runs` | History of rehearsal runs (starter failure vs upgraded 72h pass) for signed-in users (`owner_id`) and guest sessions (`is_guest = true`, auto-expiring `expires_at`) | `authenticated`: own rows only (`owner_id = (select auth.uid())`). `anon`: INSERT guest rows (`is_guest = true and owner_id is null`) & SELECT only by `guest_session_id` (or recent demo summary). |
 | `public.api_rate_limits` | Server-side rate limit counters for `/api/area-lookup` (keyed by hashed client IP + date) | **No grants to `anon` or `authenticated`**. Accessed server-side only (prevents Bedrock/AgentCore billing abuse). |
 
 > **MVP2+ Table (`public.area_shelter_cache`)**: Shared per-postal-code shelter DB persistence is deferred to **MVP2+** to keep MVP lean and strictly compliant with Web Search Acceptable Use (when added in MVP2+, store only minimal structured metadata + mandatory official citation URLs, discarding raw search extracts).
 
+### Structurally Zero-PII Cloud Auto-Sync & Re-Login Restore (`src/lib/planSync.ts`)
+- Free-text personal notes (`#private-notes-input`) are eliminated; neighbor roles are constrained to 5 fixed bilingual presets (`BUDDY_ROLE_PRESETS` + DB `CHECK` constraint).
+- Client sanitization strips PII from `postalArea`/`queryKey`, accepts only `http:`/`https:` citation URLs, clamps numeric ranges, and allowlists checklist keys before writing.
+- On sign-in, `Survive72Provider` loads the user's latest plan once (auto-restoring existing structured data; suppressing auto-save if load fails so cloud data is never overwritten) and serializes updates with an 800ms debounce.
+- On `/plan`, the Save button (`#save-plan-btn`) is disabled whenever a signed-in user has no unsaved changes relative to the last synced fingerprint (re-enabling immediately on edits or sync errors for retry), and the status badge displays `Unsaved` / `Auto-saved`.
+- Printable refrigerator card memos (reunion spot, home memo, phone, allergies) remain strictly in browser React state (**0 bytes sent to server** even when signed in).
+
+### Email Verification, Password Reset & Account Deletion (`amplify.jsonc` + `/auth/*` + `/api/account/delete`)
+- `amplify.jsonc` sets `"requireEmailVerification": true` using Amplify Gen 3's built-in email sender (\$0, English auth emails, 100 emails/day limit; captured by Mailpit locally).
+- `AuthModal` uses native `<dialog closedby="any">` (with Safari light-dismiss fallback) and supports `signin`, `signup`, `verify_pending` (60s resend cooldown; avoids calling `signIn.email` immediately after unverified signup so `callbackURL` is preserved), and `forgot` password reset modes, plus `over_request_rate_limit` (`retryAfter`) messaging.
+- Dedicated App Router pages handle confirmation (`/auth/verified`) and token-based reset (`/auth/reset-password`, `<Suspense>`-wrapped).
+- `AccountModal` (opened from the header account button) lets signed-in users permanently delete their account via `POST /api/account/delete`: enforces same-origin CSRF checks, verifies the caller via server-side `createServerAuth`, re-authenticates the current password against `/auth/sign-in/email`, deletes the user with server-only `createServerAdmin().deleteUser` (`ON DELETE CASCADE` removes `household_plans`, `simulation_runs`, and active share links), clears session cookies, and resets client state.
+
 ### Privacy-Safe Buddy Share RPC (`public.get_buddy_plan`)
-- Instead of opening `public.household_plans` to `anon`, we create a minimal `SECURITY DEFINER` function `public.get_buddy_plan(p_token uuid)` with `set search_path = ''` that returns **ONLY** `(area_label, meeting_shelter, shelter_source_url, buddy_role, shared_checklist, updated_at)` where `share_token = p_token and is_share_enabled = true`.
-- `private_notes`, `owner_id`, and all other rows remain mathematically unreachable by `anon` or other users.
+- Instead of opening `public.household_plans` to `anon`, we keep the minimal `SECURITY DEFINER` function `public.get_buddy_plan(p_token uuid)` with `set search_path = ''` unchanged so it returns **ONLY** the original 10 public columns (`area_label`, `meeting_shelter`, `shelter_source_url`, `shelter_source_title`, `water_station`, `winter_low_c`, `walk_minutes`, `buddy_role`, `shared_checklist`, `updated_at`) where `share_token = p_token and is_share_enabled = true`.
+- `private_notes`, `owner_id`, `id`, `share_token`, and all 8 new structured sync columns (`water_guess`, `household_profile`, `household_stock`, `scenario_id`, `area_snapshot`, `deficit_checked`, `supplemental_checked`, `buddy_role_id`) remain mathematically unreachable via share links.
 
 ---
 

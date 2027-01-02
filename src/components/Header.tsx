@@ -3,7 +3,15 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { LogIn, LogOut, Play, ShieldCheck, User } from "lucide-react";
+import {
+  CheckCircle2,
+  LogIn,
+  LogOut,
+  Play,
+  ShieldCheck,
+  User,
+  X,
+} from "lucide-react";
 import { useSurvive72 } from "./Survive72Provider";
 
 function HeaderNav({
@@ -84,6 +92,9 @@ export function Header() {
     user,
     signOut,
     openAuthModal,
+    openAccountModal,
+    accountDeletedNotice,
+    dismissAccountDeletedNotice,
   } = useSurvive72();
 
   return (
@@ -128,13 +139,22 @@ export function Header() {
 
           {user ? (
             <div className="flex items-center gap-1.5">
-              <span
-                className="hidden max-w-[140px] items-center gap-1 truncate rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-2 text-xs font-medium text-[#111827] sm:inline-flex"
+              <button
+                type="button"
+                id="open-account-btn"
+                onClick={openAccountModal}
+                aria-label={t.account.openAccountAria}
                 title={user.email}
+                className="flex min-h-11 max-w-[140px] items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-white px-3 text-xs font-medium text-[#111827] transition-colors hover:bg-[#efeee9]"
               >
-                <User className="h-3.5 w-3.5 shrink-0 text-[#0f766e]" aria-hidden="true" />
-                <span className="truncate">{user.name || user.email}</span>
-              </span>
+                <User
+                  className="h-3.5 w-3.5 shrink-0 text-[#0f766e]"
+                  aria-hidden="true"
+                />
+                <span className="hidden truncate sm:inline">
+                  {user.name || user.email}
+                </span>
+              </button>
               <button
                 type="button"
                 id="sign-out-btn"
@@ -158,6 +178,34 @@ export function Header() {
           )}
         </div>
       </div>
+
+      {accountDeletedNotice && (
+        <div
+          id="account-deleted-banner"
+          role="status"
+          aria-live="polite"
+          className="border-t border-teal-200 bg-teal-50/90"
+        >
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-4 py-2 text-xs font-medium text-teal-950 sm:px-6">
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2
+                className="h-4 w-4 shrink-0 text-teal-700"
+                aria-hidden="true"
+              />
+              <span>{t.account.deletedBanner}</span>
+            </span>
+            <button
+              type="button"
+              id="dismiss-account-deleted-btn"
+              onClick={dismissAccountDeletedNotice}
+              aria-label={t.account.dismissBannerAria}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-teal-900 hover:bg-teal-100"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

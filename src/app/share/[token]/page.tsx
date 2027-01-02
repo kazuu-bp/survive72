@@ -17,6 +17,7 @@ import { useSurvive72 } from "@/components/Survive72Provider";
 import { getBackendClient } from "@/lib/backendClient";
 import { formatSourceDisplay } from "@/lib/i18n";
 import { buildGoogleMapsSearchUrl } from "@/lib/mapsLink";
+import { localizeBuddyRoleDisplay, sanitizeHttpUrl } from "@/lib/planSync";
 import type { BuddyPlanPublic } from "@/lib/types";
 
 const UUID_RE =
@@ -109,6 +110,8 @@ export default function ShareBuddyPage() {
     plan.water_station,
     plan.area_label,
   );
+  const safeSourceUrl = sanitizeHttpUrl(plan.shelter_source_url);
+  const displayBuddyRole = localizeBuddyRoleDisplay(plan.buddy_role, lang);
 
   return (
     <article
@@ -147,7 +150,7 @@ export default function ShareBuddyPage() {
               {plan.winter_low_c}°C
             </span>
           </div>
-          {(plan.shelter_source_url || shelterMapUrl) && (
+          {(safeSourceUrl || shelterMapUrl) && (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
               {shelterMapUrl && (
                 <a
@@ -161,9 +164,9 @@ export default function ShareBuddyPage() {
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               )}
-              {plan.shelter_source_url && (
+              {safeSourceUrl && (
                 <a
-                  href={plan.shelter_source_url}
+                  href={safeSourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-medium text-[#0f766e] underline underline-offset-2 hover:text-[#115e59]"
@@ -171,7 +174,7 @@ export default function ShareBuddyPage() {
                   <span>
                     {formatSourceDisplay(
                       plan.shelter_source_title,
-                      plan.shelter_source_url,
+                      safeSourceUrl,
                       lang,
                     )}
                   </span>
@@ -211,7 +214,7 @@ export default function ShareBuddyPage() {
               <span>{t.share.buddyRoleLabel}</span>
             </div>
             <div className="mt-1 text-sm font-bold text-[#111827]">
-              {plan.buddy_role}
+              {displayBuddyRole}
             </div>
           </div>
         </div>

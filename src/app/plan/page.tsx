@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Award,
@@ -17,19 +17,20 @@ import {
 } from "lucide-react";
 import { BuddyDemoModal } from "@/components/BuddyDemoModal";
 import { useSurvive72 } from "@/components/Survive72Provider";
-import { getBackendClient } from "@/lib/backendClient";
 import { DISASTER_SCENARIOS } from "@/lib/disasterScenarios";
 import { getCitationLabel, interpolate } from "@/lib/i18n";
 import { buildGoogleMapsSearchUrl } from "@/lib/mapsLink";
 import {
-  RECOMMENDED_DECK_IDS,
+  BUDDY_ROLE_PRESETS,
+  getBuddyRoleLabel,
+} from "@/lib/planSync";
+import {
   SUPPLEMENTAL_ITEMS,
   computeStockDeficits,
   getFridgeCardChecklist,
   getStockTargets,
-  normalizeDeckIds,
 } from "@/lib/simulation";
-import type { HouseholdPlanRecord, StockDeficitItem } from "@/lib/types";
+import type { BuddyRoleId, StockDeficitItem } from "@/lib/types";
 
 export default function PlanPage() {
   const {
@@ -41,10 +42,17 @@ export default function PlanPage() {
     toggleDeficitChecked,
     supplementalChecked,
     toggleSupplemental,
+    buddyRoleId,
+    setBuddyRoleId,
     area,
     scenarioId,
-    starterDeckIds,
     winningRun,
+    cloudBestRank,
+    savedPlan,
+    syncStatus,
+    syncError,
+    hasUnsavedChanges,
+    savePlanNow,
     user,
     openAuthModal,
   } = useSurvive72();
@@ -68,19 +76,11 @@ export default function PlanPage() {
     [cardChecklist],
   );
 
-  const effectiveWinningDeck = useMemo(
-    () => normalizeDeckIds(winningRun?.deckIds ?? RECOMMENDED_DECK_IDS),
-    [winningRun],
-  );
-  const rank = winningRun?.rank ?? "S";
+  const buddyRole = getBuddyRoleLabel(buddyRoleId, lang);
+  const hasSavedRank = Boolean(winningRun || cloudBestRank);
+  const rank = winningRun?.rank ?? cloudBestRank ?? "S";
 
-  // Cloud-persisted household plan fields (PostgreSQL 17 RLS protected; owner-only table, zero anon grant)
-  const [savedPlan, setSavedPlan] = useState<HouseholdPlanRecord | null>(null);
-  const [buddyRoleCustom, setBuddyRoleCustom] = useState<string | null>(null);
-  const buddyRole = buddyRoleCustom ?? t.plan.buddyRoleDefault;
-  const [privateNotes, setPrivateNotes] = useState("");
   const [saving, setSaving] = useState(false);
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
   const [demoModalOpen, setDemoModalOpen] = useState(false);
 
@@ -90,104 +90,23 @@ export default function PlanPage() {
   const [localPhone, setLocalPhone] = useState("");
   const [localAllergies, setLocalAllergies] = useState("");
 
-  // Load owner's latest saved plan when signed in
-  useEffect(() => {
-    let active = true;
-    async function loadPlan() {
-      if (!user) {
-        setSavedPlan(null);
-        return;
-      }
-      const client = getBackendClient();
-      if (!client) return;
-      const { data } = await client
-        .from("household_plans")
-        .select("*")
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (!active || !data) return;
-      const record = data as HouseholdPlanRecord;
-      setSavedPlan(record);
-      if (record.buddy_role) setBuddyRoleCustom(record.buddy_role);
-      if (typeof record.private_notes === "string") {
-        setPrivateNotes(record.private_notes);
-      }
-    }
-    void loadPlan();
-    return () => {
-      active = false;
-    };
-  }, [user]);
-
-  async function savePlan(
-    enableShare?: boolean,
-  ): Promise<HouseholdPlanRecord | null> {
+  async function handleSaveNow(enableShare?: boolean) {
     if (!user) {
       openAuthModal();
       return null;
     }
-    const client = getBackendClient();
-    if (!client) return null;
-
     setSaving(true);
-    setSaveMessage(null);
-    const primaryCitation = area.citations[0];
-    const nextShareEnabled =
-      typeof enableShare === "boolean"
-        ? enableShare
-        : savedPlan?.is_share_enabled ?? false;
-
-    const payload = {
-      area_label: area.areaLabel[lang],
-      postal_area: area.postalArea,
-      meeting_shelter: area.meetingShelter[lang],
-      shelter_source_url: primaryCitation?.url ?? "",
-      shelter_source_title: primaryCitation
-        ? getCitationLabel(primaryCitation, lang)
-        : "",
-      water_station: area.waterStation[lang],
-      winter_low_c: area.winterLowC,
-      walk_minutes: area.walkMinutes,
-      starter_deck_ids: starterDeckIds,
-      winning_deck_ids: effectiveWinningDeck,
-      shared_checklist: sharedChecklist,
-      best_rank: rank,
-      private_notes: privateNotes,
-      buddy_role: buddyRole.trim() || t.plan.buddyRoleDefault,
-      is_share_enabled: nextShareEnabled,
-      updated_at: new Date().toISOString(),
-    };
-
     try {
-      const res = savedPlan
-        ? await client
-            .from("household_plans")
-            .update(payload)
-            .eq("id", savedPlan.id)
-            .select()
-            .single()
-        : await client
-            .from("household_plans")
-            .insert(payload)
-            .select()
-            .single();
-
-      if (res.error || !res.data) {
-        setSaveMessage(res.error?.message ?? t.plan.saveFailed);
-        return null;
-      }
-      const updated = res.data as HouseholdPlanRecord;
-      setSavedPlan(updated);
-      setSaveMessage(t.plan.savedBadge);
-      return updated;
+      return await savePlanNow(
+        typeof enableShare === "boolean" ? { enableShare } : undefined,
+      );
     } finally {
       setSaving(false);
     }
   }
 
   async function handleGenerateShare() {
-    const record = await savePlan(true);
+    const record = await handleSaveNow(true);
     if (!record?.share_token || typeof window === "undefined") return;
     const url = `${window.location.origin}/share/${record.share_token}`;
     try {
@@ -212,13 +131,36 @@ export default function PlanPage() {
   }
 
   async function handleRevokeShare() {
-    await savePlan(false);
+    await handleSaveNow(false);
   }
 
   const sharePath =
     savedPlan?.is_share_enabled && savedPlan?.share_token
       ? `/share/${savedPlan.share_token}`
       : null;
+
+  const isBusy = saving || syncStatus === "saving" || syncStatus === "loading";
+  const isSaveDisabled = Boolean(user) && (isBusy || !hasUnsavedChanges);
+  const syncBadgeLabel =
+    syncStatus === "loading"
+      ? t.plan.syncLoadingBadge
+      : syncStatus === "saving"
+        ? t.plan.syncSavingBadge
+        : syncStatus === "error"
+          ? t.plan.syncErrorBadge
+          : hasUnsavedChanges
+            ? t.plan.syncUnsavedBadge
+            : syncStatus === "saved"
+              ? t.plan.syncSavedBadge
+              : null;
+  const syncBadgeClass =
+    syncStatus === "error"
+      ? "border-red-200 bg-red-50 text-red-700"
+      : hasUnsavedChanges && syncStatus !== "loading" && syncStatus !== "saving"
+        ? "border-amber-200 bg-amber-50 text-amber-900"
+        : syncStatus === "saved"
+          ? "border-teal-200 bg-teal-50 text-teal-800"
+          : "border-[var(--color-line)] bg-[#f4f4f1] text-[#3f3f46]";
 
   const householdSubtitle =
     lang === "ja"
@@ -247,7 +189,7 @@ export default function PlanPage() {
           </h1>
           <span className="inline-flex items-center gap-1 rounded-lg bg-[#111827] px-2.5 py-1 font-mono text-xs font-bold text-white">
             <Award className="h-3.5 w-3.5" aria-hidden="true" />
-            {winningRun ? `${t.plan.rankBadge} ${rank}` : t.plan.noWinBadge}
+            {hasSavedRank ? `${t.plan.rankBadge} ${rank}` : t.plan.noWinBadge}
           </span>
           <span
             id="plan-scenario-badge"
@@ -256,9 +198,15 @@ export default function PlanPage() {
             {activeScenario.shortLabel[lang]} ·{" "}
             {activeScenario.selfSufficiencyBadge[lang]}
           </span>
-          {saveMessage && (
-            <span className="rounded-md bg-teal-50 px-2 py-0.5 font-mono text-xs font-semibold text-teal-800">
-              {saveMessage}
+          {user && syncBadgeLabel && (
+            <span
+              id="plan-sync-status-badge"
+              role="status"
+              aria-live="polite"
+              title={syncStatus === "error" && syncError ? syncError : undefined}
+              className={`rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${syncBadgeClass}`}
+            >
+              {syncBadgeLabel}
             </span>
           )}
         </div>
@@ -266,13 +214,18 @@ export default function PlanPage() {
         <button
           type="button"
           id="save-plan-btn"
-          disabled={saving}
-          onClick={() => void savePlan()}
-          className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#111827] px-4 text-sm font-semibold text-white hover:bg-[#1f2937] disabled:opacity-60"
+          disabled={isSaveDisabled}
+          title={
+            user && !isBusy && !hasUnsavedChanges
+              ? t.plan.saveDisabledHint
+              : undefined
+          }
+          onClick={() => void handleSaveNow()}
+          className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#111827] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1f2937] disabled:cursor-not-allowed disabled:bg-[#e4e4df] disabled:text-[#52525b] disabled:hover:bg-[#e4e4df]"
         >
           <Save className="h-4 w-4" aria-hidden="true" />
           <span>
-            {saving
+            {saving || syncStatus === "saving"
               ? t.plan.savingBtn
               : user
                 ? t.plan.savePlanBtn
@@ -451,11 +404,7 @@ export default function PlanPage() {
         </section>
       </div>
 
-      {/* 3. Neighbor Share Link — PostgreSQL 17 RLS boundary:
-          - public.household_plans is owner-only (auth.uid() = owner_id, zero anon grant).
-          - Shared links call SECURITY DEFINER RPC public.get_buddy_plan(p_token uuid)
-            with set search_path = '' returning only minimal public shelter/kit columns.
-          - Private notes, owner_id, email, and browser-only fridge card memos are never exposed. */}
+      {/* 3. Neighbor Share Link — strictly structured preset role (no free-text notes stored on server) */}
       <section className="no-print rounded-2xl border border-[var(--color-line)] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-bold text-[#111827]">
@@ -474,7 +423,7 @@ export default function PlanPage() {
           </span>
         </div>
 
-        {/* RLS visibility matrix */}
+        {/* Visibility matrix */}
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <div className="rounded-xl border border-teal-200/70 bg-teal-50/40 p-3">
             <div className="flex items-center gap-1.5 text-[11px] font-bold text-teal-900">
@@ -511,39 +460,26 @@ export default function PlanPage() {
           </div>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="buddy-role-input"
-              className="mb-1 block text-xs font-semibold text-[#3f3f46]"
-            >
-              {t.plan.buddyRoleLabel}
-            </label>
-            <input
-              id="buddy-role-input"
-              type="text"
-              value={buddyRole}
-              onChange={(e) => setBuddyRoleCustom(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="private-notes-input"
-              className="mb-1 block text-xs font-semibold text-[#3f3f46]"
-            >
-              {t.plan.privateNotesLabel}
-            </label>
-            <input
-              id="private-notes-input"
-              type="text"
-              value={privateNotes}
-              onChange={(e) => setPrivateNotes(e.target.value)}
-              placeholder={t.plan.privateNotesPlaceholder}
-              className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
-            />
-          </div>
+        <div className="mt-4 space-y-1.5">
+          <label
+            htmlFor="buddy-role-select"
+            className="block text-xs font-semibold text-[#3f3f46]"
+          >
+            {t.plan.buddyRoleLabel}
+          </label>
+          <select
+            id="buddy-role-select"
+            value={buddyRoleId}
+            onChange={(e) => setBuddyRoleId(e.target.value as BuddyRoleId)}
+            className="min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[#fafaf8] px-3 text-sm text-[#111827] focus:border-[#111827] focus:outline-none sm:max-w-md"
+          >
+            {BUDDY_ROLE_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.label[lang]}
+              </option>
+            ))}
+          </select>
+          <p className="text-[11px] text-[#52525b]">{t.plan.buddyRoleHint}</p>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -572,7 +508,7 @@ export default function PlanPage() {
               <button
                 type="button"
                 id="generate-share-btn"
-                disabled={saving}
+                disabled={isBusy}
                 onClick={() => void handleGenerateShare()}
                 className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#111827] px-4 text-sm font-semibold text-white hover:bg-[#1f2937] disabled:opacity-60"
               >
@@ -613,7 +549,7 @@ export default function PlanPage() {
                   <button
                     type="button"
                     id="revoke-share-btn"
-                    disabled={saving}
+                    disabled={isBusy}
                     onClick={() => void handleRevokeShare()}
                     className="flex min-h-11 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 text-sm font-semibold text-red-700 hover:bg-red-100"
                   >

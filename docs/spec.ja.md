@@ -76,15 +76,16 @@ UI は **英語（グローバル審査員向けデフォルト）と日本語�
 ### 画面 3: 現実の防災計画・RLS バディ共有・印刷カード（`/plan` & `/share/[token]`）
 ```text
 +-------------------------------------------------------------------+
-| うちの72時間クリア計画（ランク S）      [サインインして計画を保存]   |
+| うちの72時間クリア計画（ランク S）[自動保存済]  [保存 / ログイン] |
 +-------------------------------------------------------------------+
 | 1. 現実の不足品・買い物リスト（初回編成 -> クリア編成の差分）        |
 |   + 簡易トイレ（40回分）    + 予備おむつ（25枚以上）＋防臭袋         |
 |   + カセットコンロ＆ボンベ  + アルミシート／寝袋（1室集中防寒用）    |
 +-------------------------------------------------------------------+
-| 2. 近隣バディ共有リンク（Postgres RLS で厳密保護）                  |
-|   共有トークンで公開される情報のみ：エリア名、集合避難所、協力役割   |
-|   絶対に公開されない情報：家庭内メモ、子ども詳細、メールアドレス     |
+| 2. ご近所との共有リンク（Postgres RLS で厳密保護）                  |
+|   役割は5つの定型プリセット選択のみ（自由記述メモのDB保存なし）。    |
+|   共有トークンで公開される情報のみ：エリア名、集合避難所、給水拠点、役割、リスト |
+|   絶対に公開されない情報：世帯人数・備蓄量・チェック状況、メールアドレス |
 |   [ 共有ビューのサンプルを見る（デモ）]（未ログイン可・<dialog>）   |
 |   [ 共有リンクを発行・コピー ]  [ リンクを無効化 ]                  |
 +-------------------------------------------------------------------+
@@ -117,21 +118,34 @@ UI は **英語（グローバル審査員向けデフォルト）と日本語�
 
 ---
 
-## 4. データベース設計＆行レベルセキュリティ（MVP は `public` スキーマ 3 テーブル）
+## 4. データベース設計・メール認証・行レベルセキュリティ（MVP は `public` スキーマ 3 テーブル）
 
 全マイグレーションは `migrations/` に配置し、全テーブルで RLS 有効化・最小限の `GRANT`・`(select auth.uid())` を徹底し、`aws amplifygen3 local db lint --level info --fail-on error` を通過させます。
 
 | テーブル名 | 役割 | 権限・RLS ポリシー |
 | :--- | :--- | :--- |
-| `public.household_plans` | サインインユーザーの防災計画（選択済み `area_label`, `meeting_shelter`, `shelter_source_url` を含む）・プライベートメモ・バディ共有トークン（`share_token uuid unique`, `buddy_role`, `is_share_enabled`） | `authenticated` のみ（`owner_id = (select auth.uid())` で SELECT/INSERT/UPDATE/DELETE）。`anon` には **一切の権限を付与しない**。 |
+| `public.household_plans` | サインインユーザーの自動同期・構造上 Zero-PII な防災計画（`area_label`, `postal_area`, `meeting_shelter`, `shelter_source_url`, `water_guess`, `household_profile`, `household_stock`, `scenario_id`, `area_snapshot`, `deficit_checked`, `supplemental_checked`, CHECK制約付き `buddy_role_id`, `share_token uuid unique`, `buddy_role`, `is_share_enabled`）。自由記述の `private_notes` UI は廃止し、保存時は常に `""`。 | `authenticated` のみ（`owner_id = (select auth.uid())` で SELECT/INSERT/UPDATE/DELETE）。`anon` には **一切の権限を付与しない**。 |
 | `public.simulation_runs` | プレイ履歴（初回失敗 vs クリア記録）。サインインユーザー（`owner_id`）およびゲスト体験（`is_guest = true`, 自動期限切れ `expires_at`） | `authenticated` は自分の行のみ。`anon` は `is_guest = true and owner_id is null` の登録および自分の `guest_session_id` のみ参照可。 |
 | `public.api_rate_limits` | `/api/area-lookup` のサーバー側レート制限カウンタ（ハッシュ化 IP ＋ 日付） | `anon`・`authenticated` ともに **権限なし**（サーバー側のみアクセス、課金爆発防止）。 |
 
 > **MVP2 以降のテーブル（`public.area_shelter_cache`）**: 住所／郵便番号ごとの避難情報を共有 DB に永続保持する仕組みは **MVP2 以降**に分離します（MVP2 で追加する際も、Acceptable Use に準拠し生の抜粋は破棄して最小構造化データ＋公式出典 URL のみ保存）。
 
+### 構造上 Zero-PII な自動同期・再ログイン復元（`src/lib/planSync.ts`）
+- 自由記述の `#private-notes-input` を廃止し、ご近所との役割は 5 つの定型プリセット（`BUDDY_ROLE_PRESETS`＋DB `CHECK` 制約）のみに限定。
+- `area_snapshot` の `postalArea`/`queryKey` サニタイズ、`http:`/`https:` 以外の URL 除外、数値クランプ、チェック状態の厳格な allowlist 化を実施。
+- ログイン時に最新プランを1回取得して既存データを全復元（読込失敗時は上書き防止のため自動保存を抑止）し、変更時は 800ms デバウンスで直列自動保存。
+- `/plan` の保存ボタン（`#save-plan-btn`）は、ログイン中に前回同期済み状態から未保存の変更がない間は非活性化（変更時や同期エラーの再試行時のみ活性化）し、ステータスバッジに `未保存` / `自動保存済` を表示。
+- 冷蔵庫カードの個人情報メモ4項目（集合場所・自宅メモ・緊急連絡先・アレルギー）はログイン中もブラウザの React state のみ（サーバー送信 0 バイト）を維持。
+
+### メールアドレス認証・パスワード再設定・アカウント削除（`amplify.jsonc` + `/auth/*` + `/api/account/delete`）
+- `amplify.jsonc` に `"requireEmailVerification": true` を設定（Amplify Gen 3 組み込みメール：\$0・英語メール・日100通上限、ローカルは Mailpit）。
+- `AuthModal` はネイティブ `<dialog closedby="any">`（Safari 向けライトディスミス fallback 付き）へ移行し、`signin` / `signup` / `verify_pending`（60秒再送クールダウン、未認証サインアップ直後の `signIn.email` 呼び出し抑止）/ `forgot` の4モードと `over_request_rate_limit`（`retryAfter`）表示に対応。
+- 専用画面 `/auth/verified`（メール確認完了）と `/auth/reset-password`（`<Suspense>` ラップ済みパスワード再設定）を提供。
+- ヘッダーのアカウントボタンから開く `AccountModal` より、`POST /api/account/delete` 経由でアカウントを完全削除可能（同一オリジン CSRF 検証 → `createServerAuth` でセッション検証 → `/auth/sign-in/email` で現在パスワード再認証 → サーバー専用 `createServerAdmin().deleteUser` 実行により `ON DELETE CASCADE` で `household_plans`・`simulation_runs`・有効な共有リンクを連鎖削除 → セッション Cookie 消去とクライアント状態初期化）。
+
 ### プライバシー保護型バディ共有 RPC（`public.get_buddy_plan`）
-- `public.household_plans` を `anon` に開放する代わりに、最小限の `SECURITY DEFINER` 関数 `public.get_buddy_plan(p_token uuid)`（`set search_path = ''`）を用意。
-- 推測不能な UUID トークンが一致し `is_share_enabled = true` の場合のみ、公開してよい最小カラム（`area_label`, `meeting_shelter`, `shelter_source_url`, `buddy_role`, `shared_checklist`, `updated_at`）だけを返却。`private_notes` や `owner_id` は構造的に取得不可能。
+- `public.household_plans` を `anon` に開放する代わりに、既存の最小限 `SECURITY DEFINER` 関数 `public.get_buddy_plan(p_token uuid)`（`set search_path = ''`）をそのまま維持。
+- 推測不能な UUID トークンが一致し `is_share_enabled = true` の場合のみ、従来の 10 公開カラム（`area_label`, `meeting_shelter`, `shelter_source_url`, `shelter_source_title`, `water_station`, `winter_low_c`, `walk_minutes`, `buddy_role`, `shared_checklist`, `updated_at`）だけを返却。`private_notes`・`owner_id`・`id`・`share_token`・および追加8カラムは構造的に取得不可能。
 
 ---
 
