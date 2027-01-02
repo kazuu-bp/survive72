@@ -34,3 +34,7 @@ export function getBackendClient(): ReturnType<typeof createClient<any>> | null 
   });
   return cachedClient;
 }
+
+export function resetBackendClient(): void {
+  cachedClient = undefined;
+}

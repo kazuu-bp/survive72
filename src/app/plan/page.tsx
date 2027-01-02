@@ -51,6 +51,7 @@ export default function PlanPage() {
     savedPlan,
     syncStatus,
     syncError,
+    hasUnsavedChanges,
     savePlanNow,
     user,
     openAuthModal,
@@ -139,22 +140,27 @@ export default function PlanPage() {
       : null;
 
   const isBusy = saving || syncStatus === "saving" || syncStatus === "loading";
+  const isSaveDisabled = Boolean(user) && (isBusy || !hasUnsavedChanges);
   const syncBadgeLabel =
     syncStatus === "loading"
       ? t.plan.syncLoadingBadge
       : syncStatus === "saving"
         ? t.plan.syncSavingBadge
-        : syncStatus === "saved"
-          ? t.plan.syncSavedBadge
-          : syncStatus === "error"
-            ? t.plan.syncErrorBadge
-            : null;
+        : syncStatus === "error"
+          ? t.plan.syncErrorBadge
+          : hasUnsavedChanges
+            ? t.plan.syncUnsavedBadge
+            : syncStatus === "saved"
+              ? t.plan.syncSavedBadge
+              : null;
   const syncBadgeClass =
     syncStatus === "error"
       ? "border-red-200 bg-red-50 text-red-700"
-      : syncStatus === "saved"
-        ? "border-teal-200 bg-teal-50 text-teal-800"
-        : "border-[var(--color-line)] bg-[#f4f4f1] text-[#3f3f46]";
+      : hasUnsavedChanges && syncStatus !== "loading" && syncStatus !== "saving"
+        ? "border-amber-200 bg-amber-50 text-amber-900"
+        : syncStatus === "saved"
+          ? "border-teal-200 bg-teal-50 text-teal-800"
+          : "border-[var(--color-line)] bg-[#f4f4f1] text-[#3f3f46]";
 
   const householdSubtitle =
     lang === "ja"
@@ -208,9 +214,14 @@ export default function PlanPage() {
         <button
           type="button"
           id="save-plan-btn"
-          disabled={isBusy}
+          disabled={isSaveDisabled}
+          title={
+            user && !isBusy && !hasUnsavedChanges
+              ? t.plan.saveDisabledHint
+              : undefined
+          }
           onClick={() => void handleSaveNow()}
-          className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#111827] px-4 text-sm font-semibold text-white hover:bg-[#1f2937] disabled:opacity-60"
+          className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#111827] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1f2937] disabled:cursor-not-allowed disabled:bg-[#e4e4df] disabled:text-[#52525b] disabled:hover:bg-[#e4e4df]"
         >
           <Save className="h-4 w-4" aria-hidden="true" />
           <span>

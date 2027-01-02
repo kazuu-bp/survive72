@@ -24,6 +24,7 @@ import type {
   HouseholdProfile,
   HouseholdStock,
   Locale,
+  PlanSyncStatus,
   RegionalTsunamiBand,
   StockDeficitId,
   SupplementalChecklistState,
@@ -506,6 +507,22 @@ export function computePlanSyncFingerprint(
   const { updated_at: _omitUpdatedAt, ...comparable } = payload;
   void _omitUpdatedAt;
   return JSON.stringify(canonicalize(comparable));
+}
+
+export function hasUnsavedPlanChanges(params: {
+  isSignedIn: boolean;
+  syncStatus: PlanSyncStatus;
+  hasSavedPlan: boolean;
+  currentFingerprint: string;
+  lastSyncedFingerprint: string | null;
+}): boolean {
+  if (!params.isSignedIn) return false;
+  if (params.syncStatus === "loading") return false;
+  if (params.syncStatus === "error") return true;
+  if (!params.hasSavedPlan || params.lastSyncedFingerprint === null) {
+    return true;
+  }
+  return params.currentFingerprint !== params.lastSyncedFingerprint;
 }
 
 export interface RestoredPlanState {

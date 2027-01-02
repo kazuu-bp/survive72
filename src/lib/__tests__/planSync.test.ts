@@ -6,6 +6,7 @@ import {
   buildHouseholdPlanPayload,
   computePlanSyncFingerprint,
   getBuddyRoleLabel,
+  hasUnsavedPlanChanges,
   localizeBuddyRoleDisplay,
   resolveBuddyRoleId,
   restorePlanStateFromRecord,
@@ -277,5 +278,67 @@ describe("planSync — Zero-PII structured cloud sync", () => {
     expect(computePlanSyncFingerprint(p1)).not.toBe(
       computePlanSyncFingerprint(p3),
     );
+  });
+
+  it("evaluates hasUnsavedPlanChanges for guest, loading, error, initial save, and fingerprint diffs", () => {
+    expect(
+      hasUnsavedPlanChanges({
+        isSignedIn: false,
+        syncStatus: "idle",
+        hasSavedPlan: false,
+        currentFingerprint: "a",
+        lastSyncedFingerprint: null,
+      }),
+    ).toBe(false);
+
+    expect(
+      hasUnsavedPlanChanges({
+        isSignedIn: true,
+        syncStatus: "loading",
+        hasSavedPlan: false,
+        currentFingerprint: "a",
+        lastSyncedFingerprint: null,
+      }),
+    ).toBe(false);
+
+    expect(
+      hasUnsavedPlanChanges({
+        isSignedIn: true,
+        syncStatus: "error",
+        hasSavedPlan: true,
+        currentFingerprint: "a",
+        lastSyncedFingerprint: "a",
+      }),
+    ).toBe(true);
+
+    expect(
+      hasUnsavedPlanChanges({
+        isSignedIn: true,
+        syncStatus: "idle",
+        hasSavedPlan: false,
+        currentFingerprint: "a",
+        lastSyncedFingerprint: null,
+      }),
+    ).toBe(true);
+
+    expect(
+      hasUnsavedPlanChanges({
+        isSignedIn: true,
+        syncStatus: "saved",
+        hasSavedPlan: true,
+        currentFingerprint: "a",
+        lastSyncedFingerprint: "a",
+      }),
+    ).toBe(false);
+
+    expect(
+      hasUnsavedPlanChanges({
+        isSignedIn: true,
+        syncStatus: "saved",
+        hasSavedPlan: true,
+        currentFingerprint: "b",
+        lastSyncedFingerprint: "a",
+      }),
+    ).toBe(true);
   });
 });

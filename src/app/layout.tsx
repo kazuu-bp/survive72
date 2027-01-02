@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Noto_Sans_JP, Plus_Jakarta_Sans } from "next/font/google";
+import { AccountModal } from "@/components/AccountModal";
 import { AuthModal } from "@/components/AuthModal";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -56,6 +57,7 @@ export default function RootLayout({
             <Footer />
           </div>
           <AuthModal />
+          <AccountModal />
         </Survive72Provider>
       </body>
     </html>

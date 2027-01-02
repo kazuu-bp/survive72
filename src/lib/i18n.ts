@@ -264,7 +264,9 @@ export interface Dictionary {
     syncLoadingBadge: string;
     syncSavingBadge: string;
     syncSavedBadge: string;
+    syncUnsavedBadge: string;
     syncErrorBadge: string;
+    saveDisabledHint: string;
     saveFailed: string;
     signInToSave: string;
     shoppingHeading: string;
@@ -399,6 +401,32 @@ export interface Dictionary {
       invalidToken: string;
       tokenExpired: string;
       invalidCallback: string;
+      unreachable: string;
+      generic: string;
+    };
+  };
+  account: {
+    openAccountAria: string;
+    modalTitle: string;
+    closeLabel: string;
+    signedInAsLabel: string;
+    signOutBtn: string;
+    dangerHeading: string;
+    dangerDesc: string;
+    deleteStartBtn: string;
+    confirmTitle: string;
+    confirmWarning: string;
+    currentPasswordLabel: string;
+    cancelBtn: string;
+    confirmDeleteBtn: string;
+    deletingBtn: string;
+    deletedBanner: string;
+    dismissBannerAria: string;
+    errors: {
+      passwordRequired: string;
+      invalidPassword: string;
+      unauthorized: string;
+      rateLimitedFormat: string;
       unreachable: string;
       generic: string;
     };
@@ -824,7 +852,9 @@ export const DICT: Record<Locale, Dictionary> = {
       syncLoadingBadge: "Loading…",
       syncSavingBadge: "Syncing…",
       syncSavedBadge: "Auto-saved",
+      syncUnsavedBadge: "Unsaved",
       syncErrorBadge: "Sync error",
+      saveDisabledHint: "All changes are already saved",
       saveFailed: "Save failed. Please try again.",
       signInToSave: "Sign In",
       shoppingHeading: "1. What Else to Prepare (Gaps)",
@@ -982,6 +1012,36 @@ export const DICT: Record<Locale, Dictionary> = {
         invalidCallback: "Verification redirect URL is not allowed.",
         unreachable: "Backend unreachable.",
         generic: "Authentication failed.",
+      },
+    },
+    account: {
+      openAccountAria: "Open account settings",
+      modalTitle: "Account",
+      closeLabel: "Close account dialog",
+      signedInAsLabel: "Signed in as",
+      signOutBtn: "Sign Out",
+      dangerHeading: "Delete Account",
+      dangerDesc:
+        "Permanently removes your account, saved plan, active share links, and run history. This cannot be undone.",
+      deleteStartBtn: "Delete Account…",
+      confirmTitle: "Confirm Account Deletion",
+      confirmWarning:
+        "Your account, saved household plan, active neighbor share links, and rehearsal history will be permanently deleted. This action cannot be undone.",
+      currentPasswordLabel: "Current password",
+      cancelBtn: "Cancel",
+      confirmDeleteBtn: "Delete Permanently",
+      deletingBtn: "Deleting…",
+      deletedBanner:
+        "Your account and saved data have been permanently deleted.",
+      dismissBannerAria: "Dismiss account deleted notice",
+      errors: {
+        passwordRequired: "Enter your current password.",
+        invalidPassword: "Incorrect password. Please try again.",
+        unauthorized: "Your session has expired. Please sign in again.",
+        rateLimitedFormat:
+          "Too many attempts. Please try again in {seconds}s.",
+        unreachable: "Could not reach the server. Please try again.",
+        generic: "Could not delete account. Please try again.",
       },
     },
     footer: {
@@ -1400,7 +1460,9 @@ export const DICT: Record<Locale, Dictionary> = {
       syncLoadingBadge: "読込中…",
       syncSavingBadge: "同期中…",
       syncSavedBadge: "自動保存済",
+      syncUnsavedBadge: "未保存",
       syncErrorBadge: "同期失敗",
+      saveDisabledHint: "保存済みの状態です",
       saveFailed: "保存に失敗しました。再試行してください。",
       signInToSave: "ログインして保存",
       shoppingHeading: "1. プラスで準備するもの（不足分）",
@@ -1558,6 +1620,35 @@ export const DICT: Record<Locale, Dictionary> = {
         invalidCallback: "確認後のリダイレクト先URLが許可されていません。",
         unreachable: "接続できません。",
         generic: "認証に失敗しました。",
+      },
+    },
+    account: {
+      openAccountAria: "アカウント設定を開く",
+      modalTitle: "アカウント",
+      closeLabel: "アカウント設定を閉じる",
+      signedInAsLabel: "ログイン中",
+      signOutBtn: "ログアウト",
+      dangerHeading: "アカウント削除",
+      dangerDesc:
+        "アカウント、保存済みの計画、発行済みの共有リンク、実行履歴がすべて完全に削除されます。元に戻すことはできません。",
+      deleteStartBtn: "アカウントを削除…",
+      confirmTitle: "アカウント削除の確認",
+      confirmWarning:
+        "アカウント、保存済みの計画、発行済みの共有リンク、実行履歴がすべて完全に削除され、元に戻せません。",
+      currentPasswordLabel: "現在のパスワード",
+      cancelBtn: "キャンセル",
+      confirmDeleteBtn: "完全に削除する",
+      deletingBtn: "削除中…",
+      deletedBanner: "アカウントと保存データを完全に削除しました。",
+      dismissBannerAria: "削除完了の通知を閉じる",
+      errors: {
+        passwordRequired: "現在のパスワードを入力してください。",
+        invalidPassword: "パスワードが違います。もう一度ご確認ください。",
+        unauthorized: "セッションの有効期限が切れました。再度ログインしてください。",
+        rateLimitedFormat:
+          "リクエストが集中しています。{seconds}秒後にお試しください。",
+        unreachable: "接続できませんでした。もう一度お試しください。",
+        generic: "アカウントを削除できませんでした。",
       },
     },
     footer: {

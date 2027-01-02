@@ -140,12 +140,14 @@ All migrations live in `migrations/`, explicitly enable RLS, grant only required
 - Free-text personal notes (`#private-notes-input`) are eliminated; neighbor roles are constrained to 5 fixed bilingual presets (`BUDDY_ROLE_PRESETS` + DB `CHECK` constraint).
 - Client sanitization strips PII from `postalArea`/`queryKey`, accepts only `http:`/`https:` citation URLs, clamps numeric ranges, and allowlists checklist keys before writing.
 - On sign-in, `Survive72Provider` loads the user's latest plan once (auto-restoring existing structured data; suppressing auto-save if load fails so cloud data is never overwritten) and serializes updates with an 800ms debounce.
+- On `/plan`, the Save button (`#save-plan-btn`) is disabled whenever a signed-in user has no unsaved changes relative to the last synced fingerprint (re-enabling immediately on edits or sync errors for retry), and the status badge displays `Unsaved` / `Auto-saved`.
 - Printable refrigerator card memos (reunion spot, home memo, phone, allergies) remain strictly in browser React state (**0 bytes sent to server** even when signed in).
 
-### Email Verification & Password Reset (`amplify.jsonc` + `/auth/verified` + `/auth/reset-password`)
+### Email Verification, Password Reset & Account Deletion (`amplify.jsonc` + `/auth/*` + `/api/account/delete`)
 - `amplify.jsonc` sets `"requireEmailVerification": true` using Amplify Gen 3's built-in email sender (\$0, English auth emails, 100 emails/day limit; captured by Mailpit locally).
 - `AuthModal` uses native `<dialog closedby="any">` (with Safari light-dismiss fallback) and supports `signin`, `signup`, `verify_pending` (60s resend cooldown; avoids calling `signIn.email` immediately after unverified signup so `callbackURL` is preserved), and `forgot` password reset modes, plus `over_request_rate_limit` (`retryAfter`) messaging.
 - Dedicated App Router pages handle confirmation (`/auth/verified`) and token-based reset (`/auth/reset-password`, `<Suspense>`-wrapped).
+- `AccountModal` (opened from the header account button) lets signed-in users permanently delete their account via `POST /api/account/delete`: enforces same-origin CSRF checks, verifies the caller via server-side `createServerAuth`, re-authenticates the current password against `/auth/sign-in/email`, deletes the user with server-only `createServerAdmin().deleteUser` (`ON DELETE CASCADE` removes `household_plans`, `simulation_runs`, and active share links), clears session cookies, and resets client state.
 
 ### Privacy-Safe Buddy Share RPC (`public.get_buddy_plan`)
 - Instead of opening `public.household_plans` to `anon`, we keep the minimal `SECURITY DEFINER` function `public.get_buddy_plan(p_token uuid)` with `set search_path = ''` unchanged so it returns **ONLY** the original 10 public columns (`area_label`, `meeting_shelter`, `shelter_source_url`, `shelter_source_title`, `water_station`, `winter_low_c`, `walk_minutes`, `buddy_role`, `shared_checklist`, `updated_at`) where `share_token = p_token and is_share_enabled = true`.

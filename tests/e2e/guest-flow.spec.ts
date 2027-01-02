@@ -481,6 +481,17 @@ test.describe("Survive72 E2E", () => {
       /Auto-saved|自動保存済/,
       { timeout: 15_000 },
     );
+    await expect(page.locator("#save-plan-btn")).toBeDisabled();
+
+    // Changing a syncable control enables Save immediately before the 800ms debounce fires
+    await page.check("#supp-radio");
+    await expect(page.locator("#save-plan-btn")).toBeEnabled();
+    await page.click("#save-plan-btn");
+    await expect(page.locator("#plan-sync-status-badge")).toContainText(
+      /Auto-saved|自動保存済/,
+      { timeout: 15_000 },
+    );
+    await expect(page.locator("#save-plan-btn")).toBeDisabled();
 
     // Customize structured state on Setup via SPA navigation: Seattle 98109 / Cascadia, water guess 3, adults 3, stock water 36
     await page.locator('#step-nav a[href="/"]').click();
@@ -529,6 +540,7 @@ test.describe("Survive72 E2E", () => {
     await page.waitForTimeout(1_100);
     page.off("request", reqListener);
     expect(signedInOutgoing).toEqual([]);
+    await expect(page.locator("#save-plan-btn")).toBeDisabled();
 
     // Fresh browser context -> sign in -> confirm automatic restoration of all structured fields
     const restoreCtx = await browser.newContext();
@@ -554,13 +566,15 @@ test.describe("Survive72 E2E", () => {
     );
 
     await restorePage.goto("/?step=setup");
-    await expect(restorePage.locator("#area-input")).toHaveValue("98109");
-    await expect(restorePage.locator("#water-guess-3")).toHaveAttribute(
+    const restoreMain = restorePage.locator("main");
+    await expect(restoreMain.locator("#view-setup")).toBeVisible();
+    await expect(restoreMain.locator("#area-input")).toHaveValue("98109");
+    await expect(restoreMain.locator("#water-guess-3")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    await expect(restorePage.locator("#val-adults")).toHaveText("3");
-    await expect(restorePage.locator("#stock-water-36")).toHaveAttribute(
+    await expect(restoreMain.locator("#val-adults")).toHaveText("3");
+    await expect(restoreMain.locator("#stock-water-36")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -636,5 +650,72 @@ test.describe("Survive72 E2E", () => {
     await page.fill("#auth-password", newPassword);
     await page.click("#auth-submit-btn");
     await expect(page.locator("#sign-out-btn")).toBeVisible({ timeout: 15_000 });
+
+    // Re-enable share link, then verify Account Deletion (wrong password rejected -> valid password cascades)
+    await page.goto("/plan");
+    await expect(page.locator("#plan-sync-status-badge")).toContainText(
+      /Auto-saved|自動保存済/,
+      { timeout: 15_000 },
+    );
+    await page.click("#generate-share-btn");
+    await expect(page.locator("#open-share-link")).toBeVisible({
+      timeout: 15_000,
+    });
+    const finalShareHref = await page
+      .locator("#open-share-link")
+      .getAttribute("href");
+    expect(finalShareHref).toMatch(/^\/share\/[0-9a-f-]{36}$/i);
+
+    await page.click("#open-account-btn");
+    await expect(page.locator("#account-modal-dialog")).toBeVisible();
+    await page.click("#account-delete-start-btn");
+    await expect(page.locator("#delete-account-cancel-btn")).toBeFocused();
+
+    // Wrong password shows error and keeps user signed in
+    await page.fill("#delete-account-password", "WrongPass!999");
+    await page.click("#delete-account-confirm-btn");
+    await expect(page.locator("#delete-account-error")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator("#sign-out-btn")).toBeVisible();
+
+    // Valid password permanently deletes account and clears session
+    await page.fill("#delete-account-password", newPassword);
+    await page.click("#delete-account-confirm-btn");
+    await expect(page.locator("#account-modal-dialog")).toBeHidden({
+      timeout: 15_000,
+    });
+    await expect(page.locator("#account-deleted-banner")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator("#open-auth-btn")).toBeVisible();
+    await expect(page.locator("#sign-out-btn")).toHaveCount(0);
+
+    // Reload stays signed out
+    await page.reload();
+    await expect(page.locator("#open-auth-btn")).toBeVisible();
+    await expect(page.locator("#sign-out-btn")).toHaveCount(0);
+
+    // Deleted credentials can no longer sign in
+    await page.click("#open-auth-btn");
+    await page.fill("#auth-email", email);
+    await page.fill("#auth-password", newPassword);
+    await page.click("#auth-submit-btn");
+    await expect(page.locator('#auth-modal-dialog [role="alert"]')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator("#sign-out-btn")).toHaveCount(0);
+    await page.click("#auth-close-btn");
+
+    // Share link is immediately gone (ON DELETE CASCADE removed household_plans row)
+    const deletedShareCtx = await browser.newContext();
+    const deletedSharePage = await deletedShareCtx.newPage();
+    await deletedSharePage.goto(
+      new URL(finalShareHref!, page.url()).toString(),
+    );
+    await expect(deletedSharePage.locator("#share-not-found")).toBeVisible({
+      timeout: 15_000,
+    });
+    await deletedShareCtx.close();
   });
 });

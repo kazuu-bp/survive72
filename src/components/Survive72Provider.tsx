@@ -10,7 +10,11 @@ import React, {
   useState,
 } from "react";
 import { AREA_PRESETS, DEFAULT_PRESET_KEY } from "@/lib/areaPresets";
-import { getBackendClient, isBackendConfigured } from "@/lib/backendClient";
+import {
+  getBackendClient,
+  isBackendConfigured,
+  resetBackendClient,
+} from "@/lib/backendClient";
 import {
   DISASTER_SCENARIO_IDS,
   getEffectiveScenarioId,
@@ -21,6 +25,7 @@ import {
   DEFAULT_BUDDY_ROLE_ID,
   buildHouseholdPlanPayload,
   computePlanSyncFingerprint,
+  hasUnsavedPlanChanges,
   isValidBuddyRoleId,
   restorePlanStateFromRecord,
   type HouseholdPlanWritePayload,
@@ -108,6 +113,12 @@ function createGuestSessionId(): string {
   return `guest_${Date.now()}_${Math.random().toString(36).slice(2, 14)}`;
 }
 
+export interface DeleteAccountResult {
+  ok: boolean;
+  errorCode?: string;
+  retryAfter?: number;
+}
+
 interface Survive72ContextValue {
   lang: Locale;
   setLang: (lang: Locale) => void;
@@ -144,6 +155,7 @@ interface Survive72ContextValue {
   savedPlan: HouseholdPlanRecord | null;
   syncStatus: PlanSyncStatus;
   syncError: string | null;
+  hasUnsavedChanges: boolean;
   savePlanNow: (options?: {
     enableShare?: boolean;
   }) => Promise<HouseholdPlanRecord | null>;
@@ -153,9 +165,15 @@ interface Survive72ContextValue {
   backendAvailable: boolean;
   refreshSession: () => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<DeleteAccountResult>;
   authModalOpen: boolean;
   openAuthModal: () => void;
   closeAuthModal: () => void;
+  accountModalOpen: boolean;
+  openAccountModal: () => void;
+  closeAccountModal: () => void;
+  accountDeletedNotice: boolean;
+  dismissAccountDeletedNotice: () => void;
 }
 
 const Survive72Context = createContext<Survive72ContextValue | null>(null);
@@ -197,6 +215,9 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     [],
   );
   const [savedPlan, setSavedPlan] = useState<HouseholdPlanRecord | null>(null);
+  const [lastSyncedFingerprint, setLastSyncedFingerprint] = useState<
+    string | null
+  >(null);
   const [syncStatus, setSyncStatus] = useState<PlanSyncStatus>("idle");
   const [syncError, setSyncError] = useState<string | null>(null);
   const [guestSessionId, setGuestSessionId] = useState<string>(
@@ -205,6 +226,9 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUserSummary | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [accountModalOpen, setAccountModalOpen] = useState<boolean>(false);
+  const [accountDeletedNotice, setAccountDeletedNotice] =
+    useState<boolean>(false);
   const [hydrated, setHydrated] = useState<boolean>(false);
 
   const backendAvailable = isBackendConfigured();
@@ -219,6 +243,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
   const queuedWriteRef = useRef<PendingWriteJob | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestPlanInputRef = useRef<SyncablePlanState | null>(null);
+  const deletingAccountRef = useRef<boolean>(false);
 
   // Hydrate persisted language & session state asynchronously on mount
   useEffect(() => {
@@ -356,6 +381,23 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     ],
   );
 
+  const currentPlanFingerprint = useMemo(
+    () => computePlanSyncFingerprint(buildHouseholdPlanPayload(currentPlanInput)),
+    [currentPlanInput],
+  );
+
+  const hasUnsavedChanges = useMemo(
+    () =>
+      hasUnsavedPlanChanges({
+        isSignedIn: Boolean(user),
+        syncStatus,
+        hasSavedPlan: Boolean(savedPlan),
+        currentFingerprint: currentPlanFingerprint,
+        lastSyncedFingerprint,
+      }),
+    [user, syncStatus, savedPlan, currentPlanFingerprint, lastSyncedFingerprint],
+  );
+
   // Sync latest refs in effects (safe under react-hooks/refs)
   useEffect(() => {
     activeUserIdRef.current = user?.id ?? null;
@@ -442,7 +484,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
         const job = queuedWriteRef.current;
         queuedWriteRef.current = null;
 
-        if (activeUserIdRef.current !== job.userId) {
+        if (activeUserIdRef.current !== job.userId || deletingAccountRef.current) {
           for (const resolve of job.resolvers) resolve(null);
           continue;
         }
@@ -483,7 +525,10 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
                 .select()
                 .single();
 
-          if (activeUserIdRef.current !== job.userId) {
+          if (
+            activeUserIdRef.current !== job.userId ||
+            deletingAccountRef.current
+          ) {
             for (const resolve of job.resolvers) resolve(null);
             continue;
           }
@@ -499,6 +544,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
           savedPlanRef.current = updated;
           lastSyncedFingerprintRef.current = effectiveFingerprint;
           setSavedPlan(updated);
+          setLastSyncedFingerprint(effectiveFingerprint);
           if (!queuedWriteRef.current) {
             setSyncStatus("saved");
           }
@@ -574,10 +620,12 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       Promise.resolve().then(() => {
         if (cancelled) return;
         setSavedPlan(null);
+        setLastSyncedFingerprint(null);
         setSyncStatus("idle");
         setSyncError(null);
         setCloudBestRank(null);
         setCloudWinningDeckIds([]);
+        setAccountModalOpen(false);
       });
       return () => {
         cancelled = true;
@@ -605,6 +653,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     async function loadOrInitializeCloudPlan() {
       setSyncStatus("loading");
       setSyncError(null);
+      setLastSyncedFingerprint(null);
       try {
         const { data, error } = await client!
           .from("household_plans")
@@ -647,14 +696,16 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
             buddyRoleId: restored.buddyRoleId,
             isShareEnabled: Boolean(record.is_share_enabled),
           });
+          const baselineFingerprint =
+            computePlanSyncFingerprint(baselinePayload);
 
           savedPlanRef.current = record;
-          lastSyncedFingerprintRef.current =
-            computePlanSyncFingerprint(baselinePayload);
+          lastSyncedFingerprintRef.current = baselineFingerprint;
           cloudHydratedRef.current = true;
           completed = true;
 
           setSavedPlan(record);
+          setLastSyncedFingerprint(baselineFingerprint);
           setAreaState(restored.area);
           setScenarioIdState(restored.scenarioId);
           setWaterGuessState(restored.waterGuess);
@@ -707,6 +758,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!hydrated || !user?.id) return;
     if (!cloudHydratedRef.current) return;
+    if (deletingAccountRef.current) return;
 
     const payload = buildHouseholdPlanPayload({
       ...currentPlanInput,
@@ -725,6 +777,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       debounceTimerRef.current = null;
       if (activeUserIdRef.current !== targetUserId) return;
       if (!cloudHydratedRef.current) return;
+      if (deletingAccountRef.current) return;
       void enqueueWrite(targetUserId, payload);
     }, AUTO_SYNC_DEBOUNCE_MS);
 
@@ -792,6 +845,15 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
         ...input,
         isShareEnabled: nextShareEnabled,
       });
+      if (
+        typeof options?.enableShare !== "boolean" &&
+        savedPlanRef.current &&
+        lastSyncedFingerprintRef.current === computePlanSyncFingerprint(payload)
+      ) {
+        setSyncStatus("saved");
+        setSyncError(null);
+        return savedPlanRef.current;
+      }
       return enqueueWrite(currentUserId, payload, options?.enableShare);
     },
     [enqueueWrite],
@@ -808,6 +870,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       const { data } = await client.auth.getSession();
       const sessionUser = data?.session?.user;
       if (sessionUser?.id) {
+        setAccountDeletedNotice(false);
         setUser({
           id: String(sessionUser.id),
           email: String(sessionUser.email ?? ""),
@@ -987,12 +1050,117 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
     savedPlanRef.current = null;
     lastSyncedFingerprintRef.current = null;
     setSavedPlan(null);
+    setLastSyncedFingerprint(null);
     setSyncStatus("idle");
     setSyncError(null);
     setCloudBestRank(null);
     setCloudWinningDeckIds([]);
+    setAccountModalOpen(false);
     setUser(null);
   }, []);
+
+  const deleteAccount = useCallback(
+    async (password: string): Promise<DeleteAccountResult> => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      if (queuedWriteRef.current) {
+        const pending = queuedWriteRef.current;
+        queuedWriteRef.current = null;
+        for (const resolve of pending.resolvers) resolve(null);
+      }
+
+      deletingAccountRef.current = true;
+      let res: Response;
+      try {
+        res = await fetch("/api/account/delete", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ password }),
+        });
+      } catch {
+        deletingAccountRef.current = false;
+        return { ok: false, errorCode: "UNREACHABLE" };
+      }
+
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as {
+          code?: unknown;
+          retryAfter?: unknown;
+        };
+        deletingAccountRef.current = false;
+        return {
+          ok: false,
+          errorCode:
+            typeof body.code === "string" ? body.code : "DELETE_FAILED",
+          retryAfter:
+            typeof body.retryAfter === "number" ? body.retryAfter : undefined,
+        };
+      }
+
+      const client = getBackendClient();
+      if (client) {
+        await client.auth.signOut().catch(() => {});
+      }
+      resetBackendClient();
+
+      loadedUserIdRef.current = null;
+      cloudHydratedRef.current = false;
+      savedPlanRef.current = null;
+      lastSyncedFingerprintRef.current = null;
+      activeUserIdRef.current = null;
+
+      try {
+        window.sessionStorage.removeItem(SESSION_KEY);
+      } catch {
+        // ignore storage errors
+      }
+
+      const defaultArea = AREA_PRESETS[DEFAULT_PRESET_KEY];
+      setSavedPlan(null);
+      setLastSyncedFingerprint(null);
+      setSyncStatus("idle");
+      setSyncError(null);
+      setCloudBestRank(null);
+      setCloudWinningDeckIds([]);
+      setUser(null);
+
+      setWaterGuessState(DEFAULT_WATER_GUESS);
+      setProfileState(DEFAULT_HOUSEHOLD_PROFILE);
+      setStockState(DEFAULT_HOUSEHOLD_STOCK);
+      setDeficitCheckedState({});
+      setSupplementalCheckedState(DEFAULT_SUPPLEMENTAL_CHECKED);
+      setBuddyRoleIdState(DEFAULT_BUDDY_ROLE_ID);
+      setAreaState(defaultArea);
+      setScenarioIdState(getEffectiveScenarioId(defaultArea));
+      setStarterDeckIds(
+        deriveDeckIdsFromStock(
+          DEFAULT_HOUSEHOLD_PROFILE,
+          DEFAULT_HOUSEHOLD_STOCK,
+        ),
+      );
+      setInitialFailedRun(null);
+      setWinningRun(null);
+      setLastRun(null);
+      setGuestSessionId(createGuestSessionId());
+
+      setAccountModalOpen(false);
+      setAccountDeletedNotice(true);
+      deletingAccountRef.current = false;
+      return { ok: true };
+    },
+    [],
+  );
+
+  const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
+  const closeAuthModal = useCallback(() => setAuthModalOpen(false), []);
+  const openAccountModal = useCallback(() => setAccountModalOpen(true), []);
+  const closeAccountModal = useCallback(() => setAccountModalOpen(false), []);
+  const dismissAccountDeletedNotice = useCallback(
+    () => setAccountDeletedNotice(false),
+    [],
+  );
 
   const value = useMemo<Survive72ContextValue>(
     () => ({
@@ -1031,6 +1199,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       savedPlan,
       syncStatus,
       syncError,
+      hasUnsavedChanges,
       savePlanNow,
       guestSessionId,
       user,
@@ -1038,9 +1207,15 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       backendAvailable,
       refreshSession,
       signOut,
+      deleteAccount,
       authModalOpen,
-      openAuthModal: () => setAuthModalOpen(true),
-      closeAuthModal: () => setAuthModalOpen(false),
+      openAuthModal,
+      closeAuthModal,
+      accountModalOpen,
+      openAccountModal,
+      closeAccountModal,
+      accountDeletedNotice,
+      dismissAccountDeletedNotice,
     }),
     [
       lang,
@@ -1077,6 +1252,7 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       savedPlan,
       syncStatus,
       syncError,
+      hasUnsavedChanges,
       savePlanNow,
       guestSessionId,
       user,
@@ -1084,7 +1260,15 @@ export function Survive72Provider({ children }: { children: React.ReactNode }) {
       backendAvailable,
       refreshSession,
       signOut,
+      deleteAccount,
       authModalOpen,
+      openAuthModal,
+      closeAuthModal,
+      accountModalOpen,
+      openAccountModal,
+      closeAccountModal,
+      accountDeletedNotice,
+      dismissAccountDeletedNotice,
     ],
   );
 

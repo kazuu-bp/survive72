@@ -134,12 +134,14 @@ UI は **英語（グローバル審査員向けデフォルト）と日本語�
 - 自由記述の `#private-notes-input` を廃止し、ご近所との役割は 5 つの定型プリセット（`BUDDY_ROLE_PRESETS`＋DB `CHECK` 制約）のみに限定。
 - `area_snapshot` の `postalArea`/`queryKey` サニタイズ、`http:`/`https:` 以外の URL 除外、数値クランプ、チェック状態の厳格な allowlist 化を実施。
 - ログイン時に最新プランを1回取得して既存データを全復元（読込失敗時は上書き防止のため自動保存を抑止）し、変更時は 800ms デバウンスで直列自動保存。
+- `/plan` の保存ボタン（`#save-plan-btn`）は、ログイン中に前回同期済み状態から未保存の変更がない間は非活性化（変更時や同期エラーの再試行時のみ活性化）し、ステータスバッジに `未保存` / `自動保存済` を表示。
 - 冷蔵庫カードの個人情報メモ4項目（集合場所・自宅メモ・緊急連絡先・アレルギー）はログイン中もブラウザの React state のみ（サーバー送信 0 バイト）を維持。
 
-### メールアドレス認証＆パスワード再設定（`amplify.jsonc` + `/auth/verified` + `/auth/reset-password`）
+### メールアドレス認証・パスワード再設定・アカウント削除（`amplify.jsonc` + `/auth/*` + `/api/account/delete`）
 - `amplify.jsonc` に `"requireEmailVerification": true` を設定（Amplify Gen 3 組み込みメール：\$0・英語メール・日100通上限、ローカルは Mailpit）。
 - `AuthModal` はネイティブ `<dialog closedby="any">`（Safari 向けライトディスミス fallback 付き）へ移行し、`signin` / `signup` / `verify_pending`（60秒再送クールダウン、未認証サインアップ直後の `signIn.email` 呼び出し抑止）/ `forgot` の4モードと `over_request_rate_limit`（`retryAfter`）表示に対応。
 - 専用画面 `/auth/verified`（メール確認完了）と `/auth/reset-password`（`<Suspense>` ラップ済みパスワード再設定）を提供。
+- ヘッダーのアカウントボタンから開く `AccountModal` より、`POST /api/account/delete` 経由でアカウントを完全削除可能（同一オリジン CSRF 検証 → `createServerAuth` でセッション検証 → `/auth/sign-in/email` で現在パスワード再認証 → サーバー専用 `createServerAdmin().deleteUser` 実行により `ON DELETE CASCADE` で `household_plans`・`simulation_runs`・有効な共有リンクを連鎖削除 → セッション Cookie 消去とクライアント状態初期化）。
 
 ### プライバシー保護型バディ共有 RPC（`public.get_buddy_plan`）
 - `public.household_plans` を `anon` に開放する代わりに、既存の最小限 `SECURITY DEFINER` 関数 `public.get_buddy_plan(p_token uuid)`（`set search_path = ''`）をそのまま維持。
